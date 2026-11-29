@@ -172,7 +172,7 @@ fn the_dashboard_prints_one_row_per_grant_with_its_plugin_capabilities_and_three
     let loaded = config::load(fixture.dir.join("cutver.toml")).expect("the fixture loads");
     let theme = Theme::new(false);
 
-    let rendered = render_dashboard(&loaded, false, &theme);
+    let rendered = render_dashboard(&loaded, false, false, &theme);
 
     let grant_rows = rendered
         .lines()
@@ -279,13 +279,13 @@ fn an_unset_grant_is_reported_as_its_own_row_not_as_a_load_failure() {
     assert_eq!(grant.key, UNSET_GRANT, "the declared key travels as declared");
     assert!(!grant.set, "the host cannot produce it, and the report says so");
 
-    let rendered = render_dashboard(&loaded, false, &Theme::new(false));
+    let rendered = render_dashboard(&loaded, false, false, &Theme::new(false));
     assert!(
         rendered.contains(&format!("\"{UNSET_GRANT}\" -> unset")),
         "the dashboard states the resolution in its own row: {rendered}"
     );
 
-    let mut report = DoctorReport::new(Vec::new(), None);
+    let mut report = DoctorReport::new(Vec::new(), None, None);
     (report.plugins, report.plugin_load_error) = plugin_section(&loaded);
     assert!(report.ok, "a declared grant is not drift");
     let json = render_report_json(&report).expect("the report serializes");
@@ -333,7 +333,7 @@ fn a_wasm_grant_is_reported_as_applied_and_its_row_stays_unchanged() {
     let loaded = config::load(fixture.dir.join("cutver.toml")).expect("the fixture loads");
 
     let root = host_path(&fixture.dir);
-    let rendered = render_dashboard(&loaded, false, &Theme::new(false));
+    let rendered = render_dashboard(&loaded, false, false, &Theme::new(false));
     assert!(
         rendered.contains(&format!(
             "sandbox [changelog.v1]: \"assets\" -> {root}/assets -> {root}/assets (inside the workspace)\n"
@@ -345,7 +345,7 @@ fn a_wasm_grant_is_reported_as_applied_and_its_row_stays_unchanged() {
         "nothing is inert for the WASM runtime: {rendered}"
     );
 
-    let mut report = DoctorReport::new(Vec::new(), None);
+    let mut report = DoctorReport::new(Vec::new(), None, None);
     (report.plugins, report.plugin_load_error) = plugin_section(&loaded);
     let json = render_report_json(&report).expect("the report serializes");
     let parsed: Value = serde_json::from_str(&json).expect("the report is valid JSON");
@@ -396,7 +396,7 @@ mod dashboard {
             ..Default::default()
         };
 
-        let rendered = render_dashboard(&config, true, &theme);
+        let rendered = render_dashboard(&config, true, false, &theme);
         assert!(rendered.contains("✔ cutver.toml is valid\n\n"));
         assert!(rendered.contains("  Configuration   valid (cutver.toml)\n"));
         assert!(rendered.contains("  Manifests       1 tracked (Cargo.toml @ "));

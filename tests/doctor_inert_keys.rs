@@ -33,13 +33,15 @@ const PROJECT_NAME_MESSAGE: &str = "[project].name is accepted and has no effect
 const STRATEGY_MANUAL_MESSAGE: &str = r#"[version].strategy = "manual" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
 const STRATEGY_CONVENTIONAL_MESSAGE: &str = r#"[version].strategy = "conventional" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
 
-/// Every key `doctor --json` may carry: a warning travels in `warnings`, never under a new name.
-const DOCTOR_KEYS: [&str; 8] = [
+/// Every key `doctor --json` may carry: a warning travels in `warnings`, never under a new name, and
+/// the release-notes gate travels in `notes_drift`, which is `null` without `--check-notes`.
+const DOCTOR_KEYS: [&str; 9] = [
     "schemaVersion",
     "ok",
     "checks",
     "version_drift",
     "changelog_drift",
+    "notes_drift",
     "warnings",
     "plugins",
     "plugin_load_error",

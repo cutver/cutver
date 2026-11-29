@@ -11,8 +11,10 @@ use crate::config::Config;
 use crate::manifest;
 use crate::plugin::PluginManager;
 
+mod notes;
 mod plugins;
 
+pub use notes::{BreakingJson, NotesDriftJson};
 pub use plugins::{EnvGrantJson, GrantJson, PluginJson, plugin_section};
 
 use plugins::{build_manager, render_plugin_rows};
@@ -32,6 +34,8 @@ pub struct DoctorReport {
     pub version_drift: Vec<VersionDriftJson>,
     /// `null` when `--check-changelog` was not passed; the `changelog` check then says `skipped`.
     pub changelog_drift: Option<ChangelogDriftJson>,
+    /// `null` when `--check-notes` was not passed; the `notes` check then says `skipped`.
+    pub notes_drift: Option<NotesDriftJson>,
     /// The deprecations this `cutver.toml` still carries, which the runner fills: `CONTRACT.md` names
     /// `doctor` as a migration-warning surface, so what the human reads is what a runner can read.
     pub warnings: Vec<String>,
@@ -45,9 +49,14 @@ pub struct DoctorReport {
 
 impl DoctorReport {
     /// Builds the report from what the run observed.
-    pub fn new(version_drift: Vec<VersionDriftJson>, changelog_drift: Option<ChangelogDriftJson>) -> Self {
+    pub fn new(
+        version_drift: Vec<VersionDriftJson>,
+        changelog_drift: Option<ChangelogDriftJson>,
+        notes_drift: Option<NotesDriftJson>,
+    ) -> Self {
         let changelog_drifted = changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty());
-        let ok = version_drift.is_empty() && !changelog_drifted;
+        let notes_drifted = notes_drift.as_ref().is_some_and(|drift| !drift.is_empty());
+        let ok = version_drift.is_empty() && !changelog_drifted && !notes_drifted;
         let checks = vec![
             DoctorCheck {
                 name: "versions",
@@ -61,12 +70,21 @@ impl DoctorReport {
                     Some(_) => "ok",
                 },
             },
+            DoctorCheck {
+                name: "notes",
+                status: match &notes_drift {
+                    None => "skipped",
+                    Some(_) if notes_drifted => "drift",
+                    Some(_) => "ok",
+                },
+            },
         ];
         Self {
             ok,
             checks,
             version_drift,
             changelog_drift,
+            notes_drift,
             warnings: Vec::new(),
             plugins: Vec::new(),
             plugin_load_error: None,
@@ -128,7 +146,12 @@ pub fn render_report_json(report: &DoctorReport) -> Result<String, serde_json::E
 }
 
 /// Renders the complete status dashboard grid for valid doctor runs.
-pub fn render_dashboard(config: &Config, check_changelog: bool, theme: &crate::cli::style::Theme) -> String {
+pub fn render_dashboard(
+    config: &Config,
+    check_changelog: bool,
+    check_notes: bool,
+    theme: &crate::cli::style::Theme,
+) -> String {
     let mut out = String::new();
     let filename = "cutver.toml";
     let _ = writeln!(out, "{} {} is valid\n", theme.success_icon(), theme.bold(filename));
@@ -146,6 +169,10 @@ pub fn render_dashboard(config: &Config, check_changelog: bool, theme: &crate::c
 
     if check_changelog {
         render_grid_row(&mut out, "Changelog", "consistent with Git tags", theme);
+    }
+
+    if check_notes {
+        render_grid_row(&mut out, "Release notes", "every tag in scope has notes", theme);
     }
 
     out
@@ -232,15 +259,20 @@ mod report_tests {
 
     #[test]
     fn a_drifted_run_reports_the_path_and_marks_the_check_that_did_not_run_as_skipped() {
-        let report = DoctorReport::new(vec![drift()], None);
+        let report = DoctorReport::new(vec![drift()], None, None);
 
         assert!(!report.ok);
-        assert_eq!(report.checks.len(), 2);
+        assert_eq!(report.checks.len(), 3);
         assert_eq!((report.checks[0].name, report.checks[0].status), ("versions", "drift"));
         assert_eq!(
             (report.checks[1].name, report.checks[1].status),
             ("changelog", "skipped"),
             "a check that did not run is not an empty result"
+        );
+        assert_eq!(
+            (report.checks[2].name, report.checks[2].status),
+            ("notes", "skipped"),
+            "the notes gate is opt-in too"
         );
 
         let json = render_report_json(&report).expect("the report serializes");
@@ -262,6 +294,7 @@ mod report_tests {
                 missing_in_changelog: Vec::new(),
                 orphan_sections: Vec::new(),
             }),
+            None,
         );
 
         assert!(report.ok);
@@ -285,6 +318,7 @@ mod report_tests {
                 missing_in_changelog: vec!["v1.2.0".into()],
                 orphan_sections: vec!["1.1.0".into()],
             }),
+            None,
         );
 
         assert!(!report.ok);
@@ -295,5 +329,31 @@ mod report_tests {
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("the report is valid JSON");
         assert_eq!(parsed["changelog_drift"]["missing_in_changelog"][0], "v1.2.0", "{json}");
         assert_eq!(parsed["changelog_drift"]["orphan_sections"][0], "1.1.0", "{json}");
+    }
+
+    #[test]
+    fn notes_drift_makes_the_run_not_ok_and_names_the_check() {
+        let report = DoctorReport::new(
+            Vec::new(),
+            None,
+            Some(NotesDriftJson {
+                missing_files: vec!["v1.2.0".into()],
+                unreferenced_breaking: vec![BreakingJson {
+                    tag: "v1.3.0".into(),
+                    short_hash: "abc1234".into(),
+                }],
+            }),
+        );
+
+        assert!(!report.ok);
+        assert_eq!((report.checks[2].name, report.checks[2].status), ("notes", "drift"));
+
+        let json = render_report_json(&report).expect("the report serializes");
+        let parsed: serde_json::Value = serde_json::from_str(&json).expect("the report is valid JSON");
+        assert_eq!(parsed["notes_drift"]["missing_files"][0], "v1.2.0", "{json}");
+        assert_eq!(
+            parsed["notes_drift"]["unreferenced_breaking"][0]["short_hash"], "abc1234",
+            "{json}"
+        );
     }
 }

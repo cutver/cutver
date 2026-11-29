@@ -8,8 +8,11 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use crate::bump::NotesDrift;
 use crate::bump::{self, ChangelogDrift, Drift};
-use crate::cli::doctor::{ChangelogDriftJson, DoctorReport, VersionDriftJson, plugin_section, render_report_json};
+use crate::cli::doctor::{
+    ChangelogDriftJson, DoctorReport, NotesDriftJson, VersionDriftJson, plugin_section, render_report_json,
+};
 use crate::cli::path::relativize_path;
 use crate::cli::style::Theme;
 use crate::config;
@@ -23,7 +26,7 @@ use crate::cli::machine::FailureCode;
 /// fixes on the same channels it always used. The machine path (`--json`) writes one object to
 /// stdout and renders nothing, so a CI job reads drift as data instead of scraping prose. The exit
 /// code is the outcome either way: `0` clean, `2` drift, `1` a check could not run.
-pub fn run_doctor(config: &config::Config, check_changelog: bool, machine: bool) -> i32 {
+pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: bool, machine: bool) -> i32 {
     let err_theme = Theme::stderr();
     let out_theme = Theme::stdout();
 
@@ -47,7 +50,21 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, machine: bool)
         None
     };
 
-    let has_drift = !version_drift.is_empty() || changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty());
+    let notes_drift = if check_notes {
+        match bump::doctor_notes(config) {
+            Ok(drift) => Some(drift),
+            Err(e) => {
+                print_error_prefixed(FailureCode::Doctor, "Error checking release notes:", e);
+                return 1;
+            }
+        }
+    } else {
+        None
+    };
+
+    let has_drift = !version_drift.is_empty()
+        || changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty())
+        || notes_drift.as_ref().is_some_and(|drift| !drift.is_empty());
 
     if machine {
         let mut report = DoctorReport::new(
@@ -56,6 +73,7 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, machine: bool)
                 .map(|drift| VersionDriftJson::from_drift(drift, Some(&config.root_dir)))
                 .collect(),
             changelog_drift.as_ref().map(ChangelogDriftJson::from_drift),
+            notes_drift.as_ref().map(NotesDriftJson::from_drift),
         );
         report.warnings = config
             .deprecations
@@ -91,13 +109,19 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, machine: bool)
         eprint!("{}", render_changelog_drift(drift, &err_theme));
     }
 
+    if let Some(drift) = &notes_drift
+        && !drift.is_empty()
+    {
+        eprint!("{}", render_notes_drift(drift, &err_theme));
+    }
+
     if has_drift {
         return 2;
     }
 
     print!(
         "{}",
-        crate::cli::doctor::render_dashboard(config, check_changelog, &out_theme)
+        crate::cli::doctor::render_dashboard(config, check_changelog, check_notes, &out_theme)
     );
     0
 }
@@ -178,10 +202,48 @@ fn append_orphan_sections(out: &mut String, sections: &[String], theme: &Theme) 
     }
 }
 
+/// Renders release-notes drift: the tags whose notes file is missing, and the breaking commits a notes
+/// file leaves unnamed. Both are blocking before a bump (`odd/tasks/release-notes-gates.md` S2).
+pub fn render_notes_drift(drift: &NotesDrift, theme: &Theme) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "{} Release notes drift detected:", theme.error_icon());
+
+    if !drift.missing_files.is_empty() {
+        let _ = writeln!(out, "\n  Tags in scope with no notes file:");
+        for tag in &drift.missing_files {
+            let _ = writeln!(out, "    {} {}", theme.bullet(), theme.error(tag));
+        }
+    }
+
+    if !drift.unreferenced_breaking.is_empty() {
+        let _ = writeln!(
+            out,
+            "\n  Breaking commits the notes never name (reference them as #PR or by short hash):"
+        );
+        for breaking in &drift.unreferenced_breaking {
+            let _ = writeln!(
+                out,
+                "    {} {} in {}",
+                theme.bullet(),
+                theme.error(&breaking.short_hash),
+                theme.accent(&breaking.tag)
+            );
+        }
+    }
+
+    let _ = writeln!(out, "\nSuggested next step:");
+    let cmd = theme.accent("cutver changelog latest");
+    let _ = writeln!(
+        out,
+        "  {} Write the notes before cutting the tag; query the range with '{cmd}'.",
+        theme.bullet()
+    );
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn test_render_version_drift() {
         let theme = Theme::new(false);
@@ -212,5 +274,28 @@ mod tests {
         assert!(rendered.contains("Orphan changelog sections (no Git tag exists):"));
         assert!(rendered.contains("1.2.0"));
         assert!(rendered.contains("Suggested next steps:"));
+    }
+
+    #[test]
+    fn test_render_notes_drift() {
+        let theme = Theme::new(false);
+        let drift = NotesDrift {
+            missing_files: vec!["v1.2.0".into()],
+            unreferenced_breaking: vec![crate::bump::UnreferencedBreaking {
+                tag: "v1.3.0".into(),
+                short_hash: "abc1234".into(),
+            }],
+        };
+        let rendered = render_notes_drift(&drift, &theme);
+        assert!(rendered.contains("Release notes drift detected:"));
+        assert!(
+            rendered.contains("v1.2.0"),
+            "the tag without a notes file is named: {rendered}"
+        );
+        assert!(
+            rendered.contains("abc1234"),
+            "the unnamed breaking commit is named: {rendered}"
+        );
+        assert!(rendered.contains("v1.3.0"));
     }
 }

@@ -122,81 +122,12 @@ fn validate_template_path(template: &str) -> Option<ManifestPath> {
     ManifestPath::parse(template).ok()
 }
 
-/// Accepted top-level keys of `cutver.toml`.
-const ROOT_KEYS: &[&str] = &[
-    "project",
-    "version",
-    "manifest",
-    "artifact",
-    "preflight",
-    "changelog",
-    "git",
-    "hooks",
-    "publish",
-    "plugins",
-    "gates",
-];
-const PROJECT_KEYS: &[&str] = &["name"];
-const VERSION_KEYS: &[&str] = &["current_source", "source", "strategy", "plugin"];
-/// Union of every `ManifestKind` variant's keys. The flattened enum owns these,
-/// so the schema pass cannot know which kind a given table declares without
-/// duplicating serde's tag dispatch; the union keeps every valid key accepted.
-const MANIFEST_KEYS: &[&str] = &[
-    "path",
-    "package",
-    "primary",
-    "kind",
-    "field",
-    "version_name_field",
-    "version_code_field",
-    "pattern",
-    "replacement",
-    "table",
-    "plugin",
-    "template",
-];
-const CHANGELOG_KEYS: &[&str] = &[
-    "path",
-    "format",
-    "mode",
-    "entry_template",
-    "template",
-    "template_file",
-    "full_template",
-    "header_template",
-    "include_scopes",
-    "fallback_entry",
-    "ignore_release_commits",
-    "ignore_scopes",
-    "plugin",
-    "new_contributors",
-];
-const GIT_KEYS: &[&str] = &[
-    "tag_prefix",
-    "commit_message",
-    "require_clean_tree",
-    "require_branch",
-    "floating_major_tag",
-];
-const HOOKS_KEYS: &[&str] = &["pre_bump", "post_bump", "default_timeout"];
-const PUBLISH_KEYS: &[&str] = &["push", "commands", "default_timeout"];
-/// `[[artifact]]` is a closed key set: a typo here is rejected exactly like one in `[publish]`.
-const ARTIFACT_KEYS: &[&str] = &["glob", "at_least", "description"];
-/// `[gates]` is a closed key set too: the attestation channel has exactly two knobs.
-const GATES_KEYS: &[&str] = &["dir", "require"];
-const PLUGIN_KEYS: &[&str] = &[
-    "runtime",
-    "source",
-    "hash",
-    "command",
-    "capabilities",
-    "events",
-    "manifest_match",
-    "permissions",
-    "timeout_seconds",
-    "config",
-];
-const PERMISSIONS_KEYS: &[&str] = &["network", "env", "filesystem"];
+mod keys;
+
+use keys::{
+    ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, HOOKS_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS,
+    PROJECT_KEYS, PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS,
+};
 
 /// Rejects any key the loader does not know, naming the enclosing table and the
 /// offending key. `[preflight]` keys are arbitrary user-named steps, so that
@@ -216,6 +147,7 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
             "version" => check_section(value, VERSION_KEYS, "version")?,
             "changelog" => check_section(value, CHANGELOG_KEYS, "changelog")?,
             "git" => check_section(value, GIT_KEYS, "git")?,
+            "release_notes" => check_section(value, RELEASE_NOTES_KEYS, "release_notes")?,
             "hooks" => check_section(value, HOOKS_KEYS, "hooks")?,
             "publish" => check_section(value, PUBLISH_KEYS, "publish")?,
             "gates" => check_section(value, GATES_KEYS, "gates")?,

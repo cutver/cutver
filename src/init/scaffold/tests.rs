@@ -55,12 +55,22 @@ fn fresh_init_creates_files_and_config() {
     let cfg_text = td.read("cutver.toml");
     assert!(cfg_text.contains("commit_message = \"chore(release): v{version} [skip ci]\""));
     assert!(cfg_text.contains("require_branch = \"main\""));
-    assert!(cfg_text.contains("push = true"));
     assert!(cfg_text.contains("kind = \"cargo-package\""));
-    assert!(cfg_text.contains("check = \"cargo check --workspace\""));
-    assert!(cfg_text.contains("post_bump = \"cargo check --workspace\""));
     assert!(cfg_text.contains("mode = \"template\""));
     assert!(cfg_text.contains("template_file = \".github/templates/cutver/RELEASE.md\""));
+    // ADR-0006 rule 1: the maximal file is gone, and no ecosystem hint brings a table back.
+    for table in ["[preflight]", "[publish]", "[version]", "[project]"] {
+        assert!(
+            !cfg_text.contains(table),
+            "the scaffold no longer writes {table}: {cfg_text}"
+        );
+    }
+    // Except the one the `require_clean_tree` guard above needs: `Cargo.lock` records the package
+    // version, so a Rust release without this hook commits a stale lockfile and dirties the tree.
+    assert!(
+        cfg_text.contains("[hooks]\npost_bump = \"cargo check --workspace\"\n"),
+        "{cfg_text}"
+    );
 
     let changelog = td.read("CHANGELOG.md");
     assert!(changelog.contains("## [Unreleased]"));
@@ -202,10 +212,6 @@ fn new_contributors_is_enabled_only_for_the_builtin_renderer() {
     assert!(
         config.contains("new_contributors = true"),
         "the built-in renderer needs the key to surface first-time contributors: {config}"
-    );
-    assert!(
-        config.contains("kind = \"template\""),
-        "the template sink shape must be discoverable from the scaffold: {config}"
     );
 }
 

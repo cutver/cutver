@@ -482,11 +482,6 @@ edition = "2024"
 
     assert!(fixture.dir.join(".github/templates/cutver/RELEASE.md").is_file());
 
-    // Disable publish push for local test
-    let mut cfg_text = fixture.read("cutver.toml");
-    cfg_text = cfg_text.replace("push = true", "push = false");
-    fixture.write("cutver.toml", &cfg_text);
-
     run_git_ok(&fixture.dir, &["add", "."]);
     run_git_ok(&fixture.dir, &["commit", "-m", "chore: setup cutver"]);
     run_git_ok(&fixture.dir, &["tag", "v0.1.0"]);

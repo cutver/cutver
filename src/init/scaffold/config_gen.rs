@@ -37,6 +37,15 @@ pub fn format_manifest_entry(m: &DiscoveredManifest) -> String {
 }
 
 /// Generates a fresh `cutver.toml` configuration content based on project discovery.
+///
+/// The document stops after `[hooks]` on purpose: a first release needs one `[[manifest]]` and
+/// `[changelog]`, and the file grows by asking for what the next table configures instead of being
+/// handed gates, plugins and channels it did not choose. Emitting the whole surface here is the
+/// over-granting half of #360 that ADR-0006 rule 1 rejects: the path to those tables is a subcommand
+/// or a page, not a paragraph to transcribe. So `[preflight]` and `[publish]` are absent by decision,
+/// not by omission — the loader defaults each of them, and a project that wants one declares it.
+/// `[hooks]` is the one exception the scaffold still makes, for Rust alone, because leaving it out
+/// would contradict a guard the same file declares; the comment at that block carries the reason.
 pub fn generate_fresh_config(discovery: &DiscoveryResult, no_template: bool) -> String {
     let mut out = String::new();
     out.push_str("# cutver.toml - release orchestration configuration\n");
@@ -56,18 +65,6 @@ pub fn generate_fresh_config(discovery: &DiscoveryResult, no_template: bool) -> 
         }
     }
 
-    let has_preflight = discovery.hints.has_rust || discovery.hints.has_node;
-    if has_preflight {
-        out.push_str("\n[preflight]\n");
-        if discovery.hints.has_rust {
-            out.push_str("check = \"cargo check --workspace\"\n");
-        }
-        if discovery.hints.has_node {
-            out.push_str("test = \"npm test\"\n");
-        }
-        out.push_str("default_timeout = 300\n");
-    }
-
     out.push_str("\n[changelog]\n");
     out.push_str("path = \"CHANGELOG.md\"\n");
     out.push_str("format = \"keep-a-changelog\"\n");
@@ -85,35 +82,24 @@ pub fn generate_fresh_config(discovery: &DiscoveryResult, no_template: bool) -> 
     out.push_str("\n[git]\n");
     out.push_str("tag_prefix = \"v\"\n");
     out.push_str("require_clean_tree = true\n");
-    // Left commented: it maintains a floating major tag (v1, v2) for consumers such as Docker
-    // images and GitHub Actions, which is only correct once a project actually publishes those.
-    out.push_str("# floating_major_tag = true\n");
+    // The release commit tells CI to skip itself instead of testing the tree it just released, and
+    // `require_branch` is spelled because it is the one guard the loader has no default for.
+    // `tag_prefix` and `require_clean_tree` restate the loader's defaults: they are what a reader
+    // opens `[git]` to change.
     out.push_str("commit_message = \"chore(release): v{version} [skip ci]\"\n");
     out.push_str("require_branch = \"main\"\n");
 
-    let has_hooks = discovery.hints.has_rust || discovery.hints.has_uv_lock;
-    if has_hooks {
+    // The one table beyond the release guards, and only for Rust, because `Cargo.lock` records the
+    // package version: a bump that refreshes the manifests alone leaves the lockfile naming the old
+    // version, and `require_clean_tree` above then refuses the *next* release over a tree the last
+    // one dirtied. `post_bump` is the new half of that guard — it is what makes the two compatible.
+    // No `default_timeout`: an unbounded hook is the pre-existing behavior, and how long a project's
+    // check may take is the project's call. No other ecosystem gets the table, because cutver cannot
+    // name another one's lockfile command honestly.
+    if discovery.hints.has_rust {
         out.push_str("\n[hooks]\n");
-        if discovery.hints.has_rust && discovery.hints.has_uv_lock {
-            out.push_str("post_bump = \"cargo check --workspace && uv lock\"\n");
-        } else if discovery.hints.has_rust {
-            out.push_str("post_bump = \"cargo check --workspace\"\n");
-        } else if discovery.hints.has_uv_lock {
-            out.push_str("post_bump = \"uv lock\"\n");
-        }
+        out.push_str("post_bump = \"cargo check --workspace\"\n");
     }
-
-    out.push_str("\n[publish]\n");
-    out.push_str("push = true\n");
-
-    // A generated file (a version constant, a header, a badge block) is a sink: it is rendered from
-    // a template instead of reverse-matched by a regex. Shown commented so the shape is discoverable
-    // without generating anything the project did not ask for.
-    out.push_str("\n# Generated from a template instead of edited in place:\n");
-    out.push_str("# [[manifest]]\n");
-    out.push_str("# path = \"src/version.ts\"\n");
-    out.push_str("# kind = \"template\"\n");
-    out.push_str("# template = \"src/version.ts.jinja\"  # optional; defaults to <path>.jinja\n");
 
     out
 }

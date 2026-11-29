@@ -39,6 +39,10 @@ pub enum Commands {
         /// Skip scaffolding the default MiniJinja release template
         #[arg(long, visible_alias = "nt")]
         no_template: bool,
+        /// Print the plan this run would carry out — the manifests it found and the files it would
+        /// create or append to — and write nothing
+        #[arg(long)]
+        dry_run: bool,
         /// Print what this run found and wrote as one JSON object on stdout instead of the summary: every manifest discovered with its path, whether it is the root one and its kind, the primary source of truth, and each file written. An `--update` that adds nothing reports the same keys with nothing written
         #[arg(long)]
         json: bool,

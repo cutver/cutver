@@ -233,6 +233,7 @@ mod tests {
             force: false,
             path: None,
             no_template: false,
+            dry_run: false,
             json,
         }
     }

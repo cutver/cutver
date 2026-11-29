@@ -12,7 +12,7 @@ cutver init
 
 It detects your package manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, Gradle, etc.) and scaffolds `cutver.toml`, a Keep-a-Changelog `CHANGELOG.md` and a release template at `.github/templates/cutver/RELEASE.md`. Commit those files before releasing: the guard refuses a dirty tree by default.
 
-*Gotcha*: packages you add later are appended by `cutver init --update`, which never overwrites your custom rules or hooks.
+*Gotcha*: packages you add later are appended by `cutver init --update`, which never overwrites your custom rules or hooks; `cutver init --dry-run` shows that plan before any file is written.
 
 ## 2. Check Workspace Health
 

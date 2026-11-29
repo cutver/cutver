@@ -53,13 +53,30 @@ pub fn describe_kind(kind: &DiscoveredKind) -> &'static str {
 }
 
 /// Prints summary of initialized configuration and created files.
-pub fn print_fresh_summary(target_dir: &Path, discovery: &DiscoveryResult, created_files: &[String]) {
+///
+/// `dry_run` switches the same summary from the past to the conditional: `--dry-run` reports the files
+/// the run would create and writes none of them (ADR-0006 rule 1), so the files are named under
+/// `Would create files:` and the recommendation is the command that writes them, never the next steps
+/// of a release — `cutver doctor` on a directory with no `cutver.toml` would fail, and a flag that
+/// sends the reader into a failure it caused is worse than no flag.
+pub fn print_fresh_summary(target_dir: &Path, discovery: &DiscoveryResult, created_files: &[String], dry_run: bool) {
     if discovery.manifests.is_empty() {
-        println!("⚠ Initialized cutver in {}\n", target_dir.display());
+        println!(
+            "⚠ {} cutver in {}\n",
+            if dry_run { "Would initialize" } else { "Initialized" },
+            target_dir.display()
+        );
         println!("No package manifests were automatically discovered.");
-        println!("A starter configuration has been created. Declare your manifests under [[manifest]].\n");
+        println!(
+            "A starter configuration {} been created. Declare your manifests under [[manifest]].\n",
+            if dry_run { "would have" } else { "has" }
+        );
     } else {
-        println!("✔ Initialized cutver configuration in {}\n", target_dir.display());
+        println!(
+            "✔ {} cutver configuration in {}\n",
+            if dry_run { "Would initialize" } else { "Initialized" },
+            target_dir.display()
+        );
         println!("Discovered manifests:");
         for (i, m) in discovery.manifests.iter().enumerate() {
             let primary_badge = if i == 0 { " [primary source of truth]" } else { "" };
@@ -68,27 +85,51 @@ pub fn print_fresh_summary(target_dir: &Path, discovery: &DiscoveryResult, creat
         println!();
     }
 
-    println!("Created files:");
+    println!(
+        "{}",
+        if dry_run {
+            "Would create files:"
+        } else {
+            "Created files:"
+        }
+    );
     for f in created_files {
         println!("  ✔ {f}");
     }
     println!();
 
-    print_next_steps();
+    if dry_run {
+        print_plan_only("cutver init");
+    } else {
+        print_next_steps();
+    }
 }
 
 /// Prints the summary of an `--update` that appended to an existing configuration.
-pub fn print_update_summary(added: &[DiscoveredManifest]) {
+pub fn print_update_summary(added: &[DiscoveredManifest], dry_run: bool) {
     if added.is_empty() {
         println!("ℹ cutver.toml is already up to date (no new manifests discovered).");
         return;
     }
-    println!("✔ Updated cutver.toml with {} new manifest(s):\n", added.len());
+    println!(
+        "✔ {} cutver.toml with {} new manifest(s):\n",
+        if dry_run { "Would update" } else { "Updated" },
+        added.len()
+    );
     for m in added {
         println!("  ✔ {} ({})", m.path, describe_kind(&m.kind));
     }
     println!();
-    print_next_steps();
+    if dry_run {
+        print_plan_only("cutver init --update");
+    } else {
+        print_next_steps();
+    }
+}
+
+/// The last line of a rehearsal: that nothing was written, and the command that writes it.
+fn print_plan_only(follow_up: &str) {
+    println!("No files were written. Run '{follow_up}' to write them.");
 }
 
 /// The next steps `cutver init` prints, kept as data instead of loose `println!` calls so a test can
@@ -114,6 +155,10 @@ pub fn print_next_steps() {
 
 /// Executes the initialization workflow: discovers workspace manifests and writes `cutver.toml`.
 ///
+/// `dry_run` rehearses it: the same discovery and the same plan, and no file written (ADR-0006 rule 1).
+/// The refusals still stand — a rehearsal of a run that would refuse reports the same refusal, because
+/// the user is reading the plan of that run.
+///
 /// `json` selects the machine channel: one compact object on stdout instead of the summary, both
 /// describing the same run (#404 S4). The facts the object carries are threaded out of the workflow
 /// as [`InitOutcome`] rather than printed where they are computed, so the two channels cannot
@@ -123,6 +168,7 @@ pub fn run_init(
     update: bool,
     force: bool,
     no_template: bool,
+    dry_run: bool,
     json: bool,
 ) -> Result<(), InitError> {
     let target_dir = match path {
@@ -151,9 +197,10 @@ pub fn run_init(
                 path: config_path.display().to_string(),
             });
         }
-        let (added, primary) = update_existing_config(&config_path, &discovery.manifests)?;
+        let (added, primary) = update_existing_config(&config_path, &discovery.manifests, dry_run)?;
         // An update that appended nothing wrote nothing, so the object reports no file instead of
-        // claiming a configuration it never touched.
+        // claiming a configuration it never touched. A rehearsal of an update that would append
+        // reports the configuration it would change, in the same key, with `dry_run` saying so.
         let written = if added.is_empty() {
             Vec::new()
         } else {
@@ -164,6 +211,7 @@ pub fn run_init(
             primary,
             written,
             kind: InitKind::Updated { added },
+            dry_run,
         }
     } else {
         if config_path.exists() && !force {
@@ -173,32 +221,38 @@ pub fn run_init(
         }
 
         let config_content = generate_fresh_config(&discovery, no_template);
-        crate::atomic::write_atomic(&config_path, config_content.as_bytes()).map_err(|e| InitError::WriteFile {
-            path: config_path.display().to_string(),
-            source: e,
-        })?;
+        if !dry_run {
+            crate::atomic::write_atomic(&config_path, config_content.as_bytes()).map_err(|e| InitError::WriteFile {
+                path: config_path.display().to_string(),
+                source: e,
+            })?;
+        }
 
         let mut written = vec!["cutver.toml".to_string()];
         if !changelog_path.exists() {
-            crate::atomic::write_atomic(&changelog_path, STARTER_CHANGELOG.as_bytes()).map_err(|e| {
-                InitError::WriteFile {
-                    path: changelog_path.display().to_string(),
-                    source: e,
-                }
-            })?;
+            if !dry_run {
+                crate::atomic::write_atomic(&changelog_path, STARTER_CHANGELOG.as_bytes()).map_err(|e| {
+                    InitError::WriteFile {
+                        path: changelog_path.display().to_string(),
+                        source: e,
+                    }
+                })?;
+            }
             written.push("CHANGELOG.md".to_string());
         }
 
         if !no_template && (!template_path.exists() || force) {
-            if let Some(parent) = template_path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            crate::atomic::write_atomic(&template_path, DEFAULT_RELEASE_TEMPLATE.as_bytes()).map_err(|e| {
-                InitError::WriteFile {
-                    path: template_path.display().to_string(),
-                    source: e,
+            if !dry_run {
+                if let Some(parent) = template_path.parent() {
+                    fs::create_dir_all(parent)?;
                 }
-            })?;
+                crate::atomic::write_atomic(&template_path, DEFAULT_RELEASE_TEMPLATE.as_bytes()).map_err(|e| {
+                    InitError::WriteFile {
+                        path: template_path.display().to_string(),
+                        source: e,
+                    }
+                })?;
+            }
             written.push(DEFAULT_TEMPLATE_PATH.to_string());
         }
 
@@ -210,6 +264,7 @@ pub fn run_init(
             primary,
             written,
             kind: InitKind::Fresh { target_dir },
+            dry_run,
         }
     };
 
@@ -222,16 +277,22 @@ pub fn run_init(
 /// `written` holds the files *this* run wrote, relative to the target directory with forward slashes.
 /// An `--update` writes no scaffold, so its list carries nothing but the configuration it appended
 /// to: the object never claims a file the run did not create.
+///
+/// Under `--dry-run` the same list carries the plan instead, and `dry_run` is what says no file was
+/// touched — the shape the release tail already uses for a rehearsed `publish` (S5), so one object
+/// with one flag describes both a plan and a result.
 struct InitOutcome {
     /// The manifests discovery found, in the order the configuration declares them.
     discovery: DiscoveryResult,
     /// The primary source of truth, spelled as the configuration spells it; `None` when nothing was
     /// detected.
     primary: Option<String>,
-    /// The files this run wrote.
+    /// The files this run wrote, or would write under `--dry-run`.
     written: Vec<String>,
     /// What separates a scaffold from an update, for the human summary.
     kind: InitKind,
+    /// Whether the run rehearsed instead of writing.
+    dry_run: bool,
 }
 
 /// The two shapes one `init` run takes.
@@ -241,11 +302,14 @@ enum InitKind {
 }
 
 impl InitOutcome {
-    /// The summary a human reads, byte for byte what `init` always printed.
+    /// The summary a human reads, byte for byte what `init` always printed, or the same summary in the
+    /// conditional when the run was a rehearsal.
     fn print_human(&self) {
         match &self.kind {
-            InitKind::Fresh { target_dir } => print_fresh_summary(target_dir, &self.discovery, &self.written),
-            InitKind::Updated { added } => print_update_summary(added),
+            InitKind::Fresh { target_dir } => {
+                print_fresh_summary(target_dir, &self.discovery, &self.written, self.dry_run)
+            }
+            InitKind::Updated { added } => print_update_summary(added, self.dry_run),
         }
     }
 }
@@ -261,6 +325,7 @@ struct InitJson<'a> {
     manifests: Vec<ManifestJson<'a>>,
     primary: Option<&'a str>,
     files_written: &'a [String],
+    dry_run: bool,
 }
 
 /// One detected manifest: where it is, whether it sits at the target directory's root, and the kind
@@ -299,6 +364,7 @@ fn render_init_json(outcome: &InitOutcome) -> Result<String, serde_json::Error> 
             .collect(),
         primary: outcome.primary.as_deref(),
         files_written: &outcome.written,
+        dry_run: outcome.dry_run,
     };
     serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
 }

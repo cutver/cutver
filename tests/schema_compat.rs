@@ -106,7 +106,9 @@ const ATTEST_KEYS: [&str; 6] = ["gate", "commit", "conclusion", "verified_at", "
 /// manifests detected (each one a `path`, `is_root` and `kind`), the primary source of truth chosen
 /// and the files the run wrote. A wrapper that loses `primary` has to guess which manifest is the
 /// version's source of truth, and one that loses `files_written` cannot tell what it may now commit.
-const INIT_KEYS: [&str; 3] = ["manifests", "primary", "files_written"];
+/// `dry_run` is what says whether those files exist: `init --dry-run` reports the plan in the same keys
+/// and writes nothing (ADR-0006 rule 1), so the flag is the difference between a plan and a result.
+const INIT_KEYS: [&str; 4] = ["manifests", "primary", "files_written", "dry_run"];
 
 /// The keys `cutver doctor --json` must carry.
 ///

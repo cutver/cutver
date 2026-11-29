@@ -122,9 +122,14 @@ pub fn generate_fresh_config(discovery: &DiscoveryResult, no_template: bool) -> 
 ///
 /// Answers with the manifests it appended and the primary source of truth the updated document
 /// declares, so the run can report both without reading the document a second time (#404 S4).
+///
+/// `dry_run` answers exactly the same two facts and writes nothing: the append is built in memory and
+/// the document is re-parsed from those bytes, so a rehearsal of an edit reads the same result the edit
+/// would produce, and the file keeps the bytes it had (ADR-0006 rule 1).
 pub fn update_existing_config(
     config_path: &Path,
     discovered: &[DiscoveredManifest],
+    dry_run: bool,
 ) -> Result<(Vec<DiscoveredManifest>, Option<String>), InitError> {
     let text = fs::read_to_string(config_path).map_err(|e| InitError::ReadConfig {
         path: config_path.display().to_string(),
@@ -170,10 +175,12 @@ pub fn update_existing_config(
             source: e,
         })?;
 
-    crate::atomic::write_atomic(config_path, updated_text.as_bytes()).map_err(|e| InitError::WriteFile {
-        path: config_path.display().to_string(),
-        source: e,
-    })?;
+    if !dry_run {
+        crate::atomic::write_atomic(config_path, updated_text.as_bytes()).map_err(|e| InitError::WriteFile {
+            path: config_path.display().to_string(),
+            source: e,
+        })?;
+    }
 
     Ok((new_manifests, primary_source(&updated)))
 }

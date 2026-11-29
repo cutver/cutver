@@ -111,14 +111,14 @@ examined.
 
 ## `cutver init --json`
 
-What the scaffold found and wrote. A fresh run and `--update` answer with the same three keys, so an
-adapter parses one shape for both.
+What the scaffold found and wrote. A fresh run and `--update` answer with the same four keys, so an
+adapter parses one shape for both, and `--dry-run` answers with those keys and writes nothing.
 
 ```json
-{"schemaVersion":1,"manifests":[{"path":"package.json","is_root":true,"kind":"json"},{"path":"android/build.gradle.kts","is_root":false,"kind":"gradle"}],"primary":"package.json","files_written":["cutver.toml","CHANGELOG.md",".github/templates/cutver/RELEASE.md"]}
+{"schemaVersion":1,"manifests":[{"path":"package.json","is_root":true,"kind":"json"},{"path":"android/build.gradle.kts","is_root":false,"kind":"gradle"}],"primary":"package.json","files_written":["cutver.toml","CHANGELOG.md",".github/templates/cutver/RELEASE.md"],"dry_run":false}
 ```
 
-The shape is `InitJson` and its `ManifestJson` entries (`src/init/scaffold/runner.rs:260`, `:269`); the
+The shape is `InitJson` and its `ManifestJson` entries (`src/init/scaffold/runner.rs:322`, `:332`); the
 keys, in order:
 
 - `manifests` — one entry per manifest discovery found, in the order the configuration declares them,
@@ -142,10 +142,17 @@ keys, in order:
   `--force` rewrites it. An `--update` writes no scaffold, so the list is the configuration when it
   appended something and `[]` when it had nothing to append: the object never claims a file the run did
   not write. A consumer reads it as the set to review or revert, and an empty list as "already
-  configured".
+  configured". Under `--dry-run` the same list is the plan — the files the run would write — and
+  `dry_run` says none of them exists yet.
+- `dry_run` — `true` when the run rehearsed and wrote nothing, `false` when it wrote the files it names.
+  It is the difference between a plan and a result in an object that is otherwise identical, the shape
+  a rehearsed `publish --json` already uses. A consumer stores `true` without treating `files_written`
+  as files it may commit.
 
 An `init` that refuses an existing `cutver.toml` without `--force` writes nothing and prints the
-envelope with the `init` class on stderr, with stdout untouched.
+envelope with the `init` class on stderr, with stdout untouched. `--dry-run` does not soften that
+refusal: the rehearsal reports the refusal the run would give, because the plan of a run that cannot
+happen is not a plan.
 
 ## Related Documentation
 

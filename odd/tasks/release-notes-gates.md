@@ -90,5 +90,17 @@ Spec: this document (read to `## Log`). Status: in progress.
   breaking declaration counts when the commit type can reach a consumer, so `docs`, `test`, `tests`, `ci`,
   `style` and `chore` cannot be the break; the bump gate still reads the classifier alone. With both fixes,
   `cutver doctor --check-notes` on this repository exits `0` at the `v0.20.0` floor.
+- **L9** (evidence, delivery). Eight commits on `feat/release-notes-gates`: `e84b949` (T1), `c194c7c` (T2),
+  `2e95b30` (T2 fixes), `e1e3964` (tests), `e15318d` (T3), `cff5232` (T4), `126916a` (T5), `c45969d` (T6).
+  Verified: `cargo test --locked --workspace` green, `cargo clippy --all-targets` with no warning, `cargo fmt
+  --check` clean, `cargo test --test release_pipeline_contract` 40/40, and `cutver doctor --check-notes` against
+  this repository exits `0` at the floor (dashboard row `Release notes  every tag in scope has notes`).
+- **L10** (residual, open). The preflight checks the tags that exist, not the tag it is about to cut: at that
+  moment the upcoming tag has no notes file *and no tag*, so a dispatch whose new tag would ship without notes
+  still passes the gate and falls back to the template render. Closing it needs the next tag before the bump —
+  a `cutver bump --dry-run --json` step feeding the version into the check — which is the next unit, not this
+  one. Until then the `release: published` audit is what catches it, after the fact. Two smaller gaps: the
+  audit workflow has no test pinning it (`release_pipeline_contract.rs` owns `release.yml` only), and
+  `tests/e2e_doctor.rs` is `#![cfg(unix)]`, so its `checks[1]` assertions were read, not run, on this host.
 - **L7** (evidence, final). `cargo test --locked --workspace`, `cargo clippy --all-targets` clean, and
   `cutver doctor --check-notes` run against this repository itself.

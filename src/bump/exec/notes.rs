@@ -55,15 +55,18 @@ pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
         let Ok(version) = Version::parse(name.normalize_version(&prefix)) else {
             continue;
         };
-        if floor.as_ref().is_some_and(|floor| version < *floor) {
-            continue;
-        }
         in_scope.push((version, tag));
     }
     in_scope.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut drift = NotesDrift::default();
-    for (index, (_, tag)) in in_scope.iter().enumerate() {
+    for (index, (version, tag)) in in_scope.iter().enumerate() {
+        // The floor decides which tags are checked, never what a range contains: a tag's range starts
+        // at the tag immediately before it in the full list, whether or not that one is in scope.
+        // Dropping it would attribute every older breaking commit to the first tag above the floor.
+        if floor.as_ref().is_some_and(|floor| version < floor) {
+            continue;
+        }
         let path = config.root_dir.join(config.release_notes.path_for(tag));
         let notes = match fs::read_to_string(&path) {
             Ok(text) if !text.trim().is_empty() => text,
@@ -75,7 +78,8 @@ pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
 
         let previous = index.checked_sub(1).map(|i| in_scope[i].1.as_str());
         for commit in git::raw_commits_between(&config.root_dir, previous, tag)? {
-            let breaking = ConventionalCommit::parse(&commit.message).is_some_and(|parsed| parsed.is_breaking);
+            let breaking = ConventionalCommit::parse(&commit.message)
+                .is_some_and(|parsed| parsed.is_breaking && ships_a_change(&parsed.commit_type));
             if !breaking || names_commit(&notes, &commit) {
                 continue;
             }
@@ -87,6 +91,20 @@ pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
     }
 
     Ok(drift)
+}
+
+/// Commit types that cannot break a consumer on their own: documentation, tests, CI and housekeeping.
+///
+/// A commit of one of these that carries `BREAKING CHANGE:` is describing the rule, not applying it. The
+/// case that names the rule: the commit that writes a release's notes quotes the token in the prose it
+/// documents, and asking it to name itself in the notes it just wrote is a loop nobody can close. The
+/// classifier still decides what breaking means, and the bump gate still reads it alone; this decides
+/// only whether a commit that shipped to a reader can be the break.
+const NON_SHIPPING_TYPES: [&str; 6] = ["docs", "test", "tests", "ci", "style", "chore"];
+
+/// True when a commit of this type can reach a consumer.
+fn ships_a_change(commit_type: &str) -> bool {
+    !NON_SHIPPING_TYPES.contains(&commit_type.to_ascii_lowercase().as_str())
 }
 
 /// The `since` floor as a comparable version, or `None` when it is absent or unparseable.

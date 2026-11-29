@@ -74,3 +74,21 @@ Spec: this document (read to `## Log`). Status: in progress.
 - **L4** (constraint). `tests/source_line_budget.rs` allowlists `src/config/types.rs` (693) and
   `src/config/validation.rs` (704) at their current counts; `src/cli/doctor.rs` is 299 lines and the
   `changelog` check already occupies `checks[1]` in `src/cli/doctor.rs` tests and `tests/e2e_doctor.rs`.
+- **L5** (decision, parent, technical). The check is opt-in: `cutver doctor --check-notes`, mirroring
+  `--check-changelog`, and `notes` reports `skipped` when the flag is absent. Always-on was rejected because
+  it would flip the exit code of every existing `doctor` run — including the suites whose fixtures tag without
+  notes — for a gate nobody asked `doctor` to enforce. S2 is unchanged: the release preflight passes the flag
+  explicitly, so both gaps block there.
+- **L6** (constraint, adoption). `cutver.toml` itself needed `[release_notes] since = "v0.20.0"`. Without a
+  floor the gate reports 26 historical tags as debt and the new preflight would block the next release for
+  history nobody can review retroactively. The floor is the four tags that actually have a notes file.
+- **L8** (correction, evidence). Running the check against this repository found two defects in the first
+  implementation: the floor filtered the tag list used for `previous`, so the first tag above the floor got a
+  range covering the whole history (fixed by keeping every tag for ranges and skipping only the check), and
+  `docs(release): the v0.21.0 notes (#362)` was classified breaking because its body quotes `BREAKING CHANGE:`
+  while documenting the rule. S5's "breaking comes from the classifier" is now narrowed for this check only: a
+  breaking declaration counts when the commit type can reach a consumer, so `docs`, `test`, `tests`, `ci`,
+  `style` and `chore` cannot be the break; the bump gate still reads the classifier alone. With both fixes,
+  `cutver doctor --check-notes` on this repository exits `0` at the `v0.20.0` floor.
+- **L7** (evidence, final). `cargo test --locked --workspace`, `cargo clippy --all-targets` clean, and
+  `cutver doctor --check-notes` run against this repository itself.

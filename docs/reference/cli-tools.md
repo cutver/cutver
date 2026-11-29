@@ -7,13 +7,18 @@ for all of them and documented once, [there](cli.md#exit-codes).
 
 ### `cutver doctor`
 
-Validates configuration syntax, verifies declared manifest files, and detects **version drift** across packages: `cutver doctor [--check-changelog] [--json]`.
+Validates configuration syntax, verifies declared manifest files, and detects **version drift** across packages: `cutver doctor [--check-changelog] [--check-notes] [--json]`.
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
 | | `--check-changelog` | Verifies that release entries in `CHANGELOG.md` match Git release tags. Headings are read through `[git] tag_prefix`, the same as `changelog latest` and `show`, so the commands agree: with `tag_prefix = "release-"`, `## release-1.2.0` is the entry for that tag. A tag whose entry is really absent is still drift, exit code `2`. |
+| | `--check-notes` | Verifies the release-notes contract: every tag at or above [`[release_notes] since`](configuration-tables.md#release_notes) has a non-blank `<tag>.md` in [`[release_notes] dir`](configuration-tables.md#release_notes), and every breaking commit of a tag's range is named in that file as `#<PR>` or by its 7-character short hash. Breaking-ness is `src/conventional`'s, the classifier the bump gate itself obeys. Drift is exit code `2`, and the flag is opt-in exactly like `--check-changelog`: without it the `notes` check reports `skipped`. |
 | | `--json` | Prints the diagnosis as one JSON object on stdout — `ok`, a `checks` entry per check (`ok`/`drift`/`skipped`), the drift arrays, the `plugins` report and `plugin_load_error` — and renders no dashboard or drift text. The exit code still reports the outcome: `0` clean, `2` drift, `1` a check could not run. See the [machine contract](../internals/machine-contract.md). |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
+
+The release workflow gates the same contract on its `Release notes preflight` step, between `Doctor`
+and `cutver bump` (`.github/workflows/release.yml`): drift exits `2` there, a check that could not run
+exits `1`, and either one stops the release before any version is written.
 
 `doctor` also reports the plugin side of the document, because a grant that resolves somewhere
 unexpected is otherwise invisible until a guest hits `EPERM`. One `Grant` row per

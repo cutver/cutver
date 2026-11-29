@@ -11,12 +11,22 @@
 > envelope. The status stays `proposed` — the honesty pass, rule 1's smaller scaffold and rule 2's
 > mutators are still unstarted.
 > **Later the same day**: `init --dry-run` landed as rule 1's first piece, so the plan is readable
-> before a file is written. The smaller scaffold itself is not written yet.
+> before a file is written. The smaller scaffold itself was not written yet at that point.
 > **And rule 4's first two items are marked**: `[project] name` and `[version] strategy`'s two dead
 > values now warn as accepted-and-ignored on stderr, in the CI annotation and in `doctor --json`'s
 > `warnings`, through a deprecation row that carries a reason instead of a replacement. The
 > `[plugins.<name>.config]` item still waits on [#317](https://github.com/cutver/cutver/issues/317).
-**Implementation**: partly started — rule 1's `--dry-run` and rule 4's marking of the two inert keys.
+> **And rule 1's scaffold landed**: `cutver init` writes the detected
+> `[[manifest]]` entries, `[changelog]` and `[git]`'s release guards, plus one `[hooks] post_bump` in a
+> Rust project — the lockfile records the package version and `require_clean_tree` demands a clean
+> tree, so the guard is only half a rule without the hook — and no `[preflight]`, `[publish]`,
+> `[version]` or `[project]` table, commented out or otherwise. The generated file still
+> loads, `cutver doctor` finds no drift in it, and with no `[version] current_source` the loader takes
+> the version from the first declared manifest, so the smaller file releases as the maximal one did.
+> The status stays `proposed` — rule 2's mutators, the adapter, and rule 4's `[plugins.<name>.config]`
+> item are still unstarted.
+**Implementation**: partly started — rule 1's smaller scaffold and its `--dry-run`, and rule 4's
+marking of the two inert keys.
 This record revises the draft circulated on 2026-11-26: it keeps
 progressive disclosure, moves the CI-file work out of the core, and puts the missing machine surface
 ([#404](https://github.com/cutver/cutver/issues/404)) before the new subcommands. The order is fixed by

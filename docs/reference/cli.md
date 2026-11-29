@@ -46,7 +46,7 @@ bound by the same documentation ceiling and one page of nine commands is past it
 
 ### `cutver init`
 
-`cutver init [OPTIONS]` scans project files, detects package manifests, determines primary source of truth, and scaffolds `cutver.toml`, a starter `CHANGELOG.md`, and default release notes template.
+`cutver init [OPTIONS]` scans project files, detects package manifests, determines primary source of truth, and scaffolds `cutver.toml`, a starter `CHANGELOG.md`, and default release notes template. The configuration it writes is the smallest one a first release needs — the detected `[[manifest]]` entries, `[changelog]` and `[git]`'s release guards — because every other table is added when a project asks for what it configures (ADR-0006 rule 1). It also writes `[hooks] post_bump = "cargo check --workspace"` when it detects Rust, because `Cargo.lock` records the package version the release rewrites.
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |

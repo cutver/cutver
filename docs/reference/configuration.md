@@ -62,8 +62,12 @@ or its `permissions` sub-table is rejected the same way.
 
 ### Deprecated Keys
 
-Three spellings still parse but are deprecated. Each one keeps working, and each one warns on stderr
-in exactly one sentence naming the spelling, its replacement and the release that removes it:
+Six spellings still parse but are deprecated. Each one keeps working, and each one warns on stderr in
+exactly one sentence naming the spelling and the release that removes it. Two kinds exist, and the
+sentence tells them apart: a rename names the replacement to write instead, and an accepted-and-ignored
+spelling names why nothing happens, because no replacement exists.
+
+Renamed:
 
 | Deprecated | Replacement | Removed in |
 | :--- | :--- | :--- |
@@ -71,8 +75,19 @@ in exactly one sentence naming the spelling, its replacement and the release tha
 | `[[manifest]] kind = "toml"` | `kind = "cargo-package"` | 1.0.0 |
 | `[[manifest]] kind = "pyproject-toml"` | `kind = "pyproject"` | 1.0.0 |
 
+Accepted and ignored: the host parses them and reads neither (ADR-0006 rule 4's honesty pass).
+
+| Deprecated | Why it does nothing | Removed in |
+| :--- | :--- | :--- |
+| `[project] name` | The changelog's project name comes from the repository name. | 1.0.0 |
+| `[version] strategy = "manual"` | The bump level comes from the command line. | 1.0.0 |
+| `[version] strategy = "conventional"` | The bump level comes from the command line. | 1.0.0 |
+
+`"plugin"` is the one `strategy` value release code reads, so it is not deprecated and does not warn.
+
 ```text
 warning: [version].source is deprecated, use current_source; it will be removed in 1.0.0
+warning: [project].name is accepted and has no effect (the project name comes from the repository); it will be removed in 1.0.0
 ```
 
 The warning goes to stderr, never stdout, so `--json` stays parseable; under a detected CI the same
@@ -111,7 +126,7 @@ scraping the dashboard.
 The tables are indexed here and specified in the [configuration tables reference](configuration-tables.md), which is canonical for every key, its type and its default:
 
 - [`[version]`](configuration-tables.md#version): where the current version is read, and the versioning plugin that computes it.
-- [`[project]`](configuration-tables.md#project): the optional project name.
+- [`[project]`](configuration-tables.md#project): the one key it accepts, and why it has no effect.
 - [`[[manifest]]`](configuration-tables.md#manifest): every file a release edits, and how each format is parsed.
 - [`[[artifact]]`](configuration-tables.md#artifact): the files a release must produce before the tag.
 - [`[gates]`](configuration-tables.md#gates): the attestation channel and the gates `publish` requires.

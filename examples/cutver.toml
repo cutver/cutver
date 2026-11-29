@@ -1,8 +1,8 @@
 # cutver.toml — a project that exercises most of what cutver 0.20.0 can do.
 # Every block below is read by the tool. Docs: https://github.com/cutver/cutver/tree/main/docs
-
-[project]
-name = "acme-cli"
+#
+# There is no `[project]` table: `[project] name` is accepted and has no effect, and the changelog's
+# project name comes from the repository name, so this example does not teach a key that does nothing.
 
 [version]
 # Where the current version is read from. Omit it and cutver uses the first [[manifest]].

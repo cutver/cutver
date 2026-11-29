@@ -12,7 +12,12 @@
 > mutators are still unstarted.
 > **Later the same day**: `init --dry-run` landed as rule 1's first piece, so the plan is readable
 > before a file is written. The smaller scaffold itself is not written yet.
-**Implementation**: partly started. This record revises the draft circulated on 2026-11-26: it keeps
+> **And rule 4's first two items are marked**: `[project] name` and `[version] strategy`'s two dead
+> values now warn as accepted-and-ignored on stderr, in the CI annotation and in `doctor --json`'s
+> `warnings`, through a deprecation row that carries a reason instead of a replacement. The
+> `[plugins.<name>.config]` item still waits on [#317](https://github.com/cutver/cutver/issues/317).
+**Implementation**: partly started — rule 1's `--dry-run` and rule 4's marking of the two inert keys.
+This record revises the draft circulated on 2026-11-26: it keeps
 progressive disclosure, moves the CI-file work out of the core, and puts the missing machine surface
 ([#404](https://github.com/cutver/cutver/issues/404)) before the new subcommands. The order is fixed by
 rule 4: #404 first, then the honesty pass, then rule 1's scaffold, then rule 2's mutators, then the
@@ -69,8 +74,10 @@ YAML parser (`Cargo.toml`); this repository's own tests read its workflow by sca
 Progressive disclosure is adopted, and it is split along the boundary above. Four rules.
 
 1. **The scaffold starts smaller and grows by subcommand.** `cutver init` writes the minimal
-   `cutver.toml`: `[project]`, the detected `[[manifest]]` entries, `[changelog]`, and `[git]`'s
-   release guards. Nothing else is emitted until asked for. An existing `cutver.toml` is refused rather
+   `cutver.toml`: the detected `[[manifest]]` entries, `[changelog]`, and `[git]`'s
+   release guards. Nothing else is emitted until asked for, and that includes `[project]`: its only
+   key is `name`, which rule 4 marked accepted-and-ignored, so a scaffold that emitted it would teach
+   the very key the honesty pass just named. An existing `cutver.toml` is refused rather
    than overwritten (`src/init/scaffold/runner.rs:16,137` already names `--update` and `--force`), and
    the command gains `--dry-run` and `--json` — the machine surface landed in #404, the rehearsal after
    it — so the plan is readable before a
@@ -107,7 +114,7 @@ Progressive disclosure is adopted, and it is split along the boundary above. Fou
 
 ## Consequences
 
-- **Easier**: a first release needs `[project]`, one `[[manifest]]` and `[changelog]`, and the path to
+- **Easier**: a first release needs one `[[manifest]]` and `[changelog]`, and the path to
   gates, plugins and channels is a subcommand rather than a paragraph of prose to transcribe.
 - **Easier**: drift acquires a check that can see a stale snippet, because the component that emits YAML
   is the component that reads it — instead of a core check that must guess which file a user meant.

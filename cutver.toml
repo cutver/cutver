@@ -1,9 +1,9 @@
 # cutver's own release configuration — dogfooding: every bump of this crate runs through this tool.
 # A comment here says why this repository deviates from a default. What a key does lives in
 # docs/reference/configuration-tables.md, which is the contract and is maintained there.
-
-[project]
-name = "cutver"
+#
+# There is no `[project]` table: its only key, `name`, is accepted and has no effect, and the
+# changelog's project name already comes from the repository name (ADR-0006 rule 4).
 
 [[manifest]]
 path = "Cargo.toml"

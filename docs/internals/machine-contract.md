@@ -105,8 +105,9 @@ two names here and answer on `--json` now, so their codes are the class those ob
 - A degradation warning (`warning: …`) stays human prose: it is not a failure, so the command
   continues and exits `0`.
 - A **deprecation** is the same kind of line with one difference: it is also data. It names the
-  spelling, its replacement and the release that removes it, and `doctor --json` carries it in
-  `warnings`. A detected CI gets the same sentence as a `::warning::` annotation.
+  spelling and the release that removes it, and either its replacement or, for a spelling the host
+  accepts and ignores, the reason it has no effect. `doctor --json` carries it in `warnings`. A
+  detected CI gets the same sentence as a `::warning::` annotation.
 - A `cutver-<name>` external subcommand's own stderr and exit code pass through unwrapped: cutver does
   not own that output, and the exit code is the child's. Clap usage errors — a missing argument, an
   unknown flag — exit before this code runs and are never enveloped.

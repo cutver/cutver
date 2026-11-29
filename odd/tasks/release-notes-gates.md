@@ -54,7 +54,9 @@ Spec: this document (read to `## Log`). Status: in progress.
   Commit: `feat(release): block the bump on release-notes drift`.
 - **T5** — audit workflow for published tags. `release-notes-audit.yml` on `release: [published]`,
   `workflow_dispatch` and a weekly `schedule`, listing every tag at or above the floor without notes in one
-  rolling issue. Commit: `ci(release): audit published tags for release notes`.
+  report. Amended during implementation: the report is `$GITHUB_STEP_SUMMARY`, not a rolling issue, because a
+  first sweep would open dozens of issues nobody closes and would need `issues: write` for a report nobody
+  reads there. Commit: `ci(release): audit published tags for release notes`.
 - **T6** — docs: `examples/cutver.toml`, `docs/reference/cli.md` for the new check, `CONTRIBUTING.md` for
   the floor. Commit: `docs: document the release-notes gate`.
 
@@ -90,6 +92,18 @@ Spec: this document (read to `## Log`). Status: in progress.
   breaking declaration counts when the commit type can reach a consumer, so `docs`, `test`, `tests`, `ci`,
   `style` and `chore` cannot be the break; the bump gate still reads the classifier alone. With both fixes,
   `cutver doctor --check-notes` on this repository exits `0` at the `v0.20.0` floor.
+- **L11** (verification, independent). `gentle-ai-verify` reproduced one blocker-level defect I shipped and
+  four advisory ones. The blocker: the unsupported-path `::warning::` is a double-quoted `echo` whose
+  backticks were unescaped, so bash ran `` `doctor --check-notes` `` (command not found) and
+  `` `cutver doctor --check-notes` `` — the check the message says cannot run — and printed "does not
+  advertise , so …" with the flag name gone. The step still exited `0` with a warning, so no drift passed
+  silently, but the annotation was wrong; fixed by escaping, and pinned by
+  `the_preflight_annotation_carries_no_shell_substitution`, which fails on an unescaped backtick and passes on
+  an escaped one. Advisory, all fixed as prose: `--check-notes` claimed every breaking commit is required
+  (the shipped-type rule narrows it), the preflight paragraph implied the tag being cut is gated, and
+  CONTRIBUTING said the audit reports tags below the floor (it skips them). Left as behaviour and documented
+  instead of coded: a `since` that is not a version is ignored, which widens the check instead of narrowing
+  it, because failing needs a new `bump::Error` variant and that enum is a contract this slice did not own.
 - **L9** (evidence, delivery). Eight commits on `feat/release-notes-gates`: `e84b949` (T1), `c194c7c` (T2),
   `2e95b30` (T2 fixes), `e1e3964` (tests), `e15318d` (T3), `cff5232` (T4), `126916a` (T5), `c45969d` (T6).
   Verified: `cargo test --locked --workspace` green, `cargo clippy --all-targets` with no warning, `cargo fmt

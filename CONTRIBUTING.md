@@ -110,7 +110,8 @@ dispatch when a tag in scope has no non-blank notes file or when a breaking comm
 there neither as `#<pull request>` nor by its 7-character short hash. `[release_notes] since = "v0.20.0"` in
 `cutver.toml` is the adoption floor: the four tags from there on carry a file, and anything older predates the
 convention. `cutver doctor --check-notes` runs the same check locally, and the weekly
-`release-notes-audit.yml` reports the tags that predate the floor instead of failing a release for history.
+`release-notes-audit.yml` reports the tags in scope that have no notes file — everything below the floor is
+out of scope by definition — instead of failing a release for history.
 
 ## The pull request
 

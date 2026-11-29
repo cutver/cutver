@@ -1842,3 +1842,173 @@ fn the_diagnostic_steps_name_no_token() {
         );
     }
 }
+
+/// S2/T4 (`odd/tasks/release-notes-gates.md`): the notes gate runs before the bump, which is the
+/// first write of the run.
+///
+/// "Bloquear ambos huecos antes del bump" is a position, not a flag: the same command after
+/// `cutver bump` fails a run whose bump commit is already pushed, so the release needs a revert
+/// instead of a fix. The step is read from the `version` job and compared by index against the bump
+/// call, because a literal anywhere else in the file — a job output, another job's step, the prose
+/// around them — keeps a `contains` on the whole workflow green while the gate runs too late.
+#[test]
+fn the_notes_preflight_runs_before_the_bump_step() {
+    const STEP: &str = "name: Release notes preflight";
+    const CHECK: &str = "cutver doctor --check-notes";
+    const BUMP: &str = "cutver bump \"${{ inputs.bump || 'auto' }}\"";
+    let workflow = repo_text(".github/workflows/release.yml");
+    let version = job(&workflow, "version");
+    let step = code(step_containing(version, CHECK));
+
+    assert!(
+        step.contains(STEP),
+        "the step that runs `{CHECK}` must be `{STEP}`: the gate is the only reason that step \
+         exists, and a command hidden inside another step is one nobody reviews: {step}"
+    );
+    assert!(
+        step.contains("id: notes-gate"),
+        "the preflight must carry `id: notes-gate`, so a release log names the step that decided it: \
+         {step}"
+    );
+    let gate = version
+        .find(STEP)
+        .unwrap_or_else(|| panic!("the version job must run `{STEP}`: {version}"));
+    let bump = version
+        .find(BUMP)
+        .unwrap_or_else(|| panic!("the version job must run `{BUMP}`: {version}"));
+    assert!(
+        gate < bump,
+        "the notes preflight must run before the bump step: `cutver bump` commits, pushes and \
+         reports the tag, so a gate after it fails a run whose write already landed — and the tag it \
+         blocks is exactly the one that then has to be reverted by hand"
+    );
+}
+
+/// S2/T4: a binary that has no `--check-notes` says so, instead of passing the gate silently.
+///
+/// The gate cannot assume the `cutver` it runs was cut from the commit that added the flag: an older
+/// binary rejects the unknown argument, so an unconditional call fails a release for a reason that
+/// has nothing to do with its notes. The measured alternative — skip the check — is a drift nobody
+/// hears about, which is the gap S2 exists to close. So the step probes `cutver doctor --help` and,
+/// on the unsupported path, warns with the three things a reader needs: which flag is missing, which
+/// release makes the gate unconditional, and what to do in the meantime. The warning belongs to the
+/// `else` branch of the probe: emitted anywhere else it describes a run that did run the gate.
+#[test]
+fn an_unsupported_binary_warns_instead_of_letting_notes_drift_pass() {
+    const PROBE: &str = "if grep -q -- '--check-notes'";
+    const WARNING: &str = "::warning::this cutver binary does not advertise";
+    let workflow = repo_text(".github/workflows/release.yml");
+    let version = job(&workflow, "version");
+    let step = code(step_containing(version, "cutver doctor --check-notes"));
+
+    assert!(
+        step.contains("cutver doctor --help"),
+        "the preflight must probe the running binary — `cutver doctor --help` — before it calls the \
+         flag: an unprobed flag fails an older binary on an unknown argument, and the release is then \
+         blocked for a reason its notes have nothing to do with: {step}"
+    );
+    assert!(
+        step.contains(WARNING),
+        "the unsupported path must emit `{WARNING}…`: a step that finds no flag and exits 0 is a \
+         green run with an unenforced gate, and nothing in the log says so: {step}"
+    );
+    for (needle, why) in [
+        (
+            "cannot run",
+            "the warning must say the gate cannot run, not that the notes are fine",
+        ),
+        (
+            "unconditional in the first release cut",
+            "the warning must name the release that makes the gate unconditional, so a reader can \
+             tell the current state from a stale warning",
+        ),
+        (
+            "by hand",
+            "the warning must name what the reader has to do while the gate cannot run: a warning \
+             that only describes the situation leaves the notes unchecked and nobody tasked with \
+             checking them",
+        ),
+    ] {
+        assert!(
+            step.contains(needle),
+            "the unsupported path must contain `{needle}`: {why}: {step}"
+        );
+    }
+
+    let lines: Vec<&str> = step.lines().collect();
+    let (_, branch, end) = branch_of(&step, PROBE);
+    let warning = lines
+        .iter()
+        .position(|line| line.contains(WARNING))
+        .unwrap_or_else(|| panic!("the warning was found on a line of this step: {step}"));
+    assert!(
+        branch < warning && warning < end,
+        "the warning must sit inside the `else` branch of the probe (lines {}..{}), and it is on \
+         line {}: outside that branch it fires on runs that did run the gate, where it describes a \
+         check that happened: {step}",
+        branch + 1,
+        end + 1,
+        warning + 1
+    );
+}
+
+/// S2/T4: a supported binary that reports drift fails the step — the probe must never become the
+/// silent pass the warning path above exists to avoid.
+///
+/// Three ways to lose this behind an annotation: run the check and drop its status (`|| true`, a
+/// bare `continue-on-error`), run it and exit 0 with an `::error::`, or fail without saying what is
+/// wrong. The status is kept whole — `2` is drift and `1` is a check that could not run — and the
+/// failure sits in the probe's `then` branch, so the branch that can actually find drift is the one
+/// that fails.
+#[test]
+fn a_supported_binary_that_reports_drift_fails_the_step() {
+    const PROBE: &str = "if grep -q -- '--check-notes'";
+    const CALL: &str = "cutver doctor --check-notes || status=$?";
+    const GUARD: &str = "if [ \"$status\" -ne 0 ]; then";
+    const ERROR: &str = "::error::cutver doctor --check-notes exited $status:";
+    let workflow = repo_text(".github/workflows/release.yml");
+    let version = job(&workflow, "version");
+    let step = code(step_containing(version, "cutver doctor --check-notes"));
+
+    assert!(
+        step.contains(CALL),
+        "the preflight must run the check and keep its exit status (`{CALL}`): `2` is drift and `1` \
+         is a check that could not run, and collapsing both into a pass is the gap S2 closes: {step}"
+    );
+    for swallowed in ["cutver doctor --check-notes || true", "continue-on-error"] {
+        assert!(
+            !step.contains(swallowed),
+            "the drift failing the run must not be tolerated with `{swallowed}`: a warning is the \
+             documented state for a binary that has no flag, and a binary that has the flag and finds \
+             drift blocks the bump: {step}"
+        );
+    }
+    assert!(
+        step.contains(GUARD),
+        "the preflight must branch on the check's status with `{GUARD}`: a call whose status nobody \
+         reads is the same as no gate: {step}"
+    );
+    assert!(
+        step.contains(ERROR),
+        "the failing path must annotate `{ERROR}…`: a bare exit surfaces as a step failure with no \
+         cause, and the reader cannot tell drift from a check that could not run: {step}"
+    );
+
+    let lines: Vec<&str> = step.lines().collect();
+    let at = |needle: &str| {
+        lines
+            .iter()
+            .position(|line| line.contains(needle))
+            .unwrap_or_else(|| panic!("`{needle}` was found on a line of this step: {step}"))
+    };
+    let (_, branch, _) = branch_of(&step, PROBE);
+    let (call, guard, error) = (at(CALL), at(GUARD), at("exit \"$status\""));
+    assert!(
+        call < guard && guard < error && error < branch,
+        "the check, the status guard, the annotation and the exit must all sit in the probe's `then` \
+         branch, which ends at the `else` on line {}: a failure written in the unsupported branch \
+         fails the runs that could check nothing, and one after the `else` blocks a binary whose \
+         gate already ran clean: {step}",
+        branch + 1
+    );
+}

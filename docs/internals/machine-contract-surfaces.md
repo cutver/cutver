@@ -64,9 +64,9 @@ dashboard, no rendered drift block, no suggested-fix text.
 ```
 
 - `warnings` is the deprecation channel as data: one sentence per deprecated spelling the document
-  uses, naming the spelling, its replacement and the release that removes it. It is `[]` for a
-  canonical document and never absent, and it never changes `ok` or the exit code — a deprecated
-  spelling still works, which is exactly what makes it a warning.
+  uses, naming the spelling and either its replacement or why it has no effect, plus the release that
+  removes it. It is `[]` for a canonical document and never absent, and it never changes `ok` or the
+  exit code — a deprecated spelling still works, which is exactly what makes it a warning.
 - `ok` is `false` when any check that ran found drift. `checks` holds one entry per declared check,
   always in that order: `versions`, then `changelog`, and `status` is `ok`, `drift`, or `skipped` — a
   check that did not run says so instead of looking like an empty result. Without `--check-changelog`

@@ -16,51 +16,107 @@ use super::types::ConfigError;
 /// The release that removes every spelling this table has deprecated.
 pub const REMOVAL_VERSION: &str = "1.0.0";
 
-/// One deprecated spelling: where it lives, what replaced it, and the release that removes it.
+/// What a deprecated spelling does instead of what a reader expects.
+///
+/// The two variants are the two truths a row can report, and they cannot be written as one another:
+/// a rename has a replacement to point at, and an inert spelling has none — only a reason. The same
+/// shape `GrantEffect` (`src/cli/doctor/plugins.rs`) uses for "applied" and "ignored".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeprecationKind {
+    /// A rename: the spelling still parses, and `canonical` is what to write instead.
+    Renamed { canonical: &'static str },
+    /// Accepted and inert: nothing replaces the spelling, so the row says why nothing happens.
+    Ignored { reason: &'static str },
+}
+
+/// One deprecated spelling: where it lives, what happens instead, and the release that removes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Deprecation {
     /// The table the spelling lives in, as a reader of `cutver.toml` writes it.
     pub surface: &'static str,
     /// The spelling itself: a key, or a key and its value when the value is what changed.
     pub spelling: &'static str,
-    /// The spelling that replaces it.
-    pub canonical: &'static str,
+    /// What the spelling does instead: a replacement, or the reason nothing happens.
+    pub kind: DeprecationKind,
     /// The release that removes the deprecated spelling.
     pub removal: &'static str,
 }
 
 impl Deprecation {
-    /// The one sentence this entry warns with:
-    /// `<surface>.<spelling> is deprecated, use <canonical>; it will be removed in <removal>`.
+    /// The one sentence this entry warns with, in one voice for both kinds.
+    ///
+    /// A rename: `<surface>.<spelling> is deprecated, use <canonical>; it will be removed in <removal>`.
+    /// An inert spelling: `<surface>.<spelling> is accepted and has no effect (<reason>); it will be
+    /// removed in <removal>` — a warning with no replacement still has to say what happens instead.
     pub fn message(&self) -> String {
-        format!(
-            "{}.{} is deprecated, use {}; it will be removed in {}",
-            self.surface, self.spelling, self.canonical, self.removal
-        )
+        match self.kind {
+            DeprecationKind::Renamed { canonical } => format!(
+                "{}.{} is deprecated, use {}; it will be removed in {}",
+                self.surface, self.spelling, canonical, self.removal
+            ),
+            DeprecationKind::Ignored { reason } => format!(
+                "{}.{} is accepted and has no effect ({}); it will be removed in {}",
+                self.surface, self.spelling, reason, self.removal
+            ),
+        }
     }
 }
 
 /// Every spelling the loader still accepts but the contract has deprecated.
 ///
-/// The three below are `#[serde(alias)]` renames that used to resolve silently, which is exactly the
+/// The first three are `#[serde(alias)]` renames that used to resolve silently, which is exactly the
 /// shape Pillar IV.2 forbids: they keep working, and now they say so.
+///
+/// The last three are accepted and inert (ADR-0006 rule 4's honesty pass): the host parses them and
+/// reads neither, so they are marked rather than removed and rather than made effective. The rows are
+/// listed in the order the scan reports them.
 pub const DEPRECATIONS: &[Deprecation] = &[
     Deprecation {
         surface: "[version]",
         spelling: "source",
-        canonical: "current_source",
+        kind: DeprecationKind::Renamed {
+            canonical: "current_source",
+        },
         removal: REMOVAL_VERSION,
     },
     Deprecation {
         surface: "[[manifest]]",
         spelling: "kind = \"toml\"",
-        canonical: "\"cargo-package\"",
+        kind: DeprecationKind::Renamed {
+            canonical: "\"cargo-package\"",
+        },
         removal: REMOVAL_VERSION,
     },
     Deprecation {
         surface: "[[manifest]]",
         spelling: "kind = \"pyproject-toml\"",
-        canonical: "\"pyproject\"",
+        kind: DeprecationKind::Renamed {
+            canonical: "\"pyproject\"",
+        },
+        removal: REMOVAL_VERSION,
+    },
+    Deprecation {
+        surface: "[project]",
+        spelling: "name",
+        kind: DeprecationKind::Ignored {
+            reason: "the project name comes from the repository",
+        },
+        removal: REMOVAL_VERSION,
+    },
+    Deprecation {
+        surface: "[version]",
+        spelling: "strategy = \"manual\"",
+        kind: DeprecationKind::Ignored {
+            reason: "the bump level comes from the command line",
+        },
+        removal: REMOVAL_VERSION,
+    },
+    Deprecation {
+        surface: "[version]",
+        spelling: "strategy = \"conventional\"",
+        kind: DeprecationKind::Ignored {
+            reason: "the bump level comes from the command line",
+        },
         removal: REMOVAL_VERSION,
     },
 ];
@@ -94,31 +150,48 @@ fn entry(surface: &str, spelling: &str) -> Option<&'static Deprecation> {
 }
 
 fn in_document(doc: &DocumentMut) -> Vec<&'static Deprecation> {
-    let mut found = Vec::new();
-    if version_names_source(doc.get("version"))
-        && let Some(deprecation) = entry("[version]", "source")
-    {
-        found.push(deprecation);
+    let mut present = Vec::new();
+    if declares_key(doc.get("version"), "source") {
+        note(&mut present, "[version]", "source");
+    }
+    if declares_key(doc.get("project"), "name") {
+        note(&mut present, "[project]", "name");
+    }
+    if let Some(strategy) = string_value(doc.get("version"), "strategy") {
+        note(&mut present, "[version]", &format!("strategy = \"{strategy}\""));
     }
     for kind in manifest_kinds(doc.get("manifest")) {
-        let spelling = format!("kind = \"{kind}\"");
-        if let Some(deprecation) = entry("[[manifest]]", &spelling)
-            && !found.contains(&deprecation)
-        {
-            found.push(deprecation);
-        }
+        note(&mut present, "[[manifest]]", &format!("kind = \"{kind}\""));
     }
-    found
+    // Table order, so two documents carrying the same spellings read the same way, and a spelling
+    // declared twice — an inline `[[manifest]]` array may repeat a `kind` — is reported once.
+    DEPRECATIONS.iter().filter(|row| present.contains(row)).collect()
 }
 
-/// True when `[version]` names its source with the legacy key, in either table form.
-fn version_names_source(item: Option<&Item>) -> bool {
-    let table = match item {
-        Some(Item::Table(table)) => table,
-        Some(Item::Value(Value::InlineTable(table))) => return table.contains_key("source"),
-        _ => return false,
+/// Records the table entry for one spelling, when the table still carries it.
+fn note(found: &mut Vec<&'static Deprecation>, surface: &str, spelling: &str) {
+    if let Some(deprecation) = entry(surface, spelling) {
+        found.push(deprecation);
+    }
+}
+
+/// True when a table declares `key`, in either table form.
+fn declares_key(item: Option<&Item>, key: &str) -> bool {
+    match item {
+        Some(Item::Table(table)) => table.contains_key(key),
+        Some(Item::Value(Value::InlineTable(table))) => table.contains_key(key),
+        _ => false,
+    }
+}
+
+/// The string a table declares for `key`, in either table form, when it declares one.
+fn string_value(item: Option<&Item>, key: &str) -> Option<String> {
+    let value = match item {
+        Some(Item::Table(table)) => table.get(key)?.as_value()?,
+        Some(Item::Value(Value::InlineTable(table))) => table.get(key)?,
+        _ => return None,
     };
-    table.contains_key("source")
+    value.as_str().map(str::to_owned)
 }
 
 /// Every `kind` value the document declares, for both `[[manifest]]` tables and the inline array.
@@ -153,17 +226,51 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_entry_names_its_surface_replacement_and_removal() {
+    fn every_entry_names_its_surface_what_happens_instead_and_the_removal() {
         for deprecation in DEPRECATIONS {
             let message = deprecation.message();
             assert!(message.starts_with(deprecation.surface), "{message}");
             assert!(message.contains(deprecation.spelling), "{message}");
-            assert!(message.contains(deprecation.canonical), "{message}");
             assert!(
                 message.ends_with(deprecation.removal),
                 "a deprecation without a removal version is a warning nobody can act on: {message}"
             );
+            match deprecation.kind {
+                DeprecationKind::Renamed { canonical } => {
+                    assert!(message.contains(canonical), "{message}");
+                    assert!(message.contains(" is deprecated, use "), "{message}");
+                }
+                DeprecationKind::Ignored { reason } => {
+                    assert!(message.contains(reason), "{message}");
+                    assert!(message.contains("is accepted and has no effect"), "{message}");
+                    assert!(
+                        !message.contains(" is deprecated, use "),
+                        "an inert spelling has no replacement to name: {message}"
+                    );
+                }
+            }
         }
+    }
+
+    #[test]
+    fn a_rename_sentence_reads_exactly_as_it_did_before_the_inert_rows_existed() {
+        let rename = DEPRECATIONS
+            .iter()
+            .find(|deprecation| deprecation.spelling == "source")
+            .expect("the rename row is still in the table");
+        assert_eq!(
+            rename.message(),
+            "[version].source is deprecated, use current_source; it will be removed in 1.0.0"
+        );
+    }
+
+    #[test]
+    fn a_strategy_value_the_host_honours_is_not_a_deprecation() {
+        assert!(
+            deprecations_in("[version]\nstrategy = \"plugin\"\n")
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

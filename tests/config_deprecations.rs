@@ -24,6 +24,12 @@ const KIND_TOML_MESSAGE: &str =
 const KIND_PYPROJECT_MESSAGE: &str =
     r#"[[manifest]].kind = "pyproject-toml" is deprecated, use "pyproject"; it will be removed in 1.0.0"#;
 
+/// The sentences for the spellings the host accepts and does nothing with. They name no
+/// replacement, because there is none: they say why nothing happens instead (ADR-0006 rule 4).
+const PROJECT_NAME_MESSAGE: &str = "[project].name is accepted and has no effect (the project name comes from the repository); it will be removed in 1.0.0";
+const STRATEGY_MANUAL_MESSAGE: &str = r#"[version].strategy = "manual" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
+const STRATEGY_CONVENTIONAL_MESSAGE: &str = r#"[version].strategy = "conventional" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
+
 const PACKAGE_JSON: &str = "{\n  \"name\": \"deprecations\",\n  \"version\": \"1.2.3\"\n}\n";
 const CARGO_TOML: &str = "[package]\nname = \"deprecations\"\nversion = \"1.2.3\"\n";
 const PYPROJECT_TOML: &str = "[project]\nname = \"deprecations\"\nversion = \"1.2.3\"\n";
@@ -289,10 +295,10 @@ kind = "toml"
     assert_eq!(stderr.matches("deprecated").count(), 2, "stderr: {stderr}");
 }
 
-/// No entry is decorative: each row of the table is detected by its own spelling, and the table
-/// says which release removes it.
+/// No entry is decorative: each row of the table is detected by its own spelling, and its sentence
+/// says either what replaces it or why it does nothing — plus the release that removes it.
 #[test]
-fn every_table_entry_is_detected_and_names_its_replacement_and_removal() {
+fn every_table_entry_is_detected_and_warns_with_its_own_sentence() {
     let documents = [
         ("[version]\nsource = \"package.json\"\n", SOURCE_MESSAGE),
         (
@@ -302,6 +308,12 @@ fn every_table_entry_is_detected_and_names_its_replacement_and_removal() {
         (
             "[version]\ncurrent_source = \"pyproject.toml\"\n\n[[manifest]]\npath = \"pyproject.toml\"\nkind = \"pyproject-toml\"\n",
             KIND_PYPROJECT_MESSAGE,
+        ),
+        ("[project]\nname = \"probe\"\n", PROJECT_NAME_MESSAGE),
+        ("[version]\nstrategy = \"manual\"\n", STRATEGY_MANUAL_MESSAGE),
+        (
+            "[version]\nstrategy = \"conventional\"\n",
+            STRATEGY_CONVENTIONAL_MESSAGE,
         ),
     ];
 
@@ -333,5 +345,37 @@ field = "version"
             .expect("a well-formed document scans")
             .is_empty(),
         "a canonical document carries no deprecation"
+    );
+}
+
+/// The two spellings next to the inert ones stay silent: `"plugin"` is the one `strategy` value the
+/// host honours (`src/bump/plan/resolve.rs:134`), and a document with no `[project]` table declares
+/// no `name`. A warning for either would teach a reader to distrust the channel.
+#[test]
+fn a_honoured_strategy_and_an_absent_project_table_carry_no_deprecation() {
+    for document in [
+        "[version]\nstrategy = \"plugin\"\n",
+        "[version]\ncurrent_source = \"package.json\"\n\n[[manifest]]\npath = \"package.json\"\nkind = \"json\"\nfield = \"version\"\n",
+    ] {
+        assert!(
+            cutver::config::deprecations_in(document)
+                .expect("a well-formed document scans")
+                .is_empty(),
+            "document: {document}"
+        );
+    }
+}
+
+/// An inert value is found in either table form, like the rename above it: the scan reads the parsed
+/// document, not the spelling's position on a line.
+#[test]
+fn an_inline_version_table_carries_the_inert_strategy() {
+    assert_eq!(
+        cutver::config::deprecations_in("version = { strategy = \"conventional\" }\n")
+            .expect("a well-formed document scans")
+            .iter()
+            .map(|entry| entry.message())
+            .collect::<Vec<_>>(),
+        vec![STRATEGY_CONVENTIONAL_MESSAGE.to_string()]
     );
 }

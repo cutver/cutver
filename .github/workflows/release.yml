@@ -149,6 +149,52 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: cutver doctor --check-changelog
 
+      # Both notes gaps block here, before the bump below writes anything (odd/tasks/release-notes-gates.md
+      # S2: "Bloquear ambos huecos antes del bump"). `cutver doctor --check-notes` is the one authority for
+      # both conditions: a tag at or above the `[release_notes] since` floor with no non-blank notes file,
+      # and a breaking commit of a tag's range that its notes name neither by pull-request number nor by
+      # short hash. It exits `2` for drift and `1` for a check it could not run, so a dispatch that would
+      # cut a tag with a body nobody reviewed stops here instead of nineteen minutes later.
+      #
+      # The flag is probed, never assumed. A binary older than the commit that adds `--check-notes`
+      # rejects the argument outright, and this step runs under binaries this file does not build: the
+      # `@vN` workflow file is not what a `@v0`-pinned caller runs, a dispatch can be cut from a
+      # maintenance ref, and a project that copies this step keeps running whatever `cutver` its
+      # runner already has. Calling the flag unconditionally would fail on an unknown argument and
+      # block a release for a reason that has nothing to do with its notes. The probe picks between
+      # the two honest outcomes: run the gate, or say in a `::warning::` that the gate cannot run yet,
+      # why, and what the reader has to do instead. It must never be a third outcome — a drift that
+      # passes. In this workflow the `version` job builds the CLI from the released commit, so the
+      # warning path only fires on a binary that predates the flag.
+      #
+      # Removal condition: delete the probe below — and run `cutver doctor --check-notes` unconditionally,
+      # keeping its exit status as the step's own — in the first release cut after the one that ships
+      # this step. Every binary a later run can hold then carries the flag, so the warning path is dead
+      # code nobody should keep.
+      - name: Release notes preflight
+        id: notes-gate
+        run: |
+          set -euo pipefail
+          # Captured into a variable rather than piped into `grep -q`: `grep -q` exits on the first
+          # match, and under `pipefail` the SIGPIPE that gives `cutver --help` would read as "flag
+          # absent" — a supported binary taking the warning path, which is a drift nobody hears about.
+          help="$(cutver doctor --help 2>&1 || true)"
+          if grep -q -- '--check-notes' <<< "$help"; then
+            # The check's own status decides: `2` is drift, `1` is a check that could not run, and
+            # both fail the run. `status=$?` keeps that distinction in the exit code instead of
+            # collapsing it into a bare `1`, and the guard is exempt from `set -e` on purpose so the
+            # annotation below is written before the step ends.
+            status=0
+            cutver doctor --check-notes || status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::error::cutver doctor --check-notes exited $status: a tag at or above the [release_notes] floor has no non-blank .github/releases/<tag>.md, or a breaking commit of its range is named in that file neither as #<pull request> nor as its 7-character short hash. Exit 2 is drift and exit 1 is a check that could not run. Add or fill the notes file, or name the commit, then dispatch the release again."
+              exit "$status"
+            fi
+            echo "Release notes are in order: every tag in scope has a non-blank notes file that names its breaking commits."
+          else
+            echo "::warning::this cutver binary does not advertise \`doctor --check-notes\`, so the release-notes gate cannot run and this release is not checking its notes. It becomes unconditional in the first release cut after the one that ships this step, because every binary available from then on carries the flag; the probe in this step is deleted then. Until then: run \`cutver doctor --check-notes\` by hand with a binary that has the flag (exit 2 means drift), confirm .github/releases/<tag>.md exists and is non-blank for the tag this dispatch will cut, then dispatch the release again."
+          fi
+
       # `--defer-publish` is what keeps this job harmless: the bump commit and its branch push are
       # the only writes it performs. The tag, the registry and the release wait for `publish`.
       #

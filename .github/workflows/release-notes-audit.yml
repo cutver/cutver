@@ -1,0 +1,154 @@
+name: Release notes audit
+
+# Every published tag at or above the `[release_notes] since` floor must have a non-blank
+# `.github/releases/<tag>.md` (odd/tasks/release-notes-gates.md S1b/S6). `cutver doctor
+# --check-notes` refuses a NEW tag that has none, and that gate is the half that runs before a bump;
+# this workflow is the other half, the history that already exists. A tag published before the gate
+# existed — or by a run whose preflight could not use the flag yet — is named here instead of staying
+# invisible until someone renders its notes by hand.
+#
+# One report, not one issue per tag: the findings land in the run summary
+# (`$GITHUB_STEP_SUMMARY`), which is where a reader already looks after a red or a scheduled run. An
+# issue per missing tag would turn a first sweep over this repository's history into dozens of
+# issues nobody closes, and it would need `issues: write` for a report nobody reads there.
+#
+# Shell only, on purpose: no `cutver` binary is built or installed, so this audit never depends on
+# which version the release path happens to carry — the same reason the preflight probes its binary
+# instead of assuming the flag. `git tag -l`, the directory listing, and the emptiness test
+# `release.yml` already applies to a notes file (`grep -q '[^[:space:]]'`) are the whole
+# implementation.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    # Weekly, Monday 06:00 UTC. The release trigger catches a tag as it is published; the sweep
+    # catches everything published while this workflow did not exist, did not run, or could not run
+    # its gate.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  NOTES_DIR: .github/releases
+
+jobs:
+  audit:
+    name: Audit published tags for release notes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The inventory is the tag list: a shallow checkout that fetched no tags audits nothing and
+          # reports a repository where every release has notes.
+          fetch-depth: 0
+
+      - name: Inventory tags without release notes
+        env:
+          # Set on `release: published`, empty on `workflow_dispatch` and on the schedule. It is the
+          # only tag whose missing notes fail this run.
+          PUBLISHED_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+
+          # The floor and the tag prefix are read out of cutver.toml without a TOML parser: the value
+          # of one key, taken from the five lines that follow its table header. The limit is real —
+          # a key more than five lines into its table, or followed by a comment before the next key,
+          # is not found. When that happens the audit widens rather than narrows: no floor means every
+          # tag is audited, and the summary says so, which reports a tag too many instead of quietly
+          # reporting one too few.
+          read_key() {
+            local found=""
+            # `|| true` on the pipeline: an absent table makes `grep` exit 1, and under `pipefail`
+            # that would fail the whole step instead of reading "this key is not configured".
+            if [ -f cutver.toml ]; then
+              found="$(grep -A5 "^\[$1\]" cutver.toml 2>/dev/null \
+                | sed -n "s/^$2[[:space:]]*=[[:space:]]*\"\(.*\)\".*/\1/p" \
+                | head -n 1 || true)"
+            fi
+            printf '%s' "$found"
+          }
+
+          prefix="$(read_key git tag_prefix)"
+          prefix="${prefix:-v}"
+          floor="$(read_key release_notes since)"
+
+          # `sort -V` puts the smaller of the two first, so a tag is at or above the floor when the
+          # floor is what survives. Its one disagreement with semver is the prerelease tie: `0.22.0`
+          # sorts before `0.22.0-alpha.1`, so a prerelease of the floor version is audited although
+          # semver puts it below. That is one tag too many, never one too few.
+          at_or_above_floor() {
+            if [ -z "$floor" ]; then
+              return 0
+            fi
+            [ "$(printf '%s\n%s\n' "$floor" "$1" | sort -V | head -n 1)" = "$floor" ]
+          }
+
+          audited=0
+          missing=()
+          for tag in $(git tag -l "${prefix}*"); do
+            version="${tag#"$prefix"}"
+            case "$version" in
+              # A bare integer behind the prefix is the floating major tag (`v0`): a moving pointer,
+              # never a release with a notes file of its own.
+              ''|*[!0-9]*) ;;
+              *) continue ;;
+            esac
+            if ! at_or_above_floor "$version"; then
+              continue
+            fi
+            audited=$((audited + 1))
+            notes="$NOTES_DIR/$tag.md"
+            if [ ! -f "$notes" ] || ! grep -q '[^[:space:]]' "$notes"; then
+              missing+=("$tag")
+            fi
+          done
+
+          count=${#missing[@]}
+          {
+            echo "## Release notes audit"
+            echo
+            echo "- Tags audited: **$audited**"
+            if [ -n "$floor" ]; then
+              echo "- Floor: \`$floor\` — \`[release_notes] since\` in \`cutver.toml\`; tags strictly older are out of scope."
+            else
+              echo "- Floor: none — \`cutver.toml\` declares no \`[release_notes] since\`, so **every \`$prefix*\` tag was audited**."
+            fi
+            echo "- Tags with no non-blank notes file: **$count**"
+            if [ "$count" -gt 0 ]; then
+              echo
+              echo "| Tag | Expected file |"
+              echo "| :--- | :--- |"
+              for tag in "${missing[@]}"; do
+                echo "| \`$tag\` | \`$NOTES_DIR/$tag.md\` |"
+              done
+              echo
+              echo "A notes file is what the release body is written from and what the pull request that"
+              echo "produced the release reviewed. Add \`$NOTES_DIR/<tag>.md\` with at least one"
+              echo "non-whitespace character, and name every breaking commit of the tag's range as"
+              echo "\`#<pull request>\` or as its 7-character short hash."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Only the tag published right now can fail this run, and it fails even when it sits below
+          # the floor: it was just cut, so it is in scope by definition. A release-triggered run ends
+          # here — the sweep warning below belongs to the scheduled report, and repeating it on every
+          # published release would make the same annotation arrive twice for one gap.
+          if [ -n "$PUBLISHED_TAG" ]; then
+            notes="$NOTES_DIR/$PUBLISHED_TAG.md"
+            if [ ! -f "$notes" ] || ! grep -q '[^[:space:]]' "$notes"; then
+              echo "::error::$PUBLISHED_TAG was just published and $notes is missing or blank. Write the notes for it, commit them from a pull request, and the next run of this audit reports them; the release body and this file are the same file."
+              exit 1
+            fi
+            echo "$PUBLISHED_TAG was published with notes at $notes."
+            exit 0
+          fi
+
+          if [ "$count" -gt 0 ]; then
+            echo "::warning::$count tag(s) in scope have no non-blank $NOTES_DIR/<tag>.md: see the run summary. This sweep reports and does not fail, because only a tag published right now blocks a release; the tags above are history the gate did not cover when they were cut."
+          else
+            echo "Every tag in scope has a non-blank notes file."
+          fi

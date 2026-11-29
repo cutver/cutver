@@ -6,7 +6,9 @@ use thiserror::Error;
 
 use super::artifact::Artifact;
 use super::gates::Gates;
+use super::git::Git;
 pub use super::path::{ManifestPath, PackageName};
+use super::release_notes::ReleaseNotes;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -126,6 +128,9 @@ pub struct Config {
     pub changelog: Changelog,
     #[serde(default)]
     pub git: Git,
+    /// Where the notes for a tag live, and the floor above which the notes gate holds tags (#S4).
+    #[serde(default)]
+    pub release_notes: ReleaseNotes,
     #[serde(default)]
     pub hooks: Hooks,
     #[serde(default)]
@@ -311,43 +316,6 @@ fn default_true() -> bool {
 
 fn default_fallback_entry() -> String {
     "Maintenance and updates.".into()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Git {
-    #[serde(default = "default_tag_prefix")]
-    pub tag_prefix: String,
-    #[serde(default = "default_commit_message")]
-    pub commit_message: String,
-    #[serde(default = "default_require_clean_tree")]
-    pub require_clean_tree: bool,
-    pub require_branch: Option<String>,
-    #[serde(default)]
-    pub floating_major_tag: bool,
-}
-
-impl Default for Git {
-    fn default() -> Self {
-        Self {
-            tag_prefix: default_tag_prefix(),
-            commit_message: default_commit_message(),
-            require_clean_tree: default_require_clean_tree(),
-            require_branch: None,
-            floating_major_tag: false,
-        }
-    }
-}
-
-fn default_tag_prefix() -> String {
-    "v".into()
-}
-
-fn default_commit_message() -> String {
-    "chore(release): v{version}".into()
-}
-
-fn default_require_clean_tree() -> bool {
-    true
 }
 
 #[cfg(test)]

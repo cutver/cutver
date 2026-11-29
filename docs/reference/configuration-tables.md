@@ -100,6 +100,17 @@ Alongside the per-category strings, a template receives `sections`: the release 
 
 A section left with no entries is omitted, so a loop never renders an empty heading. With no commits at all, `sections` is empty and `all_changes` keeps rendering `fallback_entry`.
 
+## `[release_notes]`
+
+Where the notes for a tag live, and the floor above which [`cutver doctor --check-notes`](cli-tools.md#cutver-doctor) holds every published tag accountable: a tag in scope needs a non-blank `<tag>.md` in `dir`, and every breaking commit of its range that can reach a consumer named in that file as `#<PR>` or by its 7-character short hash. A `since` that is not a tag-shaped version is ignored, which widens the check to every tag rather than narrowing it — the safe direction, and one that reports a tag too many instead of a gap nobody sees. The check reads only Git and disk — the local tag list, the range `<previous tag>..<tag>`, the file itself — so it answers offline.
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `dir` | `string` | `".github/releases"` | Directory holding one `<tag>.md` per release, relative to the directory of `cutver.toml`. |
+| `since` | `string` | `None` | Adoption floor as a tag-shaped version (`0.20.0`, or `v0.20.0`: the marker is read through [`[git]`](#preflight-git-hooks--publish) `tag_prefix`). A tag strictly older than the floor is history, not debt. Absent means every tag is in scope. |
+
+Adopting the gate on an existing repository means writing one file per release, so `since` is what makes that transition possible: set it to the first tag whose notes exist and every older tag is out of scope, while every tag at or above it is enforced.
+
 ## `[preflight]`, `[git]`, `[hooks]`, & `[publish]`
 
 | Table | Key | Type | Default | Description |

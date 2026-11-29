@@ -326,6 +326,7 @@ mod tests {
         assert!(wants_machine(&init(true)), "`init --json`");
         assert!(wants_machine(&Commands::Doctor {
             check_changelog: false,
+            check_notes: false,
             json: true
         }));
         assert!(wants_machine(&Commands::Changelog {
@@ -367,6 +368,7 @@ mod tests {
         assert!(!wants_machine(&init(false)), "`init`");
         assert!(!wants_machine(&Commands::Doctor {
             check_changelog: false,
+            check_notes: false,
             json: false
         }));
         assert!(!wants_machine(&Commands::Changelog {

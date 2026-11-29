@@ -40,6 +40,13 @@ ignore_scopes = ["release"]
 new_contributors = true        # adds a "New Contributors" section when someone is new
 # template_file = "release-notes.md"   # full control: MiniJinja, with grouped `sections`
 
+# --- Release notes: the gate `cutver doctor --check-notes` enforces before a bump ----------
+# One `.github/releases/<tag>.md` per release (that directory is `dir`'s default), each naming the
+# breaking commits of its range by `#PR` or by 7-character short hash. `since` is the adoption floor:
+# every tag at or above it needs a notes file, and everything older is history rather than debt.
+[release_notes]
+since = "v1.4.0"
+
 # --- What a release is not allowed to do --------------------------------------------------
 [git]
 tag_prefix = "v"

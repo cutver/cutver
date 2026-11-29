@@ -192,7 +192,7 @@ jobs:
             fi
             echo "Release notes are in order: every tag in scope has a non-blank notes file that names its breaking commits."
           else
-            echo "::warning::this cutver binary does not advertise `doctor --check-notes`, so the release-notes gate cannot run and this release is not checking its notes. It becomes unconditional in the first release cut after the one that ships this step, because every binary available from then on carries the flag; the probe in this step is deleted then. Until then: run `cutver doctor --check-notes` by hand with a binary that has the flag (exit 2 means drift), confirm .github/releases/<tag>.md exists and is non-blank for the tag this dispatch will cut, then dispatch the release again."
+            echo "::warning::this cutver binary does not advertise \`doctor --check-notes\`, so the release-notes gate cannot run and this release is not checking its notes. It becomes unconditional in the first release cut after the one that ships this step, because every binary available from then on carries the flag; the probe in this step is deleted then. Until then: run \`cutver doctor --check-notes\` by hand with a binary that has the flag (exit 2 means drift), confirm .github/releases/<tag>.md exists and is non-blank for the tag this dispatch will cut, then dispatch the release again."
           fi
 
       # `--defer-publish` is what keeps this job harmless: the bump commit and its branch push are

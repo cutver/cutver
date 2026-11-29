@@ -2012,3 +2012,29 @@ fn a_supported_binary_that_reports_drift_fails_the_step() {
         branch + 1
     );
 }
+/// S2/T4, found in verification: the unsupported path's warning is a double-quoted `echo`, so a
+/// backtick in its text is command substitution. The step as shipped ran `` `doctor --check-notes` ``
+/// (command not found) and `` `cutver doctor --check-notes` `` (the very check it says cannot run),
+/// and printed "does not advertise , so …" with the flag name gone.
+#[test]
+fn the_preflight_annotation_carries_no_shell_substitution() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let version = job(&workflow, "version");
+    let step = code(step_containing(version, "cutver doctor --check-notes"));
+
+    // Escaped backticks are the fix, not the defect: only one bash would treat as the start of a
+    // substitution counts, and it does not when the character before it is a backslash.
+    let unescaped = |text: &str| {
+        text.char_indices()
+            .any(|(at, character)| character == '`' && !text[..at].ends_with('\\'))
+    };
+    for line in step.lines() {
+        assert!(
+            !unescaped(line),
+            "no unescaped backtick may survive in the preflight's executable lines: inside a \
+             double-quoted `echo` it is command substitution, so the annotation would run the check \
+             it says cannot run and print an empty spot where the flag name belongs. Escape it, as \
+             the rest of this file does: {line}"
+        );
+    }
+}

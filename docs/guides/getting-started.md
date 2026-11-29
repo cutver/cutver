@@ -10,7 +10,7 @@ Run `cutver init` in the root of your project:
 cutver init
 ```
 
-It detects your package manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, Gradle, etc.) and scaffolds `cutver.toml`, a Keep-a-Changelog `CHANGELOG.md` and a release template at `.github/templates/cutver/RELEASE.md`. Commit those files before releasing: the guard refuses a dirty tree by default.
+It detects your package manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, Gradle, etc.) and scaffolds `cutver.toml`, a Keep-a-Changelog `CHANGELOG.md` and a release template at `.github/templates/cutver/RELEASE.md`. The generated `cutver.toml` holds only what a first release reads — the detected `[[manifest]]` entries, `[changelog]` and `[git]` — plus `[hooks] post_bump` for a Rust project, so `Cargo.lock` cannot fall behind the version the release just wrote; preflight steps and a push channel are written when you want them. Commit those files before releasing: the guard refuses a dirty tree by default.
 
 *Gotcha*: packages you add later are appended by `cutver init --update`, which never overwrites your custom rules or hooks; `cutver init --dry-run` shows that plan before any file is written.
 
@@ -113,7 +113,7 @@ cutver bump --defer-publish
     └── deferred: cutver publish --tag v0.2.0
 ```
 
-That `[DEFERRED]` marker is the whole point: no tag is created, no floating major tag moves, no `[publish]` command runs and no `on_post_release` plugin is dispatched. The release commit is on the remote branch — `[publish] push = true`, the scaffolded default — so a build can smoke the artifacts it produced, and a smoke failure publishes nothing.
+That `[DEFERRED]` marker is the whole point: no tag is created, no floating major tag moves, no `[publish]` command runs and no `on_post_release` plugin is dispatched. The release commit is on the remote branch — this page's project declares `[publish] push = true`, which the scaffold leaves to you — so a build can smoke the artifacts it produced, and a smoke failure publishes nothing.
 
 ## 5. Rewrite the Notes and Publish
 

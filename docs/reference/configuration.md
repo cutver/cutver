@@ -15,28 +15,31 @@ Release behavior is configured in `cutver.toml`, which discovery walks up to fin
 
 ---
 
-## Full Configuration Template
+## The File `cutver init` Writes
 
-`cutver init` generates a real `cutver.toml`. The skeleton below shows the shape and nesting only; the [configuration tables reference](configuration-tables.md) is canonical, so the skeleton cannot drift from it.
+`cutver init` writes the smallest configuration a first release needs — the detected `[[manifest]]`
+entries, `[changelog]` and `[git]`'s release guards — and adds `[hooks] post_bump` when it detects
+Rust. That hook is not decoration: `Cargo.lock` records the package version, so a bump that rewrites
+the manifests alone leaves the lockfile stale, and `[git] require_clean_tree` then refuses the next
+release over a tree the last one dirtied. `cargo check --workspace` refreshes the lockfile before the
+commit, which is what keeps the two compatible. Every other table is added by writing it when a
+project wants what it configures, so the scaffold is not a catalogue to uncomment:
 
 ```toml
-# cutver.toml — shape only
-[version]
-strategy = "manual"
+# cutver.toml as `cutver init` writes it (shape only; `[hooks]` in a Rust project)
 [[manifest]]
 path = "Cargo.toml"
 kind = "cargo-package"
 [changelog]
 path = "CHANGELOG.md"
-[preflight]
-tests = "cargo test"
 [git]
 tag_prefix = "v"
 [hooks]
-post_bump = "cargo check"
-[publish]
-push = true
+post_bump = "cargo check --workspace"
 ```
+
+An omitted table is not an absent feature: it loads with its defaults, and the [configuration tables
+reference](configuration-tables.md) is canonical for every key, its type and its default.
 
 A complete file that the loader accepts and the test suite executes — three manifests, preflight steps,
 hooks, artifacts, gates and a publish command — is [the worked example cutver.toml](../../examples/cutver.toml).

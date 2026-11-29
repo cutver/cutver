@@ -67,11 +67,30 @@ edition = "2024"
     let config_content = fixture.read("cutver.toml");
     assert!(config_content.contains("commit_message = \"chore(release): v{version} [skip ci]\""));
     assert!(config_content.contains("require_branch = \"main\""));
-    assert!(config_content.contains("push = true"));
     assert!(config_content.contains("kind = \"cargo-package\""));
     assert!(config_content.contains("path = \"Cargo.toml\""));
-    assert!(config_content.contains("check = \"cargo check --workspace\""));
-    assert!(config_content.contains("post_bump = \"cargo check --workspace\""));
+
+    // ADR-0006 rule 1: the smaller scaffold, which `tests/init_scaffold_minimal.rs` holds to its
+    // exact table set. This suite runs on a unix host, so it pins the same shape where the shape is a
+    // substring rather than a parsed document.
+    for table in ["[preflight]", "[publish]", "[version]", "[project]"] {
+        assert!(
+            !config_content.contains(table),
+            "`{table}` is not part of the smaller scaffold: {config_content}"
+        );
+    }
+    for table in ["[[manifest]]", "[changelog]", "[git]"] {
+        assert!(
+            config_content.contains(table),
+            "`{table}` is part of the smaller scaffold: {config_content}"
+        );
+    }
+    // The one table beyond the guards, because `Cargo.lock` records this package's version: without
+    // it the release commit carries a stale lockfile and `require_clean_tree` refuses the next run.
+    assert!(
+        config_content.contains("[hooks]\npost_bump = \"cargo check --workspace\"\n"),
+        "a Rust project is scaffolded with the hook its lockfile needs: {config_content}"
+    );
 
     assert!(fixture.dir.join("CHANGELOG.md").is_file());
 

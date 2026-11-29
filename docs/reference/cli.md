@@ -54,7 +54,8 @@ bound by the same documentation ceiling and one page of nine commands is past it
 | `-f` | `--force` | Overwrites `cutver.toml` and default template if they already exist. |
 | `-p <DIR>` | `--path <DIR>` | Target directory to inspect and initialize (default: current directory). |
 | `-nt` | `--no-template` | Skips scaffolding `.github/templates/cutver/RELEASE.md`. |
-| | `--json` | Prints the manifests it detected, which one is the primary source of truth and the files it wrote as one compact object on stdout instead of the prose summary. |
+| | `--dry-run` | Prints the plan and writes nothing: the manifests it found, and the files it would create or append to. The summary says the files are a plan, and it names the command that writes them. |
+| | `--json` | Prints the manifests it detected, which one is the primary source of truth, the files it wrote — or would write under `--dry-run` — and whether the run wrote them, as one compact object on stdout instead of the prose summary. |
 
 ### `cutver bump`
 

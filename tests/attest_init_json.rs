@@ -42,9 +42,13 @@ field = "version"
 /// conclusion, when, the run when the gate names one, and the file it landed in.
 const ATTEST_KEYS: [&str; 6] = ["gate", "commit", "conclusion", "verified_at", "run", "path"];
 
-/// The keys `cutver init --json` must carry: the manifests detected, the primary source of truth and
-/// the files written.
-const INIT_KEYS: [&str; 3] = ["manifests", "primary", "files_written"];
+/// The keys `cutver init --json` must carry: the manifests detected, the primary source of truth, the
+/// files written and whether the run wrote them at all.
+///
+/// `dry_run` is what separates a real run from a rehearsal: the two report the same keys, and only this
+/// one says no file was touched (ADR-0006 rule 1). A consumer that stores the object reads it before
+/// it assumes the files exist.
+const INIT_KEYS: [&str; 4] = ["manifests", "primary", "files_written", "dry_run"];
 
 /// The keys each entry of `init`'s `manifests` list carries.
 const MANIFEST_KEYS: [&str; 3] = ["path", "is_root", "kind"];
@@ -517,6 +521,156 @@ kind = "cargo-package"
         parsed["files_written"],
         serde_json::json!([]),
         "an update that found nothing new wrote nothing, and says so: {document}"
+    );
+}
+
+/// ADR-0006 rule 1: `init --dry-run` shows the plan before a file is written.
+///
+/// The rehearsal reports the same keys as the run it rehearses, says `dry_run: true`, and writes
+/// nothing: no configuration, no changelog, no template directory. The human channel says what it would
+/// do, and recommends no step that needs the configuration it did not create — `cutver doctor` on a
+/// directory with no `cutver.toml` fails, so printing the next steps here would send the reader into a
+/// failure this flag caused.
+#[test]
+fn an_init_dry_run_reports_the_plan_and_writes_nothing() {
+    let guard = FixtureGuard::new("init-json-dry-run");
+    let fixture = guard.fixture();
+    fixture.write("package.json", PACKAGE_JSON);
+    fixture.write("Cargo.toml", CARGO_TOML);
+
+    let out = init(fixture, &["--dry-run", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
+
+    let document = stdout_of(&out);
+    let parsed = assert_surface(&document, "`cutver init --dry-run --json`", &INIT_KEYS);
+    assert_eq!(
+        parsed["dry_run"], true,
+        "the object says the run was a rehearsal: {document}"
+    );
+    let planned: Vec<&str> = parsed["files_written"]
+        .as_array()
+        .unwrap_or_else(|| panic!("`files_written` lists the files the run would write: {document}"))
+        .iter()
+        .map(|file| file.as_str().expect("a planned file is a path"))
+        .collect();
+    assert!(
+        planned.contains(&"cutver.toml"),
+        "the rehearsal names the configuration it would create: {document}"
+    );
+    for file in &planned {
+        assert!(
+            !fixture.dir.join(file).exists(),
+            "`{file}` is reported by a rehearsal, so it must stay absent from disk: {document}"
+        );
+    }
+    assert!(
+        !fixture.dir.join("cutver.toml").exists()
+            && !fixture.dir.join("CHANGELOG.md").exists()
+            && !fixture.dir.join(".github").exists(),
+        "a dry run writes no scaffold at all: {document}"
+    );
+
+    let human = init(fixture, &["--dry-run"]);
+    assert_eq!(human.status.code(), Some(0), "stderr:\n{}", stderr_of(&human));
+    let summary = stdout_of(&human);
+    assert!(
+        summary.contains("Would create files:"),
+        "the human channel says the files are a plan, not a result: {summary}"
+    );
+    assert!(
+        !summary.contains("Next steps:"),
+        "a rehearsal recommends nothing that needs the configuration it did not write: {summary}"
+    );
+    assert!(
+        !fixture.dir.join("cutver.toml").exists(),
+        "neither channel writes the configuration being rehearsed: {summary}"
+    );
+
+    let real = init(fixture, &["--json"]);
+    assert_eq!(real.status.code(), Some(0), "stderr:\n{}", stderr_of(&real));
+    let document = stdout_of(&real);
+    let parsed = assert_surface(&document, "`cutver init --json`", &INIT_KEYS);
+    assert_eq!(
+        parsed["dry_run"], false,
+        "a run that wrote its files is not a rehearsal: {document}"
+    );
+    let written: Vec<&str> = parsed["files_written"]
+        .as_array()
+        .expect("`files_written` lists the files the run wrote")
+        .iter()
+        .map(|file| file.as_str().expect("a written file is a path"))
+        .collect();
+    assert_eq!(
+        written, planned,
+        "the run writes exactly the plan its rehearsal reported: {document}"
+    );
+    for file in &written {
+        assert!(
+            fixture.dir.join(file).is_file(),
+            "`{file}` is reported as written, so it must exist on disk: {document}"
+        );
+    }
+}
+
+/// The rehearsal of an `--update`: the configuration it would append to is named, and its bytes are
+/// exactly the bytes it had, so a rehearsal of an edit cannot be the edit.
+#[test]
+fn an_init_update_dry_run_leaves_the_configuration_byte_for_byte() {
+    let guard = FixtureGuard::new("init-json-update-dry-run");
+    let fixture = guard.fixture();
+    fixture.write("Cargo.toml", CARGO_TOML);
+    fixture.write(
+        "crates/nested/Cargo.toml",
+        "[package]\nname = \"nested\"\nversion = \"1.2.3\"\n",
+    );
+    let configuration = r#"[version]
+strategy = "conventional"
+
+[[manifest]]
+path = "Cargo.toml"
+kind = "cargo-package"
+"#;
+    fixture.write("cutver.toml", configuration);
+
+    let out = init(fixture, &["--update", "--dry-run", "--json"]);
+    assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
+
+    let document = stdout_of(&out);
+    let parsed = assert_surface(&document, "`cutver init --update --dry-run --json`", &INIT_KEYS);
+    assert_eq!(
+        parsed["dry_run"], true,
+        "the object says the update was a rehearsal: {document}"
+    );
+    assert_eq!(
+        parsed["files_written"],
+        serde_json::json!(["cutver.toml"]),
+        "the rehearsal names the configuration it would append to: {document}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(fixture.dir.join("cutver.toml"))
+            .expect("the fixture wrote a configuration")
+            .replace("\r\n", "\n"),
+        configuration,
+        "a rehearsal of an append leaves the file byte for byte as it was"
+    );
+
+    let human = init(fixture, &["--update", "--dry-run"]);
+    assert_eq!(human.status.code(), Some(0), "stderr:\n{}", stderr_of(&human));
+    let summary = stdout_of(&human);
+    assert!(
+        summary.contains("Would update cutver.toml with 1 new manifest(s)"),
+        "the human channel says the append is a plan, not a result: {summary}"
+    );
+    assert!(
+        !summary.contains("Next steps:"),
+        "a rehearsal recommends no step that follows a write it did not make: {summary}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(fixture.dir.join("cutver.toml"))
+            .expect("the fixture wrote a configuration")
+            .replace("\r\n", "\n"),
+        configuration,
+        "neither channel appends to the configuration being rehearsed"
     );
 }
 

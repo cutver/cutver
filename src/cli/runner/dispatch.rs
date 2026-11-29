@@ -60,8 +60,9 @@ pub fn run(args: Cli) -> i32 {
             force,
             path,
             no_template,
+            dry_run,
             json,
-        } => match crate::init::run_init(path, update, force, no_template, json) {
+        } => match crate::init::run_init(path, update, force, no_template, dry_run, json) {
             Ok(()) => 0,
             Err(e) => {
                 print_error(FailureCode::Init, e);

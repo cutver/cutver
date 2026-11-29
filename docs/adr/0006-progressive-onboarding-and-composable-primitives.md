@@ -8,13 +8,15 @@
 > **Status note, 2026-11-26**: rule 4's first prerequisite is met. [#404](https://github.com/cutver/cutver/issues/404)
 > landed as squash commit `4222127` (PR [#408](https://github.com/cutver/cutver/pull/408)): `publish`,
 > `attest` and `init` each answer with one object on one stream, and a refusal carries its class in the
-> envelope. The status stays `proposed` — the honesty pass, rule 1's scaffold and rule 2's mutators are
-> still unstarted, and `init --dry-run` does not exist.
-**Implementation**: not started. This record revises the draft circulated on 2026-11-26: it keeps
+> envelope. The status stays `proposed` — the honesty pass, rule 1's smaller scaffold and rule 2's
+> mutators are still unstarted.
+> **Later the same day**: `init --dry-run` landed as rule 1's first piece, so the plan is readable
+> before a file is written. The smaller scaffold itself is not written yet.
+**Implementation**: partly started. This record revises the draft circulated on 2026-11-26: it keeps
 progressive disclosure, moves the CI-file work out of the core, and puts the missing machine surface
 ([#404](https://github.com/cutver/cutver/issues/404)) before the new subcommands. The order is fixed by
 rule 4: #404 first, then the honesty pass, then rule 1's scaffold, then rule 2's mutators, then the
-adapter. `init` gains `--dry-run` as part of rule 1 — its `--json` landed ahead of it in
+adapter. `init` gained `--dry-run` as part of rule 1 — its `--json` landed ahead of it in
 [#408](https://github.com/cutver/cutver/pull/408) — so a user can see the plan before a file is written.
 
 ## Context
@@ -70,7 +72,8 @@ Progressive disclosure is adopted, and it is split along the boundary above. Fou
    `cutver.toml`: `[project]`, the detected `[[manifest]]` entries, `[changelog]`, and `[git]`'s
    release guards. Nothing else is emitted until asked for. An existing `cutver.toml` is refused rather
    than overwritten (`src/init/scaffold/runner.rs:16,137` already names `--update` and `--force`), and
-   the command gains `--dry-run` and `--json` — neither exists today — so the plan is readable before a
+   the command gains `--dry-run` and `--json` — the machine surface landed in #404, the rehearsal after
+   it — so the plan is readable before a
    file is written and the result is readable after. This resolves the direction that
    [#360](https://github.com/cutver/cutver/issues/360) raised: the generator covers the shipped surface
    through the mutators rather than through one maximal file, and the mutators read the same schema the

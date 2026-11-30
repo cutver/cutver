@@ -1592,6 +1592,48 @@ fn a_failed_pull_request_lookup_never_reads_as_an_open_pull_request() {
         script.contains("prs=$(gh pr list"),
         "the open pull requests must be counted in a variable the step can fail on: {script}"
     );
+    // The guard rests on the runner's default `bash -eo pipefail`. A `shell:` override that drops
+    // `-e` turns a failed lookup back into an empty count, which reads as "already open" and exits
+    // green; an override that keeps `-e` is a different, correct choice and is allowed.
+    let step_code = code(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    if let Some(override_key) = step_code.lines().find(|line| line.trim_start().starts_with("shell:")) {
+        assert!(
+            override_key.contains("-e"),
+            "a `shell:` override must keep `-e`, or a failed lookup reads as an empty count and the \
+             step exits green having opened nothing: {override_key}"
+        );
+    }
+    assert!(
+        !script
+            .lines()
+            .any(|line| line.trim_start().starts_with("prs=") && line.contains("|| true")),
+        "`prs=$(gh pr list …) || true` puts the swallowed failure back: the capture must be able to \
+         fail the step"
+    );
+    // Every substitution whose failure the step relies on the shell for is captured on its own line.
+    for capture in ["SHA_WIN_X64=", "SHA_WIN_ARM="] {
+        assert!(
+            script.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with(capture) && line.contains("|| true")
+            }),
+            "`{capture}` must survive a failing grep, or `-e` aborts the step before the `::error::` \
+             that says which sum is missing: {script}"
+        );
+    }
+    assert!(
+        !script.contains("content=\"$(base64"),
+        "a `base64` failure inside `-f content=\"$( … )\"` is swallowed by a successful PUT, which \
+         commits an empty body and reports success: capture it on its own line: {script}"
+    );
+    assert!(
+        script.contains("body=$(base64 -w0 \"$file\")") && script.contains("-f content=\"$body\""),
+        "the encoded manifest must be captured in a variable and handed to the PUT, or the negative \
+         pin above is satisfied by any other spelling of the same swallow: {script}"
+    );
 }
 
 /// S8: one build per package manager, and it is the plugin-enabled one.

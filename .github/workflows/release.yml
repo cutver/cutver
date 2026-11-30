@@ -1355,9 +1355,11 @@ jobs:
           fi
 
           # S4: the same sums the Scoop step above reads. A manifest whose hash came from anywhere
-          # else would describe a file the release does not carry.
-          SHA_WIN_X64=$(grep "cutver-plugins-${VERSION}-windows-x86_64.zip" dist/SHA256SUMS | awk '{print $1}')
-          SHA_WIN_ARM=$(grep "cutver-plugins-${VERSION}-windows-arm64.zip" dist/SHA256SUMS | awk '{print $1}')
+          # else would describe a file the release does not carry. `|| true` keeps a missing sum
+          # reachable: under the runner's `-e` the assignment itself would abort the step before the
+          # `::error::` below, which is the only line that says what is missing.
+          SHA_WIN_X64=$(grep "cutver-plugins-${VERSION}-windows-x86_64.zip" dist/SHA256SUMS | awk '{print $1}' || true)
+          SHA_WIN_ARM=$(grep "cutver-plugins-${VERSION}-windows-arm64.zip" dist/SHA256SUMS | awk '{print $1}' || true)
 
           if [ -z "$SHA_WIN_X64" ] || [ -z "$SHA_WIN_ARM" ]; then
             echo "::error::Failed to resolve all required Windows SHA-256 sums for the winget manifest"
@@ -1456,9 +1458,13 @@ jobs:
           gh api -X POST "repos/${OWNER}/winget-pkgs/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$HEAD_SHA" >/dev/null
 
           for file in winget/*.yaml; do
+            # Captured on its own line for the same reason the pull-request count is: a substitution
+            # inside a `-f content="$( … )"` argument is swallowed by an otherwise successful call,
+            # and a PUT that carried an empty body reports success.
+            body=$(base64 -w0 "$file")
             gh api -X PUT "repos/${OWNER}/winget-pkgs/contents/${DIR}/$(basename "$file")" \
               -f message="New version: ${ID} version ${VERSION}" \
-              -f content="$(base64 -w0 "$file")" \
+              -f content="$body" \
               -f branch="${BRANCH}" >/dev/null
             echo "Committed ${DIR}/$(basename "$file") to ${OWNER}/winget-pkgs:${BRANCH}."
           done

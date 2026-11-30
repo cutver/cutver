@@ -1336,161 +1336,37 @@ jobs:
         # installer URL to compare it against `InstallerSha256`, and a draft release's assets are not
         # downloadable yet.
         #
-        # Unlike those four, this step does not skip when its token is missing. A tap or a bucket
-        # that missed a release is corrected by the next stable one; a winget version that was never
-        # submitted leaves `winget install cutver.cutver` serving an old package until a human
+        # The generation and the submission are `scripts/winget-manifest.sh` and
+        # `scripts/winget-submit.sh` rather than a heredoc in this file
+        # (odd/tasks/winget-manifest-without-a-release.md S2): `winget-resubmit.yml` runs the same two
+        # scripts, so a manifest repaired by a dispatch is exactly the one this step writes, and
+        # neither defect winget's own validation found — the missing schema header, the license URL
+        # that answered 503 — needed a release to fix.
+        #
+        # Unlike the four tap/bucket steps, this step does not skip when its token is missing. A tap or
+        # a bucket that missed a release is corrected by the next stable one; a winget version that was
+        # never submitted leaves `winget install cutver.cutver` serving an old package until a human
         # notices, and a green run is exactly what would hide it. The secret is required, so its
-        # absence is the failure.
+        # absence is the failure — `scripts/winget-submit.sh` is the line that names it.
         if: needs.version.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
           WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
         run: |
+          set -euo pipefail
+
           TAG="${{ needs.version.outputs.tag }}"
           VERSION="${TAG#v}"
 
-          if [ -z "$WINGET_PKGS_TOKEN" ]; then
-            echo "::error::secrets.WINGET_PKGS_TOKEN is missing. microsoft/winget-pkgs only accepts a pull request from a fork owned by a user, and a GitHub App installation token cannot create one (winget-create#677): create a classic PAT with the public_repo scope and store it as WINGET_PKGS_TOKEN."
-            exit 1
-          fi
+          # The three files `microsoft/winget-pkgs` requires, from the same `dist/SHA256SUMS` the
+          # Homebrew and Scoop steps above read: a manifest whose hash came from anywhere else would
+          # describe an archive the release does not carry.
+          bash scripts/winget-manifest.sh "${TAG}" dist winget
 
-          # S4: the same sums the Scoop step above reads. A manifest whose hash came from anywhere
-          # else would describe a file the release does not carry. `|| true` keeps a missing sum
-          # reachable: under the runner's `-e` the assignment itself would abort the step before the
-          # `::error::` below, which is the only line that says what is missing.
-          SHA_WIN_X64=$(grep "cutver-plugins-${VERSION}-windows-x86_64.zip" dist/SHA256SUMS | awk '{print $1}' || true)
-          SHA_WIN_ARM=$(grep "cutver-plugins-${VERSION}-windows-arm64.zip" dist/SHA256SUMS | awk '{print $1}' || true)
-
-          if [ -z "$SHA_WIN_X64" ] || [ -z "$SHA_WIN_ARM" ]; then
-            echo "::error::Failed to resolve all required Windows SHA-256 sums for the winget manifest"
-            exit 1
-          fi
-
-          ID="cutver.cutver"
-          BASE="https://github.com/cutver/cutver/releases/download/${TAG}"
-          NOTES="https://github.com/cutver/cutver/releases/tag/${TAG}"
-          WIN_X64="cutver-plugins-${VERSION}-windows-x86_64"
-          WIN_ARM="cutver-plugins-${VERSION}-windows-arm64"
-
-          mkdir -p winget
-
-          # microsoft/winget-pkgs prohibits the singleton manifest, so a new version is always three
-          # files: the version, the default locale and the installer. Every field below is pinned by
-          # tests/release_pipeline_contract.rs, the way the formula and the bucket already are.
-          #
-          # The first line of each file is the schema header the validation pipeline requires
-          # (`SchemaHeaderNotFound` when absent): one per ManifestType, matching ManifestVersion. It is
-          # written as `\$schema` because these heredocs are unquoted, and an unescaped `$schema` would
-          # expand to an empty variable and quietly emit `=https://…`.
-          cat <<EOF > winget/${ID}.yaml
-          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
-          PackageIdentifier: ${ID}
-          PackageVersion: ${VERSION}
-          DefaultLocale: en-US
-          ManifestType: version
-          ManifestVersion: 1.28.0
-          EOF
-
-          cat <<EOF > winget/${ID}.locale.en-US.yaml
-          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
-          PackageIdentifier: ${ID}
-          PackageVersion: ${VERSION}
-          PackageLocale: en-US
-          Publisher: Cutver
-          PublisherUrl: https://github.com/cutver
-          PublisherSupportUrl: https://github.com/cutver/cutver/issues
-          PackageName: Cutver
-          PackageUrl: https://github.com/cutver/cutver
-          License: MIT
-          LicenseUrl: https://raw.githubusercontent.com/cutver/cutver/${TAG}/LICENSE
-          ShortDescription: Cut a release. Bump SemVer. Every project, every language.
-          Moniker: cutver
-          Tags:
-            - cli
-            - release
-            - semver
-            - changelog
-          ReleaseNotesUrl: ${NOTES}
-          ManifestType: defaultLocale
-          ManifestVersion: 1.28.0
-          EOF
-
-          # InstallerType names the archive and NestedInstallerType names what the archive holds: a
-          # portable cutver.exe inside a directory, so RelativeFilePath carries the directory and the
-          # backslash separator winget's own merged manifests use.
-          cat <<EOF > winget/${ID}.installer.yaml
-          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
-          PackageIdentifier: ${ID}
-          PackageVersion: ${VERSION}
-          InstallerType: zip
-          Installers:
-            - Architecture: x64
-              NestedInstallerType: portable
-              NestedInstallerFiles:
-                - RelativeFilePath: ${WIN_X64}\cutver.exe
-                  PortableCommandAlias: cutver
-              InstallerUrl: ${BASE}/${WIN_X64}.zip
-              InstallerSha256: ${SHA_WIN_X64}
-            - Architecture: arm64
-              NestedInstallerType: portable
-              NestedInstallerFiles:
-                - RelativeFilePath: ${WIN_ARM}\cutver.exe
-                  PortableCommandAlias: cutver
-              InstallerUrl: ${BASE}/${WIN_ARM}.zip
-              InstallerSha256: ${SHA_WIN_ARM}
-          ManifestType: installer
-          ManifestVersion: 1.28.0
-          EOF
-
-          # S7: the manifest lives in a repository this project does not own, so the update is a pull
-          # request with its own validation pipeline. It is written through the REST API rather than a
-          # clone: winget-pkgs is large, and the four-clone pin in the contract test stays honest.
-          OWNER=$(gh api user --jq .login)
-          BRANCH="cutver-${VERSION}"
-          DIR="manifests/c/cutver/cutver/${VERSION}"
-
-          # The fork is created once and reused. GitHub answers 202 and the repository only becomes
-          # readable some seconds later, so the wait is part of the step instead of a fixed sleep.
-          if ! gh api "repos/${OWNER}/winget-pkgs" >/dev/null 2>&1; then
-            gh api -X POST "repos/microsoft/winget-pkgs/forks" -F default_branch_only=true >/dev/null
-            for attempt in $(seq 1 30); do
-              gh api "repos/${OWNER}/winget-pkgs" >/dev/null 2>&1 && break
-              sleep 10
-            done
-            gh api "repos/${OWNER}/winget-pkgs" >/dev/null
-          fi
-
-          # A re-run of the same release replaces its branch instead of failing on a stale one.
-          gh api -X DELETE "repos/${OWNER}/winget-pkgs/git/refs/heads/${BRANCH}" >/dev/null 2>&1 || true
-          HEAD_SHA=$(gh api "repos/${OWNER}/winget-pkgs/git/ref/heads/master" --jq .object.sha)
-          gh api -X POST "repos/${OWNER}/winget-pkgs/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$HEAD_SHA" >/dev/null
-
-          for file in winget/*.yaml; do
-            # Captured on its own line for the same reason the pull-request count is: a substitution
-            # inside a `-f content="$( … )"` argument is swallowed by an otherwise successful call,
-            # and a PUT that carried an empty body reports success.
-            body=$(base64 -w0 "$file")
-            gh api -X PUT "repos/${OWNER}/winget-pkgs/contents/${DIR}/$(basename "$file")" \
-              -f message="New version: ${ID} version ${VERSION}" \
-              -f content="$body" \
-              -f branch="${BRANCH}" >/dev/null
-            echo "Committed ${DIR}/$(basename "$file") to ${OWNER}/winget-pkgs:${BRANCH}."
-          done
-
-          # The count is captured on its own line: `[ "$(gh pr list …)" != "0" ]` swallows the
-          # lookup's own failure, so a rate limit or a 5xx would read as "a pull request is already
-          # open" and the step would exit green having opened nothing — the one outcome this surface
-          # cannot report as success.
-          prs=$(gh pr list --repo microsoft/winget-pkgs --head "${BRANCH}" --state open --json number --jq 'length')
-          if [ "$prs" != "0" ]; then
-            echo "A pull request for ${BRANCH} is already open (${prs} open); the manifests were refreshed in place."
-            exit 0
-          fi
-
-          gh pr create --repo microsoft/winget-pkgs --base master --head "${OWNER}:${BRANCH}" \
-            --title "New version: ${ID} version ${VERSION}" \
-            --body "Automated by the release pipeline of https://github.com/cutver/cutver: \`${ID}\` ${VERSION}, the plugin-enabled Windows build, with the SHA-256 taken from the release's own SHA256SUMS."
-          echo "Opened a microsoft/winget-pkgs pull request for ${ID} ${VERSION}."
+          # The pull request against a repository this project does not own, written through the REST
+          # API so the four-clone pin in the contract test stays honest. It refreshes an already-open
+          # version in place instead of opening a second one.
+          bash scripts/winget-submit.sh "${VERSION}" winget
 
       - name: Smoke test fresh Cutver installation
         # Pinned by commit, not by the floating `v1` tag: this step installs the binary users get, so

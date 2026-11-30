@@ -1402,7 +1402,7 @@ jobs:
           PackageName: Cutver
           PackageUrl: https://github.com/cutver/cutver
           License: MIT
-          LicenseUrl: https://github.com/cutver/cutver/blob/main/LICENSE
+          LicenseUrl: https://raw.githubusercontent.com/cutver/cutver/${TAG}/LICENSE
           ShortDescription: Cut a release. Bump SemVer. Every project, every language.
           Moniker: cutver
           Tags:

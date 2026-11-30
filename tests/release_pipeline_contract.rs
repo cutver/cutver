@@ -1504,6 +1504,96 @@ fn the_winget_manifest_carries_the_fields_winget_validates() {
     );
 }
 
+/// T3/S6: the two sums are pinned by identity, not by variable name.
+///
+/// The first version of the test above only required both greps to exist, so swapping the two
+/// archives — the x64 node shipping the arm64 build — stayed green. winget would reject that after a
+/// moderator had already looked at it, which is the most expensive place to find it.
+#[test]
+fn the_winget_manifest_reads_each_architectures_own_sum_and_archive() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    for (variable, target) in [
+        ("SHA_WIN_X64", "cutver-plugins-${VERSION}-windows-x86_64.zip"),
+        ("SHA_WIN_ARM", "cutver-plugins-${VERSION}-windows-arm64.zip"),
+        ("WIN_X64", "cutver-plugins-${VERSION}-windows-x86_64"),
+        ("WIN_ARM", "cutver-plugins-${VERSION}-windows-arm64"),
+    ] {
+        assert!(
+            script.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with(&format!("{variable}=")) && line.contains(target)
+            }),
+            "`{variable}` must be spelled from `{target}` and nothing else: swapping the two ships a \
+             binary whose hash is the other architecture's: {script}"
+        );
+    }
+}
+
+/// T1/T3: the fields winget validates beyond the shape the test above already pins.
+///
+/// Each of these survived a mutant while the first version of the pin was in place: the repository
+/// path, the version, the locale pair and the notes URL, which pointed at `/releases/download/` once
+/// and was only caught by running the block by hand.
+#[test]
+fn the_winget_manifest_declares_the_version_path_locale_and_notes_url() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    assert!(
+        script.contains("DIR=\"manifests/c/cutver/cutver/${VERSION}\""),
+        "winget-pkgs only serves a manifest under the path its identifier names, partition letter \
+         included: {script}"
+    );
+    let versions = script.matches("PackageVersion: ${VERSION}").count();
+    assert_eq!(
+        versions, 3,
+        "all three manifests must declare the released version, found {versions}: a version file and \
+         an installer file that disagree are rejected before a moderator sees them: {script}"
+    );
+    assert!(
+        script.contains("DefaultLocale: en-US") && script.contains("PackageLocale: en-US"),
+        "the default locale and the locale file must name the same locale: {script}"
+    );
+    assert!(
+        script.contains("NOTES=\"https://github.com/cutver/cutver/releases/tag/${TAG}\""),
+        "the release-notes URL is `/releases/tag/`, not `/releases/download/`: {script}"
+    );
+    assert!(
+        script.contains("ReleaseNotesUrl: ${NOTES}"),
+        "the locale file must carry the notes URL the step resolved: {script}"
+    );
+}
+
+/// The failure mode the required token exists to prevent: a lookup that failed must fail the step,
+/// never read as "a pull request is already open" and exit zero.
+///
+/// `[ "$(gh pr list …)" != "0" ]` swallows the failure: a rate limit or a 5xx yields an empty
+/// string, the test is true, the step announces a pull request that was never opened, and the run is
+/// green. The count has to be captured on its own line, where a failure fails the step.
+#[test]
+fn a_failed_pull_request_lookup_never_reads_as_an_open_pull_request() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    assert!(
+        !script.contains("\"$(gh pr list"),
+        "`gh pr list` inside a `$( … )` comparison swallows its own failure: capture the count in a \
+         variable first, so a failed lookup fails the step: {script}"
+    );
+    assert!(
+        script.contains("prs=$(gh pr list"),
+        "the open pull requests must be counted in a variable the step can fail on: {script}"
+    );
+}
+
 /// S8: one build per package manager, and it is the plugin-enabled one.
 ///
 /// `cutver` installed the lean archive, which asked a user to know what a WASM plugin is before

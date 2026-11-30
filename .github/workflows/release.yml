@@ -1432,8 +1432,6 @@ jobs:
           ManifestVersion: 1.28.0
           EOF
 
-          sed -i 's/^          //' winget/*.yaml
-
           # S7: the manifest lives in a repository this project does not own, so the update is a pull
           # request with its own validation pipeline. It is written through the REST API rather than a
           # clone: winget-pkgs is large, and the four-clone pin in the contract test stays honest.
@@ -1465,8 +1463,13 @@ jobs:
             echo "Committed ${DIR}/$(basename "$file") to ${OWNER}/winget-pkgs:${BRANCH}."
           done
 
-          if [ "$(gh pr list --repo microsoft/winget-pkgs --head "${BRANCH}" --state open --json number --jq 'length')" != "0" ]; then
-            echo "A pull request for ${BRANCH} is already open; the manifests were refreshed in place."
+          # The count is captured on its own line: `[ "$(gh pr list …)" != "0" ]` swallows the
+          # lookup's own failure, so a rate limit or a 5xx would read as "a pull request is already
+          # open" and the step would exit green having opened nothing — the one outcome this surface
+          # cannot report as success.
+          prs=$(gh pr list --repo microsoft/winget-pkgs --head "${BRANCH}" --state open --json number --jq 'length')
+          if [ "$prs" != "0" ]; then
+            echo "A pull request for ${BRANCH} is already open (${prs} open); the manifests were refreshed in place."
             exit 0
           fi
 

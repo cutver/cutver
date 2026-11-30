@@ -894,6 +894,41 @@ jobs:
           fi
           gh release upload "$TAG" dist/* --clobber
 
+      # S1: the verdicts `cutver publish` refused to proceed without travel with the release, so a
+      # reader of the release page sees the gates this commit passed instead of having to open the
+      # CI run. `.cutver/` is gitignored, so the artifact downloaded above is the only copy here;
+      # attaching its files in a step of their own keeps them out of `SHA256SUMS`, which covers the
+      # archives. It runs before the promotion below: a release that went public without them could
+      # not be given them afterwards.
+      - name: Attach the gate attestations to the release
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+        run: |
+          set -euo pipefail
+          dir=.cutver/attestations
+          files=("$dir"/*.json)
+          # `cutver publish` above already refuses a declared gate it holds no verdict for, so an
+          # empty directory here means the artifact download lost the files. Uploading nothing would
+          # publish a release that claims verdicts it does not carry, which is the gap this closes.
+          if [ ! -e "${files[0]}" ]; then
+            echo "::error::No gate attestation in $dir: the attestations artifact did not download. Refusing to publish a release without the verdicts it enforced."
+            exit 1
+          fi
+          # Every file answers for the release commit `cutver publish` verified, never for whatever
+          # the artifact happened to hold: a verdict recorded for another commit is not the one this
+          # release enforced. The pattern tolerates any spacing around the pair, so a writer that
+          # pretty-prints the JSON cannot turn this check into a refusal it cannot explain, and it
+          # needs no tool the job does not already run.
+          for file in "${files[@]}"; do
+            if ! grep -qE "\"commit\"[[:space:]]*:[[:space:]]*\"$COMMIT\"" "$file"; then
+              echo "::error::$file records no verdict for the release commit $COMMIT. Refusing to attach it, so the release never carries a verdict it did not enforce."
+              exit 1
+            fi
+          done
+          gh release upload "$TAG" "${files[@]}" --clobber
+
       - name: Promote the draft release
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.GITHUB_TOKEN }}

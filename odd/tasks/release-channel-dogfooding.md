@@ -23,18 +23,16 @@ prerelease end to end, so `0.22.0-alpha.1` is the first non-stable version cutve
   (untracked local copy of the body): «**Making this repository's workflow short.** The workflow stays the
   reference consumer; shortening it is evidence that the phases landed, not a deliverable in itself.»
   So the workflow may shrink only where a landed phase took over a step, never to reach a line count.
-- **S5.** The size of the thing being simplified: `.github/workflows/release.yml` is **1041 lines with 64
-  `- name:` steps** (issue #326, `## What`), and the pipeline facts it encodes — artifact matrix, `needs:`
-  gate order, promotion, channel tags, retry — are exactly what #326 wants inside the tool. Gaps 1, 3, 4
-  shipped; 6 and 7 shipped as phase 5; **2, 5, 8 and 9 are still "not verified in this pass"** (#326's own
-  status table), so no task below may assume them.
-- **S6.** Irreversibility is named before it is touched: a crates.io version can be yanked but never
-  deleted, `v0` and container `latest` are force-moved refs, and the GitHub release draft becomes the
-  repository's *Latest* when promoted. Every task that touches one of those three says what happens on a
-  prerelease before it runs.
-- **S7.** Non-goals, unchanged from phase 5's S5: no CI provider SDK, no HTTP client in the lean build,
-  stdio/exit codes/files only. Nothing here adds a dependency, and nothing here implements gaps 2, 5, 8 or
-  9 beyond what a real prerelease forces.
+- **S5.** The size of the thing being simplified, measured instead of remembered:
+  `.github/workflows/release.yml` is **1490 lines with 74 `- name:` steps** at `2d32732` on
+  `feat/winget-package` — issue #326 measured 1041/64 and the file has grown since — and the pipeline
+  facts it encodes (artifact matrix, `needs:` gate order, promotion, channel tags, retry) are exactly what
+  #326 wants inside the tool. The gap list moved: **2 and 5 are implemented** (artifacts declared by glob
+  and verified before the tag, `src/config/artifact.rs:12-45` + `src/bump/exec/publish/validate.rs:25-40`;
+  the versioned `--json` contract, `SCHEMA_VERSION: 1`, `src/cli/json.rs:16-40`), while **8 and 9 are
+  still absent** (`[publish]` accepts `push`, `commands` and `default_timeout` only,
+  `src/config/validation/keys.rs:66`; no `--root`, so the root stays ambient). L7 recorded that
+  correction and this line now carries it: no task below may assume 8 or 9, and none may re-open 2 or 5.
 
 - **S8.** «Otra cosa, de los gestores de paquete, scoop, homebrew y winget que tenemos que planificar el
   lanzamiento de cutver allá, creo que hace más sentido solo tener la versión con plugins habilitado» — and
@@ -122,7 +120,7 @@ them, and the first real prerelease is observed before anything downstream is si
   name over a line number where the prose allows it — a citation that names `Promote the draft release`
   cannot rot the way `:686-713` did.
 
-- **T12 — winget, from nothing.** (S8) No file in this repository mentions winget: it is a new delivery
+- **T12 — winget, from nothing.** *(done, L19 — planned and executed in `odd/tasks/winget-package.md`)* (S8) No file in this repository mentions winget: it is a new delivery
   surface, not a modification. Ship a single `cutver` package built from the plugins asset (portable zip),
   stable-only by D3, with the version, installer URL and SHA-256 taken from the same `SHA256SUMS` the tap
   reads. The manifest lives in `microsoft/winget-pkgs`, so the update is a pull request with its own
@@ -189,6 +187,19 @@ Each is one measured answer away, and none needs a decision:
    plugin's manifest/PDK surface, not by guessing from this side.
 3. **How does the tap derive `version` from a prerelease tarball name?** Not observable here; the answer
    decides whether T8 is a gate or a rename.
+
+- **T13 — Retire the notes-preflight probe, one release late.** (S4) Not started, and blocked by a date
+  rather than by work: the step at `release.yml:179` still probes `cutver doctor --help` and only warns
+  when the flag is missing. Its own comment fixes its removal "in the first release cut after the one that
+  ships this step", the step shipped in `893a636` and that commit is included in `v0.22.0-rc.1`, the newest
+  tag. So the first release cut after `rc.1` may delete the probe, the warning branch and the two pins that
+  encode it (`tests/release_pipeline_contract.rs`, the pair named `PROBE`). Not before: removing it now is
+  early by one release against the condition the code itself states.
+- **T14 — Retire the `cutver-plugins` shims.** (S8) Not started, same shape: the formula at
+  `release.yml:1093` carries `deprecate! date: "2026-12-01"` and the bucket manifest at `:1249` carries a
+  `notes` deprecation, both fixed to "one release" by D8. Together they are the second-largest block a
+  cleanup can remove without a feature (roughly ninety lines), and they go when their window opens, not
+  when a diff looks long.
 
 ## Log
 
@@ -568,3 +579,49 @@ maintainer's to run, not this branch's (D5). What protects the ladder until then
 will not repeat `[publish].commands` without a `publish-<n>` attestation (T5's residual test), and a doomed
 `cargo publish` inside a plain publish surfaces as `PublishAfterCommit`, which carries the tag and the commit
 so the failure cannot read as "nothing landed".
+
+**L19. T12 done, and it moved to its own document because the decision T12 deferred was the whole
+shape.** `.github/workflows/release.yml`, `tests/release_pipeline_contract.rs`,
+`docs/guides/installation.md`, `README.md`, `.agents/skills/cutver-install/SKILL.md`; the plan, the
+specs and the evidence live in `odd/tasks/winget-package.md`. T12 asked for two things beyond the
+manifest itself: a recorded decision between "a workflow job with a token" and "a documented
+per-release command", and a pin the way `tests/release_pipeline_contract.rs` pins the workflow. The
+maintainer chose the workflow job.
+
+Two of T12's premises did not survive contact. "No file in this repository mentions winget" was true
+when L11 measured it and is no longer: the alpha and beta release notes now say winget is not ready.
+And "the same shape as the tap" is right in form and wrong in credential: a GitHub App installation
+token cannot open the pull request, because `microsoft/winget-pkgs` requires `pull_requests=write` on
+the base repository and `wingetcreate` forks under the token's user (winget-create #677, `403 Resource
+not accessible by integration`). `secrets.WINGET_PKGS_TOKEN` is therefore a classic PAT with the
+`public_repo` scope, and the step fails without it instead of skipping: a tap that missed a release is
+corrected by the next one, while a winget version that was never submitted is invisible on a green run.
+
+The identifier `cutver.cutver` is permanent — winget has no rename, only a second abandoned package —
+so it was the maintainer's decision, not an assumption made here.
+
+**The one thing this branch cannot observe, and why that is fine.** Whether the moderation pipeline
+accepts the manifest. That needs a real submission with the real secret, which is the maintainer's to
+run (D5's shape, one surface further out). What the submission will be judged on is pinned in the
+contract test instead, including the ordering that matters: the step runs after `Promote the draft
+release`, because winget's validation downloads `InstallerUrl` and a draft release's assets are not
+downloadable yet.
+
+**L20. The measurement, and why it says "almost nothing".** Asked to simplify `release.yml` with what
+cutver already supports, the honest first step was measuring which steps are now redundant. Every step of
+`version` and `publish` was classified and each candidate was checked for a remainder, and the answer is
+that **no whole step can be deleted today without losing a behaviour**: `Restore the declared plugin
+artifacts` is load-bearing because `restore_plugins` is reachable only from `cutver plugin restore`
+(`src/cli/runner/plugin/restore.rs:50`); `Doctor` runs the changelog-vs-tags check that `bump` never
+calls; `Render the release notes` holds the `.github/releases/<tag>.md` preference, the cross-tag glob
+warning and the blank check, none of which `changelog latest` has; `Release (bump only)` holds the
+`^released=(true|false)$` fail-closed grep; `Promote the draft release` has no counterpart in `src`;
+and the checksum, signature, upload and attestation steps rest on gaps that are still open.
+
+The single deletion that exists is a sub-step, not a step: the `cutver doctor --help` probe, and it is
+early by one release (T13). The three changes that would let real blocks go are features, not cleanup —
+checksums and expected asset names as configuration (the rest of gap 2), per-phase credentials (gap 8),
+and a `--root` that makes the workspace explicit (gap 9) — which is exactly what S4 says about shortening
+being evidence that a phase landed rather than a deliverable. Moving the four package-manager heredocs
+into `scripts/` would shrink `release.yml` today and is worth doing for review size, but it must be called
+relocation, not simplification: the shell survives, it changes address.

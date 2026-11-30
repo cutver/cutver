@@ -1,6 +1,6 @@
 ---
 name: cutver-install
-description: "Trigger: install cutver, setup cutver cli, brew install cutver, scoop install cutver, download cutver. Detect platform environment and install Cutver CLI via native package managers or verified binaries."
+description: "Trigger: install cutver, setup cutver cli, winget install cutver, brew install cutver, scoop install cutver, download cutver. Detect platform environment and install Cutver CLI via native package managers or verified binaries."
 license: Apache-2.0
 metadata:
   author: cutver
@@ -12,13 +12,14 @@ Activate when the user asks how to install Cutver, set up the Cutver CLI, downlo
 
 ## Hard Rules
 - Detect operating system and architecture before prescribing an installation method.
-- Prioritize native package managers: Homebrew (macOS/Linux), Scoop (Windows), Cargo (Rust toolchain).
+- Prioritize native package managers: winget (Windows), Homebrew (macOS/Linux), Scoop (Windows), Cargo (Rust toolchain).
 - Verify precompiled release assets before running them: `SHA256SUMS` lists every archive and `SHA256SUMS.bundle` is its Cosign signature, both produced by the release workflow and published with the release.
 - Confirm successful installation with `cutver --version`.
 
 ## Decision Gates
 1. **Operating System & Tooling Detection**:
    - macOS / Linux with Homebrew: use Homebrew tap.
+   - Windows with winget: use the winget package. It is the first choice on Windows when the `winget` command exists.
    - Windows with Scoop: use Scoop bucket.
    - Rust / Cargo environment: use `cargo install cutver`.
    - Standalone / Container / CI: download precompiled GitHub release binary or use container image.
@@ -36,6 +37,11 @@ Activate when the user asks how to install Cutver, set up the Cutver CLI, downlo
      brew install Row0902/tap/cutver
      brew install Row0902/tap/cutver-plugins
      ```
+   - **winget** (Windows):
+     ```powershell
+     winget install cutver.cutver
+     ```
+     winget publishes by pull request against `microsoft/winget-pkgs`, merged by its moderators, so the available version can trail the release page by a day or two. Never offer it for a prerelease: the channel is stable-only.
    - **Scoop** (Windows), pick one:
      ```powershell
      scoop bucket add row https://github.com/Row0902/scoop-bucket

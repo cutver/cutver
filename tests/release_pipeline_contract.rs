@@ -1279,6 +1279,13 @@ fn the_promotion_publishes_by_channel() {
 /// missing token still skips the step instead of failing it.
 const STABLE_ONLY_PACKAGING: &str = "if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')";
 
+/// The winget step's guard, which is the same channel rule without the token escape hatch.
+///
+/// A tap or a bucket that missed a release is corrected by the next stable one. A winget version that
+/// was never submitted leaves `winget install cutver.cutver` serving an old package until a human
+/// notices, and a green run is exactly what would hide it, so its missing secret fails the release.
+const WINGET_STABLE_ONLY: &str = "if: needs.version.outputs.channel == 'stable'";
+
 /// The four steps that write to a tap or a bucket, each with the `git clone` that proves it is one.
 const PACKAGE_MANAGER_STEPS: [(&str, &str); 4] = [
     ("Update Homebrew tap formula", "homebrew-tap.git\" tap\n"),
@@ -1299,7 +1306,9 @@ fn the_package_manager_steps_publish_only_on_a_stable_channel() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
 
-    // A fifth `git clone` added without a gate is the regression no per-step assertion can see.
+    // A fifth `git clone` added without a gate is the regression no per-step assertion can see. The
+    // winget step below submits through the REST API, so it is a fifth surface and still not a fifth
+    // clone: this count is what keeps a `git clone` of `microsoft/winget-pkgs` from arriving here.
     let clones = publish.matches("git clone \"https://x-access-token:").count();
     assert_eq!(
         clones, 4,
@@ -1330,13 +1339,301 @@ fn the_package_manager_steps_publish_only_on_a_stable_channel() {
         "the skip is announced on every channel but stable, from the same reported value: {notice}"
     );
     let message = run_script(notice);
-    for expected in ["::notice::", "Homebrew", "Scoop"] {
+    for expected in ["::notice::", "Homebrew", "Scoop", "winget"] {
         assert!(
             message.contains(expected),
-            "the skip must surface as an `::notice::` naming Homebrew and Scoop and the file each \
-             left alone, so a prerelease reads as a decision: {message}"
+            "the skip must surface as an `::notice::` naming Homebrew, Scoop and winget and the file \
+             each left alone, so a prerelease reads as a decision: {message}"
         );
     }
+}
+
+/// T12/S3/S8: winget is a fifth delivery surface, and the manifest it submits is pinned here because
+/// `microsoft/winget-pkgs` validates every field on the other side of a pull request this repository
+/// cannot re-run.
+///
+/// A field that drifted from the workflow would be discovered by a moderator days later, in a
+/// repository where the fix is a new pull request rather than a new commit here.
+#[test]
+fn the_winget_manifest_carries_the_fields_winget_validates() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let publish = job(&workflow, "publish");
+
+    // Ordering is a requirement, not tidiness: winget's validation downloads `InstallerUrl` to
+    // compare it against `InstallerSha256`, and a draft release's assets are not downloadable yet.
+    let promote = publish
+        .find("Promote the draft release")
+        .expect("the publish job must promote the draft before any surface links to it");
+    let winget = publish
+        .find("Publish the winget manifest")
+        .expect("the publish job must publish the winget manifest");
+    assert!(
+        promote < winget,
+        "the winget step must run after the release stops being a draft: a manifest submitted while \
+         the assets are still a draft hands winget a 404 to hash"
+    );
+
+    let step = step_containing(publish, "Publish the winget manifest");
+    let guard = step
+        .lines()
+        .find(|line| line.trim_start().starts_with("if: "))
+        .unwrap_or_else(|| panic!("the winget step must gate itself on the reported channel: {step}"));
+    assert_eq!(
+        guard.trim(),
+        WINGET_STABLE_ONLY,
+        "the winget step is stable-only like the tap and the bucket, but it must not skip on a missing \
+         token: a silently skipped submission is the failure mode this surface cannot afford"
+    );
+
+    let script = run_script(step);
+
+    // S4: the sums come from the same file the Scoop step reads, never from a second measurement.
+    for target in [
+        "cutver-plugins-${VERSION}-windows-x86_64.zip",
+        "cutver-plugins-${VERSION}-windows-arm64.zip",
+    ] {
+        assert!(
+            script.contains(&format!("grep \"{target}\" dist/SHA256SUMS")),
+            "the manifest must take the `{target}` hash from `dist/SHA256SUMS`, the file the tap and \
+             the bucket already read: {script}"
+        );
+    }
+
+    // The token is required, and the message names the one credential that works.
+    for expected in ["secrets.WINGET_PKGS_TOKEN is missing", "public_repo", "::error::"] {
+        assert!(
+            script.contains(expected),
+            "a missing winget token must fail the step with an `::error::` naming the classic PAT \
+             scope, not exit with no cause: {script}"
+        );
+    }
+
+    // S2/S8: one build per package manager, and it is the plugin-enabled one.
+    assert!(
+        script.contains("ID=\"cutver.cutver\""),
+        "the identifier is permanent once published, so it is pinned here: {script}"
+    );
+    assert!(
+        !script.contains("cutver-${VERSION}-windows"),
+        "the manifest must install the plugin-enabled archive, not the lean one every package manager \
+         stopped using: {script}"
+    );
+
+    // The multi-file triplet `microsoft/winget-pkgs` requires, at the schema version it recommends.
+    for manifest_type in ["version", "defaultLocale", "installer"] {
+        assert!(
+            script.contains(&format!("ManifestType: {manifest_type}")),
+            "the repository prohibits a singleton manifest, so the `{manifest_type}` file is one of \
+             the three a submission must carry: {script}"
+        );
+    }
+    let schema = script.matches("ManifestVersion: 1.28.0").count();
+    assert_eq!(
+        schema, 3,
+        "all three files must declare the schema winget-pkgs recommends, found {schema}: a mixed \
+         set is rejected before a moderator sees it"
+    );
+
+    // A zip holding a portable exe, which is what the release assets are.
+    assert!(
+        script.contains("InstallerType: zip"),
+        "the Windows assets are zips: {script}"
+    );
+    let nested = script.matches("NestedInstallerType: portable").count();
+    assert_eq!(
+        nested, 2,
+        "each architecture's node must say what the archive holds, found {nested}: {script}"
+    );
+    let aliases = script.matches("PortableCommandAlias: cutver").count();
+    assert_eq!(
+        aliases, 2,
+        "`winget install` must put `cutver` on PATH, one alias per architecture, found {aliases}"
+    );
+
+    // The nested path carries the archive's own directory, with the separator winget's merged
+    // manifests use: a bare `cutver.exe` is a path that does not exist inside the zip.
+    for archive in ["${WIN_X64}", "${WIN_ARM}"] {
+        assert!(
+            script.contains(&format!("RelativeFilePath: {archive}\\cutver.exe")),
+            "the nested file must name `{archive}\\cutver.exe`, the directory the archive actually \
+             contains: {script}"
+        );
+    }
+
+    // Each architecture carries its own sum and its own URL: swapping them installs a binary whose
+    // hash does not match, which is exactly what validation would reject.
+    let (mut architecture, mut sums, mut urls) = (String::new(), Vec::new(), Vec::new());
+    for line in script.lines().map(str::trim) {
+        if let Some(arch) = line.strip_prefix("- Architecture: ") {
+            architecture = arch.to_string();
+        } else if let Some(sum) = line.strip_prefix("InstallerSha256: ") {
+            sums.push((architecture.clone(), sum.to_string()));
+        } else if let Some(url) = line.strip_prefix("InstallerUrl: ") {
+            urls.push((architecture.clone(), url.to_string()));
+        }
+    }
+    let expected = [
+        ("x64".to_string(), "${SHA_WIN_X64}".to_string()),
+        ("arm64".to_string(), "${SHA_WIN_ARM}".to_string()),
+    ];
+    assert_eq!(sums, expected, "one sum per architecture, each its own: {sums:?}");
+    let expected_urls = [
+        ("x64".to_string(), "${WIN_X64}.zip".to_string()),
+        ("arm64".to_string(), "${WIN_ARM}.zip".to_string()),
+    ];
+    let urls: Vec<(String, String)> = urls
+        .into_iter()
+        .map(|(arch, url)| (arch, url.rsplit('/').next().unwrap_or_default().to_string()))
+        .collect();
+    assert_eq!(
+        urls, expected_urls,
+        "each architecture must point at its own archive: {urls:?}"
+    );
+
+    // S7: the manifest lives in a repository this project does not own. It is written through the
+    // API, so the four-clone pin above stays true and no clone of winget-pkgs enters the job.
+    assert!(
+        script.contains("repos/microsoft/winget-pkgs/forks")
+            && script.contains("gh pr create --repo microsoft/winget-pkgs"),
+        "the submission must fork and open a pull request against `microsoft/winget-pkgs`: {script}"
+    );
+    assert!(
+        !script.contains("git clone"),
+        "the submission writes through the API instead of cloning a repository of thousands of \
+         manifests: {script}"
+    );
+}
+
+/// T3/S6: the two sums are pinned by identity, not by variable name.
+///
+/// The first version of the test above only required both greps to exist, so swapping the two
+/// archives — the x64 node shipping the arm64 build — stayed green. winget would reject that after a
+/// moderator had already looked at it, which is the most expensive place to find it.
+#[test]
+fn the_winget_manifest_reads_each_architectures_own_sum_and_archive() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    for (variable, target) in [
+        ("SHA_WIN_X64", "cutver-plugins-${VERSION}-windows-x86_64.zip"),
+        ("SHA_WIN_ARM", "cutver-plugins-${VERSION}-windows-arm64.zip"),
+        ("WIN_X64", "cutver-plugins-${VERSION}-windows-x86_64"),
+        ("WIN_ARM", "cutver-plugins-${VERSION}-windows-arm64"),
+    ] {
+        assert!(
+            script.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with(&format!("{variable}=")) && line.contains(target)
+            }),
+            "`{variable}` must be spelled from `{target}` and nothing else: swapping the two ships a \
+             binary whose hash is the other architecture's: {script}"
+        );
+    }
+}
+
+/// T1/T3: the fields winget validates beyond the shape the test above already pins.
+///
+/// Each of these survived a mutant while the first version of the pin was in place: the repository
+/// path, the version, the locale pair and the notes URL, which pointed at `/releases/download/` once
+/// and was only caught by running the block by hand.
+#[test]
+fn the_winget_manifest_declares_the_version_path_locale_and_notes_url() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    assert!(
+        script.contains("DIR=\"manifests/c/cutver/cutver/${VERSION}\""),
+        "winget-pkgs only serves a manifest under the path its identifier names, partition letter \
+         included: {script}"
+    );
+    let versions = script.matches("PackageVersion: ${VERSION}").count();
+    assert_eq!(
+        versions, 3,
+        "all three manifests must declare the released version, found {versions}: a version file and \
+         an installer file that disagree are rejected before a moderator sees them: {script}"
+    );
+    assert!(
+        script.contains("DefaultLocale: en-US") && script.contains("PackageLocale: en-US"),
+        "the default locale and the locale file must name the same locale: {script}"
+    );
+    assert!(
+        script.contains("NOTES=\"https://github.com/cutver/cutver/releases/tag/${TAG}\""),
+        "the release-notes URL is `/releases/tag/`, not `/releases/download/`: {script}"
+    );
+    assert!(
+        script.contains("ReleaseNotesUrl: ${NOTES}"),
+        "the locale file must carry the notes URL the step resolved: {script}"
+    );
+}
+
+/// The failure mode the required token exists to prevent: a lookup that failed must fail the step,
+/// never read as "a pull request is already open" and exit zero.
+///
+/// `[ "$(gh pr list …)" != "0" ]` swallows the failure: a rate limit or a 5xx yields an empty
+/// string, the test is true, the step announces a pull request that was never opened, and the run is
+/// green. The count has to be captured on its own line, where a failure fails the step.
+#[test]
+fn a_failed_pull_request_lookup_never_reads_as_an_open_pull_request() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let script = run_script(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    assert!(
+        !script.contains("\"$(gh pr list"),
+        "`gh pr list` inside a `$( … )` comparison swallows its own failure: capture the count in a \
+         variable first, so a failed lookup fails the step: {script}"
+    );
+    assert!(
+        script.contains("prs=$(gh pr list"),
+        "the open pull requests must be counted in a variable the step can fail on: {script}"
+    );
+    // The guard rests on the runner's default `bash -eo pipefail`. A `shell:` override that drops
+    // `-e` turns a failed lookup back into an empty count, which reads as "already open" and exits
+    // green; an override that keeps `-e` is a different, correct choice and is allowed.
+    let step_code = code(step_containing(
+        job(&workflow, "publish"),
+        "Publish the winget manifest",
+    ));
+    if let Some(override_key) = step_code.lines().find(|line| line.trim_start().starts_with("shell:")) {
+        assert!(
+            override_key.contains("-e"),
+            "a `shell:` override must keep `-e`, or a failed lookup reads as an empty count and the \
+             step exits green having opened nothing: {override_key}"
+        );
+    }
+    assert!(
+        !script
+            .lines()
+            .any(|line| line.trim_start().starts_with("prs=") && line.contains("|| true")),
+        "`prs=$(gh pr list …) || true` puts the swallowed failure back: the capture must be able to \
+         fail the step"
+    );
+    // Every substitution whose failure the step relies on the shell for is captured on its own line.
+    for capture in ["SHA_WIN_X64=", "SHA_WIN_ARM="] {
+        assert!(
+            script.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with(capture) && line.contains("|| true")
+            }),
+            "`{capture}` must survive a failing grep, or `-e` aborts the step before the `::error::` \
+             that says which sum is missing: {script}"
+        );
+    }
+    assert!(
+        !script.contains("content=\"$(base64"),
+        "a `base64` failure inside `-f content=\"$( … )\"` is swallowed by a successful PUT, which \
+         commits an empty body and reports success: capture it on its own line: {script}"
+    );
+    assert!(
+        script.contains("body=$(base64 -w0 \"$file\")") && script.contains("-f content=\"$body\""),
+        "the encoded manifest must be captured in a variable and handed to the PUT, or the negative \
+         pin above is satisfied by any other spelling of the same swallow: {script}"
+    );
 }
 
 /// S8: one build per package manager, and it is the plugin-enabled one.

@@ -18,6 +18,20 @@ Every published artifact is cosign-signed and listed on the
 
 ---
 
+## Windows (winget)
+
+```powershell
+winget install cutver.cutver
+```
+
+winget is validated by pull request: every stable release opens one against
+[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) and a moderator merges it, so a
+version published minutes ago can still be a day or two away from `winget install`. `winget upgrade`
+picks it up once it lands, and the release page is always ahead of it. A prerelease never reaches
+winget: the channel is stable-only, exactly like the tap and the bucket below.
+
+---
+
 ## Windows (Scoop)
 
 ```bash

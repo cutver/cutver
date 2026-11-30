@@ -122,7 +122,7 @@ them, and the first real prerelease is observed before anything downstream is si
   name over a line number where the prose allows it — a citation that names `Promote the draft release`
   cannot rot the way `:686-713` did.
 
-- **T12 — winget, from nothing.** (S8) No file in this repository mentions winget: it is a new delivery
+- **T12 — winget, from nothing.** *(done, L19 — planned and executed in `odd/tasks/winget-package.md`)* (S8) No file in this repository mentions winget: it is a new delivery
   surface, not a modification. Ship a single `cutver` package built from the plugins asset (portable zip),
   stable-only by D3, with the version, installer URL and SHA-256 taken from the same `SHA256SUMS` the tap
   reads. The manifest lives in `microsoft/winget-pkgs`, so the update is a pull request with its own
@@ -568,3 +568,30 @@ maintainer's to run, not this branch's (D5). What protects the ladder until then
 will not repeat `[publish].commands` without a `publish-<n>` attestation (T5's residual test), and a doomed
 `cargo publish` inside a plain publish surfaces as `PublishAfterCommit`, which carries the tag and the commit
 so the failure cannot read as "nothing landed".
+
+**L19. T12 done, and it moved to its own document because the decision T12 deferred was the whole
+shape.** `.github/workflows/release.yml`, `tests/release_pipeline_contract.rs`,
+`docs/guides/installation.md`, `README.md`, `.agents/skills/cutver-install/SKILL.md`; the plan, the
+specs and the evidence live in `odd/tasks/winget-package.md`. T12 asked for two things beyond the
+manifest itself: a recorded decision between "a workflow job with a token" and "a documented
+per-release command", and a pin the way `tests/release_pipeline_contract.rs` pins the workflow. The
+maintainer chose the workflow job.
+
+Two of T12's premises did not survive contact. "No file in this repository mentions winget" was true
+when L11 measured it and is no longer: the alpha and beta release notes now say winget is not ready.
+And "the same shape as the tap" is right in form and wrong in credential: a GitHub App installation
+token cannot open the pull request, because `microsoft/winget-pkgs` requires `pull_requests=write` on
+the base repository and `wingetcreate` forks under the token's user (winget-create #677, `403 Resource
+not accessible by integration`). `secrets.WINGET_PKGS_TOKEN` is therefore a classic PAT with the
+`public_repo` scope, and the step fails without it instead of skipping: a tap that missed a release is
+corrected by the next one, while a winget version that was never submitted is invisible on a green run.
+
+The identifier `cutver.cutver` is permanent — winget has no rename, only a second abandoned package —
+so it was the maintainer's decision, not an assumption made here.
+
+**The one thing this branch cannot observe, and why that is fine.** Whether the moderation pipeline
+accepts the manifest. That needs a real submission with the real secret, which is the maintainer's to
+run (D5's shape, one surface further out). What the submission will be judged on is pinned in the
+contract test instead, including the ordering that matters: the step runs after `Promote the draft
+release`, because winget's validation downloads `InstallerUrl` and a draft release's assets are not
+downloadable yet.

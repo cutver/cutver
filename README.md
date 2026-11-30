@@ -120,6 +120,7 @@ small, and `cargo install cutver --features plugins` builds the plugin-enabled o
 
 | Platform | Install |
 | :--- | :--- |
+| Windows (winget) | `winget install cutver.cutver` |
 | Windows (Scoop) | `scoop install cutver` |
 | macOS / Linux (Homebrew) | `brew install Row0902/tap/cutver` |
 | Rust (Cargo) | `cargo install cutver --features plugins` |

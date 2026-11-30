@@ -140,3 +140,10 @@ What is still open, and it is not this branch's to close: `secrets.WINGET_PKGS_T
 `microsoft/winget-pkgs` accepts the manifest or how long a moderator takes. T6 (the end-to-end submission
 test) is deliberately deferred. The first stable release after the secret exists is the one that answers
 the first question; until then the in-repo deliverable is what is verified.
+
+**L10.** The first dispatch of `v0.22.0` was refused before writing anything: «the minor release over
+'v0.22.0-rc.2..HEAD' declares no compatibility decision». The declaration existed and was correct — the
+squash merge of #431 concatenated the branch's three commit messages, so its `NO-BREAKING-CHANGE:` paragraph
+stopped being the last block and a `Risk: none` line took its place. A squash merge does not preserve a
+commit's footers as footers; the message that reaches `main` is the merge's own. This commit is the
+declaration again, as the last paragraph, so the range carries one the classifier reads.

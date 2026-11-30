@@ -2578,3 +2578,45 @@ fn the_preflight_annotation_carries_no_shell_substitution() {
         );
     }
 }
+
+/// The verification of the refactor found two holes in it, and these are their pins.
+///
+/// A dispatch takes free text, so a prerelease tag would regenerate and submit a version the release
+/// pipeline deliberately never publishes; and the submission deleted its branch before counting open
+/// pull requests, which — because deleting a pull request's head branch closes it — made the
+/// "refreshed in place" path unreachable and opened a second pull request for the same version.
+#[test]
+fn the_resubmit_dispatch_refuses_a_prerelease_tag() {
+    let workflow = repo_text(WINGET_RESUBMIT_WORKFLOW);
+    let script = code(&workflow);
+    assert!(
+        script.contains("is not a release tag."),
+        "a tag that is not shaped like a release must be refused before anything is downloaded: {script}"
+    );
+    assert!(
+        script.contains("is a prerelease. The winget package is stable-only"),
+        "a prerelease tag must be refused by name: the release pipeline never publishes winget for \
+         one, so there is nothing to repair and its version would be rejected downstream: {script}"
+    );
+    assert!(
+        !script.contains("bash scripts/winget-manifest.sh \"${{ inputs.tag }}\""),
+        "the input is free text and must reach the shell through `env:`, never interpolated into a \
+         script: {script}"
+    );
+}
+
+#[test]
+fn the_submit_counts_open_pull_requests_before_touching_the_branch() {
+    let script = script_code(WINGET_SUBMIT_SCRIPT);
+    let count = script
+        .find("prs=$(gh pr list")
+        .expect("the submission must count the open pull requests");
+    let delete = script
+        .find("gh api -X DELETE")
+        .expect("the submission recreates its branch for a version with no pull request");
+    assert!(
+        count < delete,
+        "deleting a pull request's head branch closes the pull request, so a count taken afterwards \
+         is zero and a second pull request opens for a version that already had one: {script}"
+    );
+}

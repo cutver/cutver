@@ -32,6 +32,27 @@ jobs:
     name: Regenerate and resubmit the winget manifest
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse anything but a stable release tag
+        env:
+          # The input is free text, so it reaches every shell through the environment instead of
+          # being interpolated into the script: a tag is not something to paste into a `run:` block.
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *)
+              echo "::error::${TAG} is not a release tag. This workflow repairs a version the release pipeline already published, and the sums it needs come from that release."
+              exit 1
+              ;;
+          esac
+          case "$TAG" in
+            *-*)
+              echo "::error::${TAG} is a prerelease. The winget package is stable-only, so the release pipeline never submitted this version and there is nothing to repair."
+              exit 1
+              ;;
+          esac
+
       - name: Check out the default branch
         uses: actions/checkout@v7
         with:
@@ -44,18 +65,20 @@ jobs:
         env:
           # The `contents: read` permission above is enough for the repository's own release.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${{ inputs.tag }}"
           mkdir -p dist
           gh release download "$TAG" --pattern SHA256SUMS --dir dist
           test -s dist/SHA256SUMS
           echo "Read $(wc -l < dist/SHA256SUMS) sums from ${TAG}."
 
       - name: Generate the manifests from the released sums
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          bash scripts/winget-manifest.sh "${{ inputs.tag }}" dist winget
+          bash scripts/winget-manifest.sh "$TAG" dist winget
 
       - name: Submit the manifests
         env:
@@ -63,7 +86,7 @@ jobs:
           # belong to a user, and a GitHub App installation token cannot own one.
           GH_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
           WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${{ inputs.tag }}"
           bash scripts/winget-submit.sh "${TAG#v}" winget

@@ -54,11 +54,20 @@ if ! gh api "repos/${OWNER}/winget-pkgs" >/dev/null 2>&1; then
   gh api "repos/${OWNER}/winget-pkgs" >/dev/null
 fi
 
-# A re-run of the same version replaces its branch instead of failing on a stale one, which is what
-# lets a dispatch repair an open version in place.
-gh api -X DELETE "repos/${OWNER}/winget-pkgs/git/refs/heads/${BRANCH}" >/dev/null 2>&1 || true
-HEAD_SHA=$(gh api "repos/${OWNER}/winget-pkgs/git/ref/heads/master" --jq .object.sha)
-gh api -X POST "repos/${OWNER}/winget-pkgs/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$HEAD_SHA" >/dev/null
+# The open pull request is counted BEFORE the branch is touched: deleting a pull request's head
+# branch closes the pull request, so counting afterwards found zero and opened a second pull request
+# for a version that already had one. The count is captured on its own line because
+# `[ "$(gh pr list …)" != "0" ]` swallows the lookup's own failure, and a rate limit would then read
+# as "already open" and exit green having opened nothing.
+prs=$(gh pr list --repo microsoft/winget-pkgs --head "${BRANCH}" --state open --json number --jq 'length')
+
+if [ "$prs" = "0" ]; then
+  # A version with no pull request yet: recreate its branch, so a re-run of the same release never
+  # fails on one left behind by an interrupted attempt.
+  gh api -X DELETE "repos/${OWNER}/winget-pkgs/git/refs/heads/${BRANCH}" >/dev/null 2>&1 || true
+  HEAD_SHA=$(gh api "repos/${OWNER}/winget-pkgs/git/ref/heads/master" --jq .object.sha)
+  gh api -X POST "repos/${OWNER}/winget-pkgs/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$HEAD_SHA" >/dev/null
+fi
 
 for file in "${MANIFESTS}"/*.yaml; do
   # Captured on its own line for the same reason the pull-request count is: a substitution inside a
@@ -72,10 +81,6 @@ for file in "${MANIFESTS}"/*.yaml; do
   echo "Committed ${DIR}/$(basename "$file") to ${OWNER}/winget-pkgs:${BRANCH}."
 done
 
-# The count is captured on its own line: `[ "$(gh pr list …)" != "0" ]` swallows the lookup's own
-# failure, so a rate limit or a 5xx would read as "a pull request is already open" and the script
-# would exit green having opened nothing — the one outcome this surface cannot report as success.
-prs=$(gh pr list --repo microsoft/winget-pkgs --head "${BRANCH}" --state open --json number --jq 'length')
 if [ "$prs" != "0" ]; then
   echo "A pull request for ${BRANCH} is already open (${prs} open); the manifests were refreshed in place."
   exit 0

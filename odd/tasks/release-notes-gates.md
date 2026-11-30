@@ -4,7 +4,7 @@ Two release-notes gaps get a gate: a tag must not be cut when a breaking commit 
 in the notes file, and every published tag at or above the adoption floor must have a non-blank notes file.
 Enforced by `cutver doctor` (new `notes` check) and by a preflight step ahead of the bump.
 
-Spec: this document (read to `## Log`). Status: in progress.
+Spec: this document (read to `## Log`). Status: done — T7-T9 shipped as #424.
 
 ## Specs
 
@@ -186,3 +186,12 @@ Spec: this document (read to `## Log`). Status: in progress.
   returned no verdict, and it was not retried. Two residuals, both open: the next release of this repository
   now needs its notes committed before the dispatch (rc and stable remain on the ladder), and `bump::Error`
   gained a variant, which breaks an exhaustive match downstream (Risk item 3) without an independent review.
+- **L16** (evidence, delivery closed). Shipped as **#424**, squash-merged to `main` as `b832492`. CI: `CI gate`
+  and `Exactly one type label` green, the three test legs of `ci.yml` green (ubuntu, macos with both
+  configurations, windows, plus `Test with plugins feature` on ubuntu and windows) and `Publish dry-run`
+  green. The local `scripts/check.sh` reported 9 passed, 0 failed and 1 not run here (clippy for
+  `x86_64-unknown-linux-gnu` with plugins, which needs a cross gcc this host lacks); CI's ubuntu legs cover
+  that step, so the "not run here" bucket is closed by the run, not by a claim. On the merged tree,
+  `cutver bump --channel rc --dry-run` passes the notes gate and stops later, at the plugin's `on_pre_bump`
+  repository check, which needs a real token: the refusal this document specified no longer fires for
+  `v0.22.0-rc.1`, because `.github/releases/v0.22.0-rc.1.md` is committed with it.

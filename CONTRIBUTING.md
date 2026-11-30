@@ -107,7 +107,9 @@ A release's notes live in the tree at `.github/releases/<tag>.md` — `v0.20.0.m
 before the dispatch, so they are reviewed in the pull request that produced the release. `release.yml` uses that
 file when it exists and renders the template otherwise, and the `Release notes preflight` step refuses the
 dispatch when a tag in scope has no non-blank notes file or when a breaking commit of a tag's range is named
-there neither as `#<pull request>` nor by its 7-character short hash. `[release_notes] since = "v0.20.0"` in
+there neither as `#<pull request>` nor by its 7-character short hash. The tag a dispatch is about to cut is
+refused by `cutver bump` itself, before its preflight and its hooks, which is why the notes for a release are
+committed before the dispatch rather than after it. `[release_notes] since = "v0.20.0"` in
 `cutver.toml` is the adoption floor: the four tags from there on carry a file, and anything older predates the
 convention. `cutver doctor --check-notes` runs the same check locally, and the weekly
 `release-notes-audit.yml` reports the tags in scope that have no notes file — everything below the floor is

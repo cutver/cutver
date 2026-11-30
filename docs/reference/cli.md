@@ -59,7 +59,7 @@ bound by the same documentation ceiling and one page of nine commands is past it
 
 ### `cutver bump`
 
-Calculates SemVer updates, runs preflights, applies atomic manifest changes, updates the changelog, commits, and tags. Add `--defer-publish` to stop after the branch push and close the release later with `cutver publish` ([Release Pipeline Order and Atomic Guarantees](../internals/pipeline.md)).
+Calculates SemVer updates, runs preflights, applies atomic manifest changes, updates the changelog, commits, and tags. Add `--defer-publish` to stop after the branch push and close the release later with `cutver publish` ([Release Pipeline Order and Atomic Guarantees](../internals/pipeline.md)). A project that declares [`[release_notes]`](configuration-tables.md#release_notes) also holds the release to its notes: the tag the run is about to cut needs a non-blank `<tag>.md` that names the breaking commits of `<previous tag>..HEAD`, and the run fails before its preflight and its hooks when it does not — on `--dry-run` too.
 
 ```text
 cutver bump [LEVEL] [OPTIONS]

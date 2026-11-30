@@ -33,7 +33,8 @@ floating_major_tag = true
 # Notes became a release artifact at v0.20.0. The four tags from there on have a file; everything
 # older was cut before the convention existed, so it is history rather than debt. Moving this floor
 # down would demand notes nobody can review retroactively; moving it up would exempt a tag that has
-# them. `cutver doctor --check-notes` and the release preflight both read it.
+# them. `cutver doctor --check-notes`, the release preflight and the bump's own gate all read it, and
+# declaring this table is what makes `cutver bump` refuse a tag whose notes were never written.
 since = "v0.20.0"
 
 [hooks]

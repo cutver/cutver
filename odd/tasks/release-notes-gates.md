@@ -35,6 +35,21 @@ Spec: this document (read to `## Log`). Status: in progress.
   the target.
 - **S8.** Both conditions are answerable offline from the repository: tags from `git::list_tags`, commits
   from `git::raw_commits_between`, the notes file from disk. No network, no `gh` call at check time.
+- **S9.** The tag a bump is about to cut is gated too, which is what L10 left open. When `cutver.toml`
+  declares `[release_notes]`, `cutver bump` refuses **before anything runs or is written** — ahead of the
+  `[preflight]` commands, the plugin `on_pre_bump` hook and the `pre_bump` hook — unless
+  `<dir>/<next tag>.md` exists and is non-blank, and every breaking commit of
+  `<previous existing tag>..HEAD` that S5/L8 puts in scope is named in it. The two rules are the same code
+  the `notes` check runs, not a second classifier. A pending version below `since` is out of scope, like
+  any other tag. A configuration with no `[release_notes]` table keeps bumping exactly as before.
+- **S10.** Declaring the table is what opts a project into S9; a defaulted `ReleaseNotes` must gate nothing,
+  because `Config::default()` is what every fixture and every existing caller already holds. The presence
+  bit lives in `src/config/release_notes.rs` and is set by that table's own `Deserialize`, since
+  `src/config/types.rs` sits at its 661-line ceiling (`tests/source_line_budget.rs`) and may not grow.
+- **S11.** `cutver bump --dry-run` runs the S9 gate as well: the check spawns nothing and writes nothing,
+  so a rehearsal that cannot fail for the reason the release would fail is a rehearsal that lies. The
+  outcome is reported as a `bump::Error` variant carrying the project's message contract
+  (what happened, `Where:`, `Fix:`).
 
 ## Tasks
 
@@ -59,6 +74,18 @@ Spec: this document (read to `## Log`). Status: in progress.
   reads there. Commit: `ci(release): audit published tags for release notes`.
 - **T6** — docs: `examples/cutver.toml`, `docs/reference/cli.md` for the new check, `CONTRIBUTING.md` for
   the floor. Commit: `docs: document the release-notes gate`.
+- **T7** — the upcoming tag is gated (S9-S11). `src/config/release_notes.rs` gains the presence bit;
+  `src/bump/exec/notes.rs` factors the per-tag rule so the existing check and a new `pending_notes` share
+  it; `src/bump/exec/pipeline.rs` calls it ahead of the preflight and the hooks; `src/bump/types.rs` gains
+  the refusal variant. Docs: `docs/reference/cli.md`, `docs/reference/configuration-tables.md`,
+  `CONTRIBUTING.md`, `examples/cutver.toml`, `cutver.toml`, `docs/reference/cli-tools.md` (its "the tag about
+  to be cut has no file and no tag yet" line stops being true) and `release.yml`'s step comment.
+  Commit: `feat(bump): refuse a release whose own notes are missing`.
+- **T8** — `release-notes-audit.yml` has no test (L10). A contract test pins its triggers, that it runs the
+  `notes` check, and that it asks for no `issues: write`. Commit: `test(ci): pin the notes audit workflow`.
+- **T9** — `tests/e2e_doctor.rs` is `#![cfg(unix)]`, so its `checks[1]` assertions never ran on this host
+  (L10). Settled as a recorded reason instead of a lift (L14): the gate is the whole e2e suite's host
+  policy, and CI runs those files on its Linux and macOS legs. No code change.
 
 ## Log
 
@@ -118,3 +145,44 @@ Spec: this document (read to `## Log`). Status: in progress.
   `tests/e2e_doctor.rs` is `#![cfg(unix)]`, so its `checks[1]` assertions were read, not run, on this host.
 - **L7** (evidence, final). `cargo test --locked --workspace`, `cargo clippy --all-targets` clean, and
   `cutver doctor --check-notes` run against this repository itself.
+- **L12** (decision, parent, technical; supersedes L10's "next unit" shape). L10 proposed feeding the upcoming
+  tag into the check from a `cutver bump --dry-run --json` step in `release.yml`. Rejected on evidence: that
+  plan runs the version planner twice, loads the plugin manager twice, dispatches `on_pre_bump` before the
+  real bump, and would parse the machine surface in shell (`tail -1 | jq -r .tag`) where a runner without
+  `jq`, or any stdout above the JSON, silently yields an empty tag — the third outcome the existing probe
+  comment forbids ("a drift that passes"). `cutver plan --json` was rejected too: `src/bump/plan.rs:157`
+  refuses plugin-driven version/changelog/manifest, so the workflow would stop working in exactly the
+  projects that delegate the version. Instead the gate lives in the bump pipeline, after
+  `plan::ReleasePlan::prepare` (the tag is already computed there) and before `preflight::run`, the plugin
+  pre-bump and the hook. One code path for CI and for a local `cutver bump`, no shell parsing, no second
+  planner run. Consequence accepted: the gate holds for whoever cuts the release, so this repository needs
+  `.github/releases/<tag>.md` committed before the next dispatch, which is the convention the audit workflow
+  already assumes.
+- **L13** (evidence, constraint). `tests/source_line_budget.rs` allowlists `src/config/types.rs` at 661 and the
+  file is at exactly 661 lines, so the opt-in bit cannot be a field there; `src/config/release_notes.rs` is a
+  small module with its own `Deserialize` and is the seam that can hold it. `src/bump/exec/notes.rs` is 147
+  lines, `src/bump/types.rs` 399, `src/bump/exec/pipeline.rs` is already the one place a release's stages are
+  ordered. `git::raw_commits_between(root, Some("v1.0.0"), "HEAD")` is the existing, tested shape
+  (`src/git/tests.rs:1232`), so the pending range needs no new git surface.
+- **L14** (evidence, T9 resolved as recorded). `#![cfg(unix)]` is not a property of `tests/e2e_doctor.rs`: ten
+  e2e files carry it, including `e2e_bump.rs` and `e2e_artifacts.rs`, so it is the suite's host policy for
+  tests that build a real repository and spawn commands. `.github/workflows/ci.yml:28-76` runs
+  `cargo test --locked --workspace` on `ubuntu-latest`, `macos-latest` and `windows-latest`, so the
+  `checks[1]` assertions do run on the Linux and macOS legs; what the note in L10 recorded is that they do not
+  run on the Windows host this work happens on. Lifting the gate is a suite-wide decision nobody asked for, so
+  T9 keeps the evidence and changes no code.
+- **L15** (evidence, delivery). Four commits on `feat/notes-gate-ahead-of-bump`: `4a9e9b0` (T7: the gate, its
+  tests and the two ceilings), `5b4bf26` (T8), `03610b1` (T7 docs, both workflow comments included), and this
+  record. Observed: `cargo fmt --check` clean, `cargo clippy --all-targets` clean, `cargo test --locked
+  --workspace` green, `source_line_budget` green with `src/bump/types.rs` at exactly 400 lines. Differential
+  against `893a636`'s binary on one fixture, six commands (`doctor`, `doctor --json`, `doctor
+  --check-notes`, `doctor --check-changelog`, `bump --dry-run --json`, `plan --json`): byte-identical stdout,
+  stderr and exit code with no `[release_notes]` table, and the single intended difference with one —
+  `bump --dry-run --json` goes from a release summary to `{"schemaVersion":1,"error":{…}}` and exit `1`.
+  Dogfooded on this repository: `doctor --check-notes` exits `0` with the `Release notes  every tag in scope
+  has notes` row, and `bump --channel rc --dry-run --json` refuses, naming
+  `.github/releases/v0.22.0-rc.1.md`. Independent verification is **unavailable**, not passed: the
+  `gentle-ai-verify` task ended with "assistant reported an error (unavailable)" after 56 tool calls and
+  returned no verdict, and it was not retried. Two residuals, both open: the next release of this repository
+  now needs its notes committed before the dispatch (rc and stable remain on the ladder), and `bump::Error`
+  gained a variant, which breaks an exhaustive match downstream (Risk item 3) without an independent review.

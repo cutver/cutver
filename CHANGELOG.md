@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v0.22.1 — 2026-11-30
+
+### 🐛 Fixes
+- **release**: open each winget manifest with its schema header in [#433](https://github.com/cutver/cutver/pull/433) ([7ead309](https://github.com/cutver/cutver/commit/7ead309b3cee5091151fc0d3788c8fa34bce1784)) by @Row0902
+
+### 📚 Documentation
+- **releases**: the v0.22.1 notes in [#434](https://github.com/cutver/cutver/pull/434) ([ab246b1](https://github.com/cutver/cutver/commit/ab246b12f0b6871c8f26fd89c1ba2dfabb9bc58d)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.22.0...v0.22.1](https://github.com/cutver/cutver/compare/v0.22.0...v0.22.1)
 ## v0.22.0 — 2026-11-30
 
 ### ✨ Features

@@ -129,3 +129,14 @@ green false failure back, so both shapes are now asserted absent.
 Recorded as T6 rather than silently dropped: the end-to-end submission test. Its absence is a covered gap,
 not an oversight — the three outcomes are pinned textually and were reproduced with stubs twice, but a
 committed harness belongs to its own change.
+
+**L9.** Closed on `feat/winget-package`: `3915d03` (the surface), `dbec596` (B1 and B2), `2d32732` (the three
+advisories). Final gate on `2d32732`: 9 passed, 0 failed, `clippy` for the linux plugins feature **not run**
+here because `x86_64-linux-gnu-gcc` is not on this machine — reported as unrun, never as a pass. Contract
+suite: 46 tests, the six winget pins among them, each proven to fail on the mutant it was written for.
+
+What is still open, and it is not this branch's to close: `secrets.WINGET_PKGS_TOKEN` does not exist yet
+(L4's instructions stand), and no submission has been made, so nothing here proves that
+`microsoft/winget-pkgs` accepts the manifest or how long a moderator takes. T6 (the end-to-end submission
+test) is deliberately deferred. The first stable release after the secret exists is the one that answers
+the first question; until then the in-repo deliverable is what is verified.

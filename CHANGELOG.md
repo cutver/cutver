@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v0.22.0 — 2026-11-30
+
+### ✨ Features
+- **release**: publish cutver to winget as cutver.cutver in [#430](https://github.com/cutver/cutver/pull/430) ([9933b4f](https://github.com/cutver/cutver/commit/9933b4f29ab748c9018937d38b80f0df69c88d56)) by @Row0902
+
+### 📚 Documentation
+- **releases**: the v0.22.0 notes, and the range's compatibility declaration in [#431](https://github.com/cutver/cutver/pull/431) ([7ff5629](https://github.com/cutver/cutver/commit/7ff5629372d9d09027ddcddbcf14f4fb39fcb7da)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: declare the 0.22.0 range compatible in [#432](https://github.com/cutver/cutver/pull/432) ([7128ae7](https://github.com/cutver/cutver/commit/7128ae7b807c1be0214c887ee25d8bff13e9fbf2)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.22.0-rc.2...v0.22.0](https://github.com/cutver/cutver/compare/v0.22.0-rc.2...v0.22.0)
 ## v0.22.0-rc.2 — 2026-11-30
 
 ### ✨ Features

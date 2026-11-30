@@ -14,6 +14,8 @@ pub enum Error {
         "release notes on stdin were empty\n  Where: `cutver publish --notes-file -`, before the tag, the pushes and the publish commands\n  Fix: pipe the rendered notes into the command (`cutver changelog latest --include-header | cutver publish --tag <tag> --notes-file -`). A release published with no notes cannot be corrected by re-running, so this fails closed. Nothing was written."
     )]
     EmptyNotesStream,
+    #[error("{0}")]
+    NotesGate(String),
     #[error(
         "could not read '{path}' to record the bytes rollback would restore: {source}\n  Where: Phase 1, taking the pre-write snapshot, before anything was written\n  Fix: make the file readable again (its permissions, its encoding or the I/O path), then re-run. An unreadable target cannot be backed up, so nothing was written, staged, committed or tagged."
     )]
@@ -51,8 +53,7 @@ pub enum Error {
     Tag {
         tag: String,
         commit: String,
-        // Boxed to keep `bump::Error` inside the 128-byte `result_large_err` budget
-        // (`plugin::error::tests::plugin_error_stays_within_the_bump_result_budget`).
+        // Boxed for the 128-byte `result_large_err` budget (`plugin::error::tests::plugin_error_stays_within_the_bump_result_budget`).
         #[source]
         source: Box<crate::git::Error>,
     },

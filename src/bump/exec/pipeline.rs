@@ -6,6 +6,7 @@ use crate::bump::exec::changelog::apply_changelog;
 use crate::bump::exec::guard::bump_level_name;
 use crate::bump::exec::hooks::{run_post_bump_hook, run_pre_bump_hook};
 use crate::bump::exec::manifest::apply;
+use crate::bump::exec::notes;
 use crate::bump::exec::publish::{self, Phase, PublicationScope};
 use crate::bump::exec::transaction::MutationTransaction;
 use crate::bump::plan::{self, ComputeRequest, PlanMode};
@@ -97,6 +98,12 @@ fn run_staged(
         .plugin_manager()
         .expect("a release run loads its plugin manager before the guards run");
     let preflight_plan = prepared.preflight().to_vec();
+    // The tag this run is about to cut must already have notes, and they must name the breaking commits
+    // of its range (`odd/tasks/release-notes-gates.md` S9). `[release_notes]` is the opt-in (S10); the
+    // check spawns nothing and writes nothing, so a rehearsal reports the same refusal (S11). It sits
+    // ahead of the preflight suite and the hooks on purpose: the refusal is cheap, and a run that cannot
+    // ship its own notes must not wait behind a twenty-minute test suite to say so.
+    notes::check_pending(config, &prepared.tag)?;
     if !dry_run {
         preflight::run(repo, &preflight_plan)?;
     }

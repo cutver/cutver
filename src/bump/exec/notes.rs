@@ -5,6 +5,7 @@
 //! cannot disagree about what a breaking change is.
 
 use std::fs;
+use std::path::Path;
 
 use crate::config::Config;
 use crate::conventional::ConventionalCommit;
@@ -43,21 +44,7 @@ pub struct UnreferencedBreaking {
 pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
     let prefix = git::TagPrefix::new(&config.git.tag_prefix);
     let floor = floor_version(config, &prefix);
-
-    let mut in_scope: Vec<(Version, String)> = Vec::new();
-    for tag in git::list_tags(&config.root_dir, Some(&config.git.tag_prefix))? {
-        let Ok(name) = git::TagName::parse(&tag) else {
-            continue;
-        };
-        if name.is_floating_major(&prefix) {
-            continue;
-        }
-        let Ok(version) = Version::parse(name.normalize_version(&prefix)) else {
-            continue;
-        };
-        in_scope.push((version, tag));
-    }
-    in_scope.sort_by(|a, b| a.0.cmp(&b.0));
+    let in_scope = tags_by_version(config, &prefix)?;
 
     let mut drift = NotesDrift::default();
     for (index, (version, tag)) in in_scope.iter().enumerate() {
@@ -68,29 +55,142 @@ pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
             continue;
         }
         let path = config.root_dir.join(config.release_notes.path_for(tag));
-        let notes = match fs::read_to_string(&path) {
-            Ok(text) if !text.trim().is_empty() => text,
-            _ => {
-                drift.missing_files.push(tag.clone());
-                continue;
-            }
+        let Some(notes) = read_notes(&path) else {
+            drift.missing_files.push(tag.clone());
+            continue;
         };
 
         let previous = index.checked_sub(1).map(|i| in_scope[i].1.as_str());
-        for commit in git::raw_commits_between(&config.root_dir, previous, tag)? {
-            let breaking = ConventionalCommit::parse(&commit.message)
-                .is_some_and(|parsed| parsed.is_breaking && ships_a_change(&parsed.commit_type));
-            if !breaking || names_commit(&notes, &commit) {
-                continue;
-            }
-            drift.unreferenced_breaking.push(UnreferencedBreaking {
-                tag: tag.clone(),
-                short_hash: commit.short_hash.clone(),
-            });
-        }
+        drift
+            .unreferenced_breaking
+            .extend(unnamed_breaking(config, tag, previous, tag, &notes)?);
     }
 
     Ok(drift)
+}
+
+/// The same two rules applied to the tag a bump is about to cut, which no tag list can contain yet
+/// (`odd/tasks/release-notes-gates.md` S9).
+///
+/// The range ends at `HEAD`, because that is the commit the release commit will be built on, and it
+/// starts at the highest existing tag below the pending version — the same "previous tag" the released
+/// tags use. A pending version below the floor is out of scope like any other, and a tag this function
+/// cannot read as a version is left alone: naming it is the tag guard's job, not this check's.
+pub fn pending_notes(config: &Config, tag: &str) -> Result<NotesDrift, Error> {
+    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
+    let floor = floor_version(config, &prefix);
+    let Some(version) = tag_version(tag, &prefix) else {
+        return Ok(NotesDrift::default());
+    };
+    if floor.as_ref().is_some_and(|floor| &version < floor) {
+        return Ok(NotesDrift::default());
+    }
+
+    let mut drift = NotesDrift::default();
+    let path = config.root_dir.join(config.release_notes.path_for(tag));
+    let Some(notes) = read_notes(&path) else {
+        drift.missing_files.push(tag.to_string());
+        return Ok(drift);
+    };
+
+    let existing = tags_by_version(config, &prefix)?;
+    let previous = existing
+        .iter()
+        .rev()
+        .find(|(existing, _)| existing < &version)
+        .map(|(_, name)| name.as_str());
+    drift.unreferenced_breaking = unnamed_breaking(config, tag, previous, "HEAD", &notes)?;
+    Ok(drift)
+}
+
+/// The gate `cutver bump` applies to itself: the drift of the tag it is about to cut, as a refusal.
+///
+/// Cheap and read-only, so the pipeline can call it before the preflight suite and the hooks, and on a
+/// dry run too (S11). Nothing here writes, tags or stages anything.
+///
+/// The refusal is one `bump::Error::NotesGate(String)`: the rules and their wording belong to this module,
+/// and `src/bump/types.rs` sits at its 400-line ceiling (`tests/source_line_budget.rs`), so it cannot carry
+/// a variant per rule.
+pub(crate) fn check_pending(config: &Config, tag: &str) -> Result<(), Error> {
+    if !config.release_notes.declared {
+        return Ok(());
+    }
+    let drift = pending_notes(config, tag)?;
+    let path = config.release_notes.path_for(tag);
+    if !drift.missing_files.is_empty() {
+        return Err(Error::NotesGate(format!(
+            "the release notes for '{tag}' are missing or blank at '{path}'\n  Where: the release-notes gate, before the `[preflight]` commands, the hooks and any manifest write\n  Fix: write the notes this release will publish, commit them, and re-run. Declaring `[release_notes]` in cutver.toml is what makes them a precondition, and the release body comes from that file: without it the run would render the template instead. Nothing was written, staged, committed or tagged."
+        )));
+    }
+    if !drift.unreferenced_breaking.is_empty() {
+        let total = drift.unreferenced_breaking.len();
+        let hashes = drift
+            .unreferenced_breaking
+            .iter()
+            .map(|entry| entry.short_hash.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(Error::NotesGate(format!(
+            "the release notes for '{tag}' do not name {total} breaking commit(s) of its range: {hashes}\n  Where: the release-notes gate, before the `[preflight]` commands, the hooks and any manifest write\n  Fix: name each one in '{path}' by its pull request (`#<number>`) or by its 7-character short hash, commit the change, and re-run. A breaking change nobody reads in the notes is the gap this gate exists for. Nothing was written, staged, committed or tagged."
+        )));
+    }
+    Ok(())
+}
+
+/// The existing tags a notes rule can apply to, oldest first.
+fn tags_by_version(config: &Config, prefix: &git::TagPrefix) -> Result<Vec<(Version, String)>, Error> {
+    let mut in_scope: Vec<(Version, String)> = Vec::new();
+    for tag in git::list_tags(&config.root_dir, Some(&config.git.tag_prefix))? {
+        let Ok(name) = git::TagName::parse(&tag) else {
+            continue;
+        };
+        if name.is_floating_major(prefix) {
+            continue;
+        }
+        let Ok(version) = Version::parse(name.normalize_version(prefix)) else {
+            continue;
+        };
+        in_scope.push((version, tag));
+    }
+    in_scope.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(in_scope)
+}
+
+/// The version a tag name carries, or `None` when it does not name one.
+fn tag_version(tag: &str, prefix: &git::TagPrefix) -> Option<Version> {
+    let name = git::TagName::parse(tag).ok()?;
+    Version::parse(name.normalize_version(prefix)).ok()
+}
+
+/// The notes text, or `None` when the file is absent, unreadable or blank.
+fn read_notes(path: &Path) -> Option<String> {
+    match fs::read_to_string(path) {
+        Ok(text) if !text.trim().is_empty() => Some(text),
+        _ => None,
+    }
+}
+
+/// Breaking commits of `previous..end` that `notes` never name.
+fn unnamed_breaking(
+    config: &Config,
+    tag: &str,
+    previous: Option<&str>,
+    end: &str,
+    notes: &str,
+) -> Result<Vec<UnreferencedBreaking>, Error> {
+    let mut unnamed = Vec::new();
+    for commit in git::raw_commits_between(&config.root_dir, previous, end)? {
+        let breaking = ConventionalCommit::parse(&commit.message)
+            .is_some_and(|parsed| parsed.is_breaking && ships_a_change(&parsed.commit_type));
+        if !breaking || names_commit(notes, &commit) {
+            continue;
+        }
+        unnamed.push(UnreferencedBreaking {
+            tag: tag.to_string(),
+            short_hash: commit.short_hash.clone(),
+        });
+    }
+    Ok(unnamed)
 }
 
 /// Commit types that cannot break a consumer on their own: documentation, tests, CI and housekeeping.

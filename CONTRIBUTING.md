@@ -104,7 +104,10 @@ Keep code, tests and documentation in the same work-unit commit, and keep the pu
 300–400 lines of effective diff. Past that a reviewer reads the shape and skips the detail.
 
 A release's notes live in the tree at `.github/releases/<tag>.md` — `v0.20.0.md` — in English, committed
-before the dispatch, so they are reviewed in the pull request that produced the release. `release.yml` uses that
+before the dispatch, so they are reviewed in the pull request that produced the release. A **stable** release's
+notes also traverse the rungs that preceded it and say what the stable consolidates: a reader arriving from
+the previous stable should learn what they are getting without opening four prerelease pages, and a reader
+arriving from the last release candidate should learn what changed since it. `release.yml` uses that
 file when it exists and renders the template otherwise, and the `Release notes preflight` step refuses the
 dispatch when a tag in scope has no non-blank notes file or when a breaking commit of a tag's range is named
 there neither as `#<pull request>` nor by its 7-character short hash. The tag a dispatch is about to cut is

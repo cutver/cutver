@@ -85,3 +85,18 @@ Spec: this document (read to `## Log`). Status: in progress.
   failing against `error: unknown subcommand 'gate'` (clap falls through to the external `cutver-gate` search).
   They pin exit code, stdout, stderr and the file's byte-identity for every refusal and every rehearsal —
   including the three legal spellings of a `require` array, so a no-op edit cannot reformat a file.
+- **L6** (evidence, delivery). T1 `5ab3330` (the plugin-config truth), the mutator decisions `9843b55`,
+  T2 `f4205ec`, T3 `104f88a`, and T4 in this record. Observed on the batch: `tests/gate_mutators.rs` 12/12
+  (RED before the implementation: 12 failing on `unknown subcommand 'gate'`), `cargo test --locked
+  --workspace` 987 passed, `cargo clippy --all-targets` clean, `cargo fmt --check` clean,
+  `tests/release_pipeline_contract` 42/42, `source_line_budget` and `ci_workflow_contract` green, and
+  `sh scripts/check.sh` PASS (9 passed, 0 failed, 1 not run here — `clippy` for
+  `x86_64-unknown-linux-gnu` with plugins needs a cross gcc this host lacks; CI's ubuntu legs run it). One
+  transient failure on a first gate run: four `plugin::driver::process::tests::bounds` timeouts under host
+  load; the module alone passed 6/6 and the full gate passed on the next run, so it is recorded as a flake,
+  not a defect.
+- **L7** (residuals, open). `docs/reference/cli.md` is at exactly 200 lines and
+  `src/cli/args/commands.rs` at 399: the next edit to either needs room made first. `cutver gate list
+  --commit` does not validate the value it is given — a short sha or a tag reports "no attestation" and is
+  echoed back, because the brief makes `list` never refuse. The template's freshness is nobody's check: rule
+  3's re-render idea went with the `cutver-gh` binary this delivery replaced, and the guide says so.

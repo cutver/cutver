@@ -19,8 +19,11 @@ Validates configuration syntax, verifies declared manifest files, and detects **
 The release workflow runs the same check on its `Release notes preflight` step, between `Doctor` and
 `cutver bump` (`.github/workflows/release.yml`): drift exits `2` there, a check that could not run exits
 `1`, and either one stops the release before any version is written. It checks the tags that exist, so it
-stops a dispatch whose history has a gap. The tag about to be cut has no file and no tag yet, which is why
-the `release: published` audit exists: it reports a tag that ships without its notes, after the fact.
+stops a dispatch whose history has a gap. The tag about to be cut is a different rule and a different
+authority: declaring [`[release_notes]`](configuration-tables.md#release_notes) makes `cutver bump` itself
+refuse the release before its preflight and its hooks when `<tag>.md` is missing, blank, or never names a
+breaking commit of `<previous tag>..HEAD`, so no dispatch can cut a tag whose notes nobody wrote. The
+`release: published` audit stays the after-the-fact report, for a tag cut outside this workflow.
 
 `doctor` also reports the plugin side of the document, because a grant that resolves somewhere
 unexpected is otherwise invisible until a guest hits `EPERM`. One `Grant` row per

@@ -40,10 +40,12 @@ ignore_scopes = ["release"]
 new_contributors = true        # adds a "New Contributors" section when someone is new
 # template_file = "release-notes.md"   # full control: MiniJinja, with grouped `sections`
 
-# --- Release notes: the gate `cutver doctor --check-notes` enforces before a bump ----------
+# --- Release notes: the gate `cutver doctor --check-notes` and `cutver bump` enforce ----------
 # One `.github/releases/<tag>.md` per release (that directory is `dir`'s default), each naming the
 # breaking commits of its range by `#PR` or by 7-character short hash. `since` is the adoption floor:
 # every tag at or above it needs a notes file, and everything older is history rather than debt.
+# Declaring this table is what enables the gate: `cutver bump` then refuses the tag it would cut while
+# that file is missing, blank, or silent about a breaking commit of `<previous tag>..HEAD`.
 [release_notes]
 since = "v1.4.0"
 

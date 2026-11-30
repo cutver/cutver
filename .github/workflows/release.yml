@@ -149,12 +149,17 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: cutver doctor --check-changelog
 
-      # Both notes gaps block here, before the bump below writes anything (odd/tasks/release-notes-gates.md
+      # Both notes gaps block before the bump below writes anything (odd/tasks/release-notes-gates.md
       # S2: "Bloquear ambos huecos antes del bump"). `cutver doctor --check-notes` is the one authority for
-      # both conditions: a tag at or above the `[release_notes] since` floor with no non-blank notes file,
-      # and a breaking commit of a tag's range that its notes name neither by pull-request number nor by
-      # short hash. It exits `2` for drift and `1` for a check it could not run, so a dispatch that would
-      # cut a tag with a body nobody reviewed stops here instead of nineteen minutes later.
+      # every tag that exists: a tag at or above the `[release_notes] since` floor with no non-blank notes
+      # file, and a breaking commit of a tag's range that its notes name neither by pull-request number nor
+      # by short hash. It exits `2` for drift and `1` for a check it could not run, so a dispatch over a
+      # history with a gap stops here instead of nineteen minutes later.
+      #
+      # The tag this dispatch is about to cut is not a tag that exists, and does not come from here: the
+      # `Release (bump only)` step below applies the same two rules to it (`cutver bump`, S9) before its
+      # preflight, its hooks and any write, and the probe below is why this step still runs first — a binary
+      # too old to check the history is usually one too old to refuse the new tag as well.
       #
       # The flag is probed, never assumed. A binary older than the commit that adds `--check-notes`
       # rejects the argument outright, and this step runs under binaries this file does not build: the

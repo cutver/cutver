@@ -82,8 +82,9 @@ filesystem = ["."]
 [plugins.github-publish.config]
 repository = "cutver/cutver"
 # The plugin's default is false, and without it the plugin publishes a public, asset-less release
-# during the version job, before the binaries exist. Whether this table reaches the plugin at all is
-# unverified: the host does not deliver `[plugins.<name>.config]` (#317).
+# during the version job, before the binaries exist. Measured 2026-11-30 (#317): the host does not
+# deliver `[plugins.<name>.config]` in the invocation, and this plugin reads the table from this file
+# itself through the `filesystem` grant above — which is how `draft` reaches it.
 draft = true
 title_template = "cutver {version}"
 # `checksums` and `generate_release_notes` stay unset on purpose: they cover assets the publish job

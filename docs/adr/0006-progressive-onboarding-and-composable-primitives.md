@@ -23,8 +23,12 @@
 > `[version]` or `[project]` table, commented out or otherwise. The generated file still
 > loads, `cutver doctor` finds no drift in it, and with no `[version] current_source` the loader takes
 > the version from the first declared manifest, so the smaller file releases as the maximal one did.
-> The status stays `proposed` — rule 2's mutators, the adapter, and rule 4's `[plugins.<name>.config]`
-> item are still unstarted.
+> **And rule 4's third item is settled, as documentation**: `[plugins.<name>.config]` is neither inert nor
+> host-delivered. The invocation envelope carries no configuration (`crates/cutver-pdk/src/invocation.rs`),
+> and the published `github-publish` reads the table from `cutver.toml` itself through its `filesystem`
+> grant, so the key is effective and the host never observes that lookup. The reference page and this
+> repository's own `cutver.toml` say that now; [#317](https://github.com/cutver/cutver/issues/317) closes on
+> it. The status stays `proposed` — rule 2's mutators and the adapter are still unstarted.
 **Implementation**: partly started — rule 1's smaller scaffold and its `--dry-run`, and rule 4's
 marking of the two inert keys.
 This record revises the draft circulated on 2026-11-26: it keeps

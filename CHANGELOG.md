@@ -3,6 +3,25 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v0.22.0-rc.1 — 2026-11-30
+
+### ✨ Features
+- **bump**: gate the notes of the tag it is about to cut in [#424](https://github.com/cutver/cutver/pull/424) ([b832492](https://github.com/cutver/cutver/commit/b832492e24bf7c1bd7b57850ea6deed92df15013)) by @Row0902
+- **doctor**: gate release notes before the bump in [#423](https://github.com/cutver/cutver/pull/423) ([893a636](https://github.com/cutver/cutver/commit/893a63685c39920e6fa27538c0108fa15bb1272e)) by @Row0902
+- **init**: scaffold only the tables a first release uses in [#421](https://github.com/cutver/cutver/pull/421) ([9bf7ccd](https://github.com/cutver/cutver/commit/9bf7ccdcc8c47cefd92c20b3421edbb60e655886)) by @Row0902
+- **config**: mark the keys that do nothing as accepted and inert in [#420](https://github.com/cutver/cutver/pull/420) ([9386063](https://github.com/cutver/cutver/commit/9386063d04844d7f2b459131fa2d17befeb3155d)) by @Row0902
+- **init**: let --dry-run rehearse the scaffold before it writes in [#419](https://github.com/cutver/cutver/pull/419) ([ba72fe7](https://github.com/cutver/cutver/commit/ba72fe72ba03de325f57a50e40ef188159c1e332)) by @Row0902
+
+### 📚 Documentation
+- **odd**: record the notes gate as delivered in [#425](https://github.com/cutver/cutver/pull/425) ([350d7dd](https://github.com/cutver/cutver/commit/350d7dda213b74ea3d0b686902c491ae771f580c)) by @Row0902
+- **odd**: hand off rule 2, the gates guide, #317 and the ladder in [#422](https://github.com/cutver/cutver/pull/422) ([f9c2aa0](https://github.com/cutver/cutver/commit/f9c2aa02101f190750b321145e57ca7bf1f82157)) by @Row0902
+- **odd**: hand off #317 and ADR-0006, and record the gate-attestation gaps in [#418](https://github.com/cutver/cutver/pull/418) ([1d14dfc](https://github.com/cutver/cutver/commit/1d14dfc7f11b8324fa4fcf08202f301065f34b33)) by @Row0902
+- **releases**: settle the two residuals the beta.1 run answered in [#417](https://github.com/cutver/cutver/pull/417) ([135a34d](https://github.com/cutver/cutver/commit/135a34d46e37612fe447f99354443555c9545c7f)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.22.0-beta.1...v0.22.0-rc.1](https://github.com/cutver/cutver/compare/v0.22.0-beta.1...v0.22.0-rc.1)
 ## v0.22.0-beta.1 — 2026-11-27
 
 ### ✨ Features

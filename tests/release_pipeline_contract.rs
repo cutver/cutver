@@ -1570,6 +1570,42 @@ fn the_winget_manifest_declares_the_version_path_locale_and_notes_url() {
     );
 }
 
+/// The first line of each manifest is the schema header for its own `ManifestType`.
+///
+/// `microsoft/winget-pkgs#493180` failed `02. Manifest Validation` with `SchemaHeaderNotFound` three times
+/// because every file opened with `PackageIdentifier:` instead. The header is also the one line a heredoc
+/// can silently break: these are unquoted, so an unescaped `$schema` expands to nothing and emits
+/// `=https://…`, which looks like a header and is not one.
+#[test]
+fn the_winget_manifest_opens_with_the_schema_header_each_file_needs() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    // The step's raw text, not `run_script`: the header *is* a comment, and `code()` drops those on
+    // purpose so a pin reads what the runner executes. A header is the one line that must survive as
+    // a comment, so this is the exception and it is spelled out here.
+    let step = step_containing(job(&workflow, "publish"), "Publish the winget manifest");
+    let lines: Vec<&str> = step.lines().map(str::trim).collect();
+    for (file, manifest_type) in [
+        ("${ID}.yaml", "version"),
+        ("${ID}.locale.en-US.yaml", "defaultLocale"),
+        ("${ID}.installer.yaml", "installer"),
+    ] {
+        let open = format!("cat <<EOF > winget/{file}");
+        let start = lines
+            .iter()
+            .position(|line| line.starts_with(&open))
+            .unwrap_or_else(|| panic!("the step must write `{file}`: {step}"));
+        let header = format!(
+            "# yaml-language-server: \\$schema=https://aka.ms/winget-manifest.{manifest_type}.1.28.0.schema.json"
+        );
+        assert_eq!(
+            lines.get(start + 1),
+            Some(&header.as_str()),
+            "`{file}` must open with the `{manifest_type}` schema header, escaped so the heredoc emits a \
+             literal `$schema`: the validation pipeline rejects the manifest otherwise"
+        );
+    }
+}
+
 /// The failure mode the required token exists to prevent: a lookup that failed must fail the step,
 /// never read as "a pull request is already open" and exit zero.
 ///

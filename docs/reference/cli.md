@@ -168,6 +168,29 @@ Records a gate's verdict for a commit, so `publish` can require it: `cutver atte
 
 ---
 
+## Gate Commands
+
+### `cutver gate`
+
+Edits `[gates] require` in `cutver.toml` and nothing else: `add` declares a gate and creates the table when the file has none, `remove` drops one and keeps the key when the last gate goes (`require = []` is the honest record), and `list` reports the declaration. Every comment, key order, blank line and byte the key does not own survives, and a gate already declared (`add`) or not declared (`remove`) is refused with a message naming the gate and the file, never silently skipped.
+
+```text
+cutver gate add <NAME> [--dry-run] [--json]
+cutver gate remove <NAME> [--dry-run] [--json]
+cutver gate list [--commit <SHA>] [--json]
+```
+
+| Flag | Long Option | Description |
+| :--- | :--- | :--- |
+| `[NAME]` | | The gate to declare or drop: letters, digits, `-`, `_` and an inner `.`, which is also its file name inside `[gates] dir`. |
+| | `--dry-run` | Prints the exact `[gates]` table this run would write and writes nothing. |
+| | `--commit <SHA>` | `list` only: reports whether each declared gate has an attestation for this commit. Without it the declaration is reported and no attestation is read; a `[gates] dir` the file does not declare is named rather than answered from the default, and a gate with no attestation is a finding, never a refusal. |
+| | `--json` | Prints the outcome as one compact object instead of the report: `action`, `gate`, `path`, `require`, `dry_run` and `written` for `add`/`remove`; `commit`, `dir` and `gates` (`name`, `attested`) for `list`. The next-steps block is the human channel's only. |
+
+`add` and `remove` also print a channel-neutral next-steps block: `attest` first, then `publish --require-gate`, what `cutver` will not do, and the two traps this repository measured — `actions/upload-artifact` skips hidden paths, so a `[gates] dir` under `.cutver/` needs `include-hidden-files: true`, and a workflow that pins its job list fails its own contract test until the pin names the new job. The core writes no vendor file: the template to copy is `examples/github-actions-gates.yml` (ADR-0006 rule 2).
+
+---
+
 ## Related Documentation
 
 - [Diagnostics, Changelog, Open and Plugins](cli-tools.md): the other four commands, with their flags.

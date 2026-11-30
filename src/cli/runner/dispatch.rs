@@ -11,6 +11,7 @@ use super::bump::{BumpMode, BumpOutput, run_bump};
 use super::changelog::run_changelog;
 use super::doctor::run_doctor;
 use super::external::run_external;
+use super::gate::run_gate;
 use super::open::run_open;
 use super::plan::run_plan;
 use super::plugin::run_plugin;
@@ -166,6 +167,7 @@ pub fn run(args: Cli) -> i32 {
             };
             run_attest(&config, &gate, &commit, conclusion.into(), run.as_deref(), json)
         }
+        Commands::Gate { command } => run_gate(args.config, command),
         Commands::Open {
             target,
             print_url,

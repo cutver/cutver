@@ -1568,6 +1568,15 @@ fn the_winget_manifest_declares_the_version_path_locale_and_notes_url() {
         script.contains("ReleaseNotesUrl: ${NOTES}"),
         "the locale file must carry the notes URL the step resolved: {script}"
     );
+    // `microsoft/winget-pkgs#493285` was labelled `URL-Validation-Error` because the license URL, an
+    // HTML blob page on github.com, answered 503 to the validator. A raw file pinned to the release's
+    // own tag is what that fetcher wants, and it is also the version-correct file: the blob page at
+    // `main` describes whatever the branch holds now, not the release the manifest describes.
+    assert!(
+        script.contains("LicenseUrl: https://raw.githubusercontent.com/cutver/cutver/${TAG}/LICENSE"),
+        "the license URL must be the raw file at this release's tag, not the `/blob/main/` page the \
+         validator answered 503 for: {script}"
+    );
 }
 
 /// The first line of each manifest is the schema header for its own `ManifestType`.

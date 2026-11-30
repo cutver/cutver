@@ -158,3 +158,12 @@ because these heredocs are unquoted and an unescaped `$schema` expands to nothin
 `=https://…`; and a pin now reads the step's **raw** text, because `run_script` filters comment lines on
 purpose and the header is exactly such a line. Both mutants — dropping the escape, dropping one header — fail
 the pin.
+
+**L12.** `microsoft/winget-pkgs#493285` was labelled `URL-Validation-Error` within two minutes of opening.
+The URL was not the installer: `LicenseUrl` pointed at `https://github.com/cutver/cutver/blob/main/LICENSE`
+and the validator got `503 ServiceUnavailable` for it. Three direct requests afterwards returned `200`, so the
+503 was GitHub's, not the manifest's — but a validator that fetches every URL will meet it again, and the blob
+page at `main` describes whatever the branch holds rather than the release the manifest describes. The
+generator now emits `https://raw.githubusercontent.com/cutver/cutver/${TAG}/LICENSE`, a pin holds it, and the
+live pull request was corrected by hand the same way. This is the second defect in a row that only winget's
+own pipeline could find: the first was a missing schema header, this was a URL that answers 503 under load.

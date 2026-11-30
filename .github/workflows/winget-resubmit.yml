@@ -1,0 +1,92 @@
+name: Winget manifest resubmit
+
+# T3 of odd/tasks/winget-manifest-without-a-release.md (S1, S2, S5): the winget manifest is a
+# derived artifact, so a defect in it is repaired by dispatching this workflow — never by cutting a
+# release. Both defects winget's own validation found were repaired by a release and neither needed
+# one: `SchemaHeaderNotFound` (microsoft/winget-pkgs#493180) and a license URL that answered 503
+# (microsoft/winget-pkgs#493285).
+#
+# It runs the same two scripts the release job runs — `scripts/winget-manifest.sh` and
+# `scripts/winget-submit.sh` — so a manifest fixed here is exactly the manifest the next release
+# writes, and an already-open version is refreshed in place instead of being submitted twice.
+#
+# Dispatch only, and it takes a tag: no version bump, no changelog, no release, no tag. The sums come
+# from the release that tag already published, so the regenerated manifest can never describe an
+# archive the release does not carry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The released tag to regenerate and resubmit, e.g. v0.22.1"
+        required: true
+        type: string
+
+# Reading the release's `SHA256SUMS` and the scripts in this repository is all this needs. The
+# submission authenticates with its own token, because a fork has to belong to a user.
+permissions:
+  contents: read
+
+jobs:
+  resubmit:
+    name: Regenerate and resubmit the winget manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse anything but a stable release tag
+        env:
+          # The input is free text, so it reaches every shell through the environment instead of
+          # being interpolated into the script: a tag is not something to paste into a `run:` block.
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *)
+              echo "::error::${TAG} is not a release tag. This workflow repairs a version the release pipeline already published, and the sums it needs come from that release."
+              exit 1
+              ;;
+          esac
+          case "$TAG" in
+            *-*)
+              echo "::error::${TAG} is a prerelease. The winget package is stable-only, so the release pipeline never submitted this version and there is nothing to repair."
+              exit 1
+              ;;
+          esac
+
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          # A dispatch can be started on any branch, and the scripts are the default branch's: the
+          # release job runs those, so a repair that ran a branch's copy could publish a manifest
+          # that no release will ever write again.
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Download the release's SHA256SUMS
+        env:
+          # The `contents: read` permission above is enough for the repository's own release.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$TAG" --pattern SHA256SUMS --dir dist
+          test -s dist/SHA256SUMS
+          echo "Read $(wc -l < dist/SHA256SUMS) sums from ${TAG}."
+
+      - name: Generate the manifests from the released sums
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          bash scripts/winget-manifest.sh "$TAG" dist winget
+
+      - name: Submit the manifests
+        env:
+          # The classic `public_repo` PAT described in odd/tasks/winget-package.md L4: a fork has to
+          # belong to a user, and a GitHub App installation token cannot own one.
+          GH_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          bash scripts/winget-submit.sh "${TAG#v}" winget

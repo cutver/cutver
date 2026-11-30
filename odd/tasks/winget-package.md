@@ -167,3 +167,16 @@ page at `main` describes whatever the branch holds rather than the release the m
 generator now emits `https://raw.githubusercontent.com/cutver/cutver/${TAG}/LICENSE`, a pin holds it, and the
 live pull request was corrected by hand the same way. This is the second defect in a row that only winget's
 own pipeline could find: the first was a missing schema header, this was a URL that answers 503 under load.
+
+**L13.** Both defeats were found by winget's own pipeline, and neither was a defect in cutver's code: the
+manifest is a derived artifact, not source. `#493180` was a missing schema header and `#493285` was a
+license URL that answered 503 — one line of YAML each, in files this repository generates and does not own
+once submitted. Neither needed a release either, and each got one anyway, because the generator and the
+submission only existed inside a `publish` step that only a release could run.
+
+That is what `odd/tasks/winget-manifest-without-a-release.md` changes (S1, S2): `scripts/winget-manifest.sh`
+writes the three files and `scripts/winget-submit.sh` refreshes the branch and opens or reuses the pull
+request, so the release job and the dispatch-only `.github/workflows/winget-resubmit.yml` run the same two
+scripts. A third manifest defect is now repaired by a dispatch against the tag that already exists — no
+version bump, no changelog, no release whose only content is a manifest repair — and a repair made by hand
+cannot diverge from the manifest the next release writes, because there is only one writer.

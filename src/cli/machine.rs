@@ -36,6 +36,9 @@ pub fn wants_machine(command: &Commands) -> bool {
         Commands::Plan { json, .. } => *json,
         Commands::Publish { json, .. } => *json,
         Commands::Attest { json, .. } => *json,
+        // `gate` asks for the envelope per action: `add`, `remove` and `list` each carry `--json`, which
+        // the argument type answers for, the way `plugin`'s subcommands do.
+        Commands::Gate { command } => command.wants_json(),
         Commands::Init { json, .. } => *json,
         Commands::Doctor { json, .. } => *json,
         Commands::Changelog { command } => matches!(

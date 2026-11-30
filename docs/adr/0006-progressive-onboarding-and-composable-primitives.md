@@ -23,10 +23,24 @@
 > `[version]` or `[project]` table, commented out or otherwise. The generated file still
 > loads, `cutver doctor` finds no drift in it, and with no `[version] current_source` the loader takes
 > the version from the first declared manifest, so the smaller file releases as the maximal one did.
-> The status stays `proposed` — rule 2's mutators, the adapter, and rule 4's `[plugins.<name>.config]`
-> item are still unstarted.
-**Implementation**: partly started — rule 1's smaller scaffold and its `--dry-run`, and rule 4's
-marking of the two inert keys.
+> **And rule 4's third item is settled, as documentation**: `[plugins.<name>.config]` is neither inert nor
+> host-delivered. The invocation envelope carries no configuration (`crates/cutver-pdk/src/invocation.rs`),
+> and the published `github-publish` reads the table from `cutver.toml` itself through its `filesystem`
+> grant, so the key is effective and the host never observes that lookup. The reference page and this
+> repository's own `cutver.toml` say that now; [#317](https://github.com/cutver/cutver/issues/317) closes on
+> it.
+> **And all four rules are implemented, 2026-11-30**: rule 2 landed as `cutver gate add|remove|list`
+> (surgical edits to `[gates] require` through `toml_edit`, `--dry-run`, `--json`, and the
+> channel-neutral next-steps block), and rule 3's adapter half is a template a user copies —
+> `examples/github-actions-gates.yml`, named by the steps `gate add` prints — instead of the `cutver-gh`
+> binary this record anticipated. That choice gives up one consequence the record claimed: the component
+> that emits YAML would be the component that reads it, so a re-render would be the check. A template
+> checks nothing, so freshness rests on whoever copies it; the guide says so, and the check remains
+> available as a later `cutver-gh`. `cutver doctor` still reads no CI file, which is rule 3's first half.
+> The status stays `proposed`: accepting this record is the maintainer's call, not an implementation
+> step.
+**Implementation**: implemented — rule 1's smaller scaffold with `--dry-run` and `--json`, rule 2's
+mutators, rule 3's boundary with the adapter as a template, and rule 4's three honesty items.
 This record revises the draft circulated on 2026-11-26: it keeps
 progressive disclosure, moves the CI-file work out of the core, and puts the missing machine surface
 ([#404](https://github.com/cutver/cutver/issues/404)) before the new subcommands. The order is fixed by
@@ -47,7 +61,7 @@ spends 141 lines on eleven configuration tables (`docs/reference/configuration-t
 `cutver.toml`, 59 of `.github/workflows/release.yml`, 4 of `.gitignore`, plus an update to the
 workflow's own contract test. Two defects surfaced only under verification — `actions/upload-artifact`
 skips hidden paths, so `.cutver/` needed `include-hidden-files`, and
-`tests/release_pipeline_contract.rs:20-32` pins the publish job's exact `needs:` line, so a new job has
+`tests/release_pipeline_contract.rs:31,830` pins the publish job's exact `needs:` line, so a new job has
 to be declared there too or `cargo test` fails as the bump preflight and no release starts at all.
 Neither is something a user can be expected to know.
 
@@ -64,7 +78,8 @@ publish job, after the bump branch was pushed.
 are inert (`src/changelog/render/body.rs:105-139`). A smaller surface that still lists these teaches
 the wrong lesson.
 
-**The commands a composable onboarding would build on have no machine surface.** `publish`, `attest`
+**The commands a composable onboarding would build on have no machine surface** (met after this record
+was written: #404 landed as `4222127`). `publish`, `attest`
 and `init` reject `--json` as a usage error, and their failures are never enveloped
 (`docs/internals/machine-contract.md:40-43`, `:104-106`). Verified against the published
 `0.22.0-alpha.1` binary, not only the documents.

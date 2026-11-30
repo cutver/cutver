@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
+use super::gate::GateCommands;
 use super::plugin::PluginCommands;
 
 /// Cut a release. Bump SemVer. Every project, every language.
@@ -137,6 +138,11 @@ pub enum Commands {
         /// Print the record this run wrote as one JSON object on stdout instead of the one line: the gate, the commit, the conclusion, the day it was recorded, the run when the gate names one, and the path of the file it landed in. A gate that names no run reports `run` as `null`, so an adapter parses one shape
         #[arg(long)]
         json: bool,
+    },
+    /// Edit `[gates] require` in `cutver.toml`: declare a gate, drop one, or read the declaration
+    Gate {
+        #[command(subcommand)]
+        command: GateCommands,
     },
     /// Validate configuration and report version drift across declared manifests
     Doctor {
@@ -311,12 +317,9 @@ impl From<crate::bump::BumpLevel> for BumpLevel {
     }
 }
 
-/// S1's parse half (#377). The flag's behaviour is `tests/plugin_process_stderr_verbose.rs`; what a
-/// parser test can state is that it is one global switch — accepted on either side of the subcommand
-/// name, so a command never decides whether the diagnostics are reachable — that defaults to off and
-/// has no short form to collide with one.
-///
-/// It lives here rather than in `args/tests.rs`, which sits at its recorded line cap (S7).
+/// S1's parse half (#377): one global switch — accepted on either side of the subcommand name, so no command
+/// decides whether the diagnostics are reachable — defaulting to off and with no short form. The behaviour is
+/// `tests/plugin_process_stderr_verbose.rs`; it lives here because `args/tests.rs` sits at its recorded cap (S7).
 #[cfg(test)]
 mod verbose_flag {
     use super::Cli;

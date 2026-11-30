@@ -2,7 +2,8 @@
 
 Issue: cutver/cutver#404 — `feat(cli): publish, attest and init have no machine surface, so a wrapper cannot read the release tail`.
 Outcome: a subprocess-driven program reads the outcome of all three commands in one shape, from one stream, with a failure class in the envelope.
-Blocks: ADR-0006 rule 4; the B1 observability product.
+Blocks: nothing — ADR-0006 rule 4's prerequisite is met by this work, and the B1 observability
+product is the reader this surface was built for.
 
 ## Specs
 

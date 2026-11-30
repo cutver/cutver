@@ -1,0 +1,60 @@
+//! Clap argument shapes for `cutver gate`: the three mutators of `[gates] require` (ADR-0006 rule 2).
+//!
+//! They live in their own file for the reason the plugin shapes do: `src/cli/args/commands.rs` sits at
+//! the source ceiling, and a family of subcommands belongs to the family, not to the release commands.
+//! Every action carries `--json`, because a primitive nobody can read is not composable (rule 4), and
+//! the two that write carry `--dry-run` so the file can be inspected before it is changed.
+
+use clap::Subcommand;
+
+#[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
+pub enum GateCommands {
+    /// Declare a gate in `[gates] require`, creating the table when the file declares none
+    Add {
+        /// Gate to declare. Letters, digits, `-`, `_` and an inner `.`; it becomes the file name in `[gates] dir`
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// Print the exact bytes this run would write — the `[gates]` table it would leave — and write nothing
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the outcome as one JSON object on stdout instead of the report and its next steps.
+        /// The next-steps block belongs to the human channel: an adapter reads the keys, never the prose
+        #[arg(long)]
+        json: bool,
+    },
+    /// Drop a gate from `[gates] require`, keeping every other byte of the file and the key itself
+    Remove {
+        /// Gate to drop, as `cutver gate list` spells it
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// Print the exact bytes this run would write and write nothing
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the outcome as one JSON object on stdout instead of the report and its next steps
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report the gates `[gates] require` declares, in declaration order
+    List {
+        /// Report whether each declared gate has an attestation for this commit, as the full sha
+        /// `git rev-parse HEAD` prints. Without it the declaration is reported and no attestation is
+        /// read; a gate with no attestation is a finding, never a refusal
+        #[arg(long, value_name = "SHA")]
+        commit: Option<String>,
+        /// Print the gates as one JSON object on stdout: each name, and whether it has an attestation
+        /// for `--commit` (`null` when no commit was named, or when `[gates] dir` is not declared)
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+impl GateCommands {
+    /// Whether this action asked for machine output on stdout, which is what selects the enveloped
+    /// failure channel for it (`src/cli/machine.rs`). Every action carries `--json`, so the answer is
+    /// the flag's value and never a per-action decision.
+    pub fn wants_json(&self) -> bool {
+        match self {
+            Self::Add { json, .. } | Self::Remove { json, .. } | Self::List { json, .. } => *json,
+        }
+    }
+}

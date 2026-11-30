@@ -29,6 +29,7 @@
 //! A facade, per Contract Pillar V.4: the table lives in [`table`], the names and verdicts in
 //! [`name`], and the recorded documents and the store in [`store`].
 
+mod edit;
 mod name;
 mod store;
 mod table;
@@ -36,6 +37,7 @@ mod table;
 #[cfg(test)]
 mod tests;
 
+pub use edit::{Action, Edit, EditError, apply, declared_dir, plan_add, plan_remove};
 pub use name::{Conclusion, GateName, GateNameError};
 pub use store::{AttestError, Attestation, Recorded, declared_input, dir, path_of, read, record, relative};
 pub use table::{DEFAULT_DIR, Gates};

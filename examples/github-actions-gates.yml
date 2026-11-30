@@ -1,0 +1,95 @@
+# A release workflow slice that wires `[gates] require` into the release it protects.
+#
+# Copy these two jobs into the workflow that cuts your releases, next to the `version` job that runs
+# `cutver bump --defer-publish`: that job is what publishes `tag` and `commit` as outputs, and both jobs
+# below read them. `cutver gate add <gate>` prints this same order, and `cutver plan --json` reports the
+# gates a release requires before you dispatch anything.
+#
+# Two traps, both measured in this repository:
+#
+#   1. `actions/upload-artifact` skips hidden paths. The default `[gates] dir` is `.cutver/attestations`
+#      — a hidden directory — so the upload step needs `include-hidden-files: true`, or the artifact is
+#      created empty and the publish job finds nothing.
+#   2. A workflow that pins its own job list fails its contract test until the pin names the new jobs.
+#      If your `cargo test` reads the workflow file, add them there in the same change.
+#
+# Nothing here is written by `cutver`: the core edits `cutver.toml` and nothing else.
+
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # 1. The job that proves the gate, on the same commit the release will publish.
+  smoke:
+    name: Smoke the release commit
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # This is the gate itself: whatever it runs, its exit status is the verdict. In this repository
+      # it is the matrix that boots the archives the `build` job produced; a gate can be any command
+      # that can fail.
+      - name: Run the gate
+        run: echo "the check this gate stands for runs here"
+
+      # 2. Record the verdict for the commit, not for the branch. `--commit` is required: an
+      # attestation answers for one commit, and `cutver publish` compares it against the one it is
+      # about to tag.
+      - name: Attest the gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cutver attest smoke \
+            --commit "${{ needs.version.outputs.commit }}" \
+            --conclusion success \
+            --run "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      # Trap 1: `.cutver/` is hidden, so the upload needs `include-hidden-files` to carry the file
+      # that was just written.
+      - name: Upload the attestation
+        uses: actions/upload-artifact@v5
+        with:
+          name: attestations
+          path: .cutver/attestations
+          include-hidden-files: true
+
+  # 3. The job that closes the release, after every gate has attested it.
+  publish:
+    name: Publish the release
+    needs: [version, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the attestations
+        uses: actions/download-artifact@v5
+        with:
+          name: attestations
+          path: .cutver/attestations
+
+      # `publish` refuses without a verdict for every gate in `[gates] require`, and `--require-gate`
+      # adds one this invocation names. Both are checked before the tag exists, so a missing verdict
+      # costs a red run and no release.
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cutver publish \
+            --tag "${{ needs.version.outputs.tag }}" \
+            --commit "${{ needs.version.outputs.commit }}" \
+            --require-gate smoke
+
+      # 4. Optional, and what this repository does: attach the verdicts to the release, so a reader
+      # of the release page sees what was enforced instead of opening a CI run. An attestation is an
+      # unsigned record — see the guide for what that is worth.
+      - name: Attach the verdicts to the release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ needs.version.outputs.tag }}" .cutver/attestations/*.json --clobber

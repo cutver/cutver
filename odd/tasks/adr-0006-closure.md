@@ -100,3 +100,10 @@ Spec: this document (read to `## Log`). Status: in progress.
   --commit` does not validate the value it is given — a short sha or a tag reports "no attestation" and is
   echoed back, because the brief makes `list` never refuse. The template's freshness is nobody's check: rule
   3's re-render idea went with the `cutver-gh` binary this delivery replaced, and the guide says so.
+- **L8** (incident, the rc.2 dispatch). The first `v0.22.0-rc.2` dispatch was refused in `Check & Version` by
+  the #307 guard: `the minor release over 'v0.22.0-rc.1..HEAD' declares no compatibility decision`. The range
+  was additive — a new subcommand family, extra release assets and a documentation correction — and nobody
+  had declared that, because the declaration requirement reads the range being released, not the notes. The
+  declaration is a git trailer, so it has to reach `main` inside the commit that lands: with a squashed pull
+  request that means the merge message itself. `v0.22.0-rc.1` did not hit this because its range began at a
+  tag whose commits carried their own declarations; a range with none is refused, which is the rule working.

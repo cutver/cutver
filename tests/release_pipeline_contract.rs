@@ -910,6 +910,83 @@ fn the_tag_the_crate_and_the_draft_are_published_after_verification() {
     );
 }
 
+/// The step that puts the gate verdicts into the release, and the directory the artifact lands in.
+const ATTACH_UPLOAD: &str = "gh release upload \"$TAG\" \"${files[@]}\" --clobber";
+const ATTESTATION_DIR: &str = ".cutver/attestations";
+
+/// S1 (`odd/tasks/attestations-travel-with-release.md`): the verdicts `publish` refused to proceed
+/// without must travel with the release.
+///
+/// They lived only in the run's `attestations` artifact and in a gitignored `.cutver/`, so a reader
+/// who downloaded the release could verify the bytes and not see that the smoke matrix passed for
+/// that commit. The step has to run once the release exists and before the draft becomes public,
+/// read the directory the artifact lands in, and bind every file to the release commit: a verdict
+/// for another commit is not the one this release enforced.
+#[test]
+fn the_release_carries_the_gate_verdicts_it_enforced() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let publish = job(&workflow, "publish");
+    // Panics with "no step in this job body runs" when the step is gone, which is what deleting the
+    // attach step in a later edit looks like: every other pin here would stay green.
+    let step = step_containing(publish, ATTACH_UPLOAD);
+    let script = run_script(step);
+
+    // Ordering on the job body, comments dropped: a comment naming the command would otherwise
+    // satisfy the `find` and place a step that never runs.
+    let body = code(publish);
+    let created = body.find("cutver publish --tag").expect("the closing phase");
+    let assets = body
+        .find("gh release upload \"$TAG\" dist/* --clobber")
+        .expect("the asset upload step");
+    let attach = body.find(ATTACH_UPLOAD).expect("the attestations attach step");
+    let promote = body.find(PROMOTE_STABLE).expect("the promotion step");
+    assert!(
+        created < attach && assets < attach && attach < promote,
+        "the verdicts must land after the plugin created the draft in `cutver publish` and next to \
+         the archives, and before the draft is promoted: a release that went public without them \
+         cannot be given them afterwards, and announcing a gate it did not carry is the gap this \
+         step closes"
+    );
+
+    // The download step is the only copy of the files — `.cutver/` is gitignored, so nothing is in
+    // the tree `cutver publish` validated — so the reader and the writer must name one directory.
+    let download = step_containing(publish, "name: attestations");
+    assert!(
+        download.contains(&format!("path: {ATTESTATION_DIR}")) && script.contains(ATTESTATION_DIR),
+        "the artifact must download to the directory the attach step reads (`{ATTESTATION_DIR}`): \
+         a path that drifted from `[gates] dir` attaches nothing, or fails the step on a directory \
+         no artifact ever wrote: {download}"
+    );
+
+    // A missing file is refused here rather than uploaded as nothing: `cutver publish` already fails
+    // closed on a declared gate it holds no verdict for (`src/bump/exec/guard.rs`), so an empty
+    // directory at this point means the artifact download lost the files.
+    let guard = script
+        .find("if [ ! -e ")
+        .unwrap_or_else(|| panic!("the attach step must test for its files before uploading: {script}"));
+    let uploads = script
+        .find("gh release upload")
+        .unwrap_or_else(|| panic!("the attach step must upload through `gh`: {script}"));
+    assert!(
+        guard < uploads,
+        "the empty-directory test must come before the upload: an upload of no files leaves a \
+         release whose page lists the gates it passed and carries no verdict, silently: {script}"
+    );
+
+    // Bound to the release commit, not to whatever the artifact held: the files come from another
+    // job, and a verdict recorded for another commit says nothing about the one being tagged.
+    assert!(
+        step.contains("COMMIT: ${{ needs.version.outputs.commit }}"),
+        "the attach step must receive the release commit as COMMIT, the same way it receives TAG: \
+         a step that has to re-derive it from `HEAD` would compare against the runner's copy: {step}"
+    );
+    assert!(
+        script.contains("$COMMIT") && script.contains("for file in") && !script.contains("HEAD"),
+        "every attached file must be checked against `$COMMIT` in a loop and never against `HEAD`: \
+         a stale artifact would otherwise attach a verdict this release never enforced: {script}"
+    );
+}
+
 /// #259/S1: the publish job runs on its own runner, so it prepares its own copy of the CLI.
 ///
 /// `cutver publish` shells out to the built binary through PATH and fails closed on the
@@ -1020,8 +1097,12 @@ fn publish_guard_distinguishes_draft_published_and_missing() {
     );
 }
 
-/// Both gh steps must authenticate and receive the tag; the publish job infers the repository from
-/// the checkout, so a missing GH_TOKEN fails at the API rather than at the guard.
+/// Every `gh release` step must authenticate and receive the tag; the publish job infers the
+/// repository from the checkout, so a missing GH_TOKEN fails at the API rather than at the guard.
+///
+/// Three steps talk to `gh release`: the asset upload, the attach step that publishes the gate
+/// verdicts (S1 of `odd/tasks/attestations-travel-with-release.md`) and the promotion. The count is
+/// pinned so a fourth one added without either key fails here instead of mid-release.
 #[test]
 fn publish_steps_pass_gh_token_and_tag() {
     let workflow = repo_text(".github/workflows/release.yml");
@@ -1029,13 +1110,14 @@ fn publish_steps_pass_gh_token_and_tag() {
         workflow
             .matches("GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.GITHUB_TOKEN }}")
             .count(),
-        2,
-        "the upload and the publish step must both authenticate, falling back to GITHUB_TOKEN"
+        3,
+        "the asset upload, the attestation attach and the promotion must all authenticate, falling \
+         back to GITHUB_TOKEN"
     );
     assert_eq!(
         workflow.matches("TAG: ${{ needs.version.outputs.tag }}").count(),
-        2,
-        "both gh steps must receive the tag as TAG"
+        3,
+        "every `gh release` step must receive the tag as TAG"
     );
 }
 

@@ -154,6 +154,20 @@ envelope with the `init` class on stderr, with stdout untouched. `--dry-run` doe
 refusal: the rehearsal reports the refusal the run would give, because the plan of a run that cannot
 happen is not a plan.
 
+## What the release carries
+
+The publish job uploads the platform and plugin-enabled archives for every target, `SHA256SUMS` over
+those archives, and `SHA256SUMS.bundle`, the cosign signature of `SHA256SUMS`. Next to them it attaches
+the gate verdicts `publish` refused to proceed without: one `<gate>.json` per declared gate, the file
+shape described above, for the release commit. They come from `.cutver/attestations` — the directory the
+`attest` job uploads as an artifact, because it is gitignored and in no tree — and the release step fails
+if a file is absent or records another commit, so a release never claims a gate it does not carry.
+
+An attached verdict is a record, not a signature: a workflow wrote down that the named gate passed for
+that commit, and anyone can write the same file, so its trust is the trust in the machine and repository
+that produced it. The cryptographic record of the bytes is `SHA256SUMS.bundle` — a different guarantee
+under a word this pipeline uses for both.
+
 ## Related Documentation
 
 - [The Machine Contract](machine-contract.md): `schemaVersion` first, the exit-code table and the machine error envelope every surface here obeys.

@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v0.22.0-rc.2 — 2026-11-30
+
+### ✨ Features
+- **release**: publish the gate verdicts with the release in [#427](https://github.com/cutver/cutver/pull/427) ([a3b592b](https://github.com/cutver/cutver/commit/a3b592b89a081666f83e5f7535fad99a06ef9ff7)) by @Row0902
+- **gate**: add, remove and list [gates] require (ADR-0006 rules 2-4) in [#426](https://github.com/cutver/cutver/pull/426) ([f181409](https://github.com/cutver/cutver/commit/f18140901176e7929d4166f8d9aa1e091fab429c)) by @Row0902
+
+### 📚 Documentation
+- **releases**: the v0.22.0-rc.2 notes in [#428](https://github.com/cutver/cutver/pull/428) ([2241247](https://github.com/cutver/cutver/commit/2241247ae8a588a4ca864b1acf3eac07b2df2422)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: declare the 0.22.0-rc.2 range compatible in [#429](https://github.com/cutver/cutver/pull/429) ([ab3618f](https://github.com/cutver/cutver/commit/ab3618f9e69d3157a11403225f5f3f9231239111)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.22.0-rc.1...v0.22.0-rc.2](https://github.com/cutver/cutver/compare/v0.22.0-rc.1...v0.22.0-rc.2)
 ## v0.22.0-rc.1 — 2026-11-30
 
 ### ✨ Features

@@ -147,3 +147,14 @@ squash merge of #431 concatenated the branch's three commit messages, so its `NO
 stopped being the last block and a `Risk: none` line took its place. A squash merge does not preserve a
 commit's footers as footers; the message that reaches `main` is the merge's own. This commit is the
 declaration again, as the last paragraph, so the range carries one the classifier reads.
+
+**L11.** The first real submission, `microsoft/winget-pkgs#493180`, failed `02. Manifest Validation` with
+`SchemaHeaderNotFound` three times: each of the three files must open with
+`# yaml-language-server: $schema=https://aka.ms/winget-manifest.<ManifestType>.1.28.0.schema.json`, and every
+one of them opened with `PackageIdentifier:` instead. Found by winget's validation, not by anything in this
+repository — the six pins covered the fields and the shape, and none covered the header, which is the one line
+of a manifest that is a comment. Two things were fixed: the generator emits the header, escaped as `\$schema`
+because these heredocs are unquoted and an unescaped `$schema` expands to nothing and quietly emits
+`=https://…`; and a pin now reads the step's **raw** text, because `run_script` filters comment lines on
+purpose and the header is exactly such a line. Both mutants — dropping the escape, dropping one header — fail
+the pin.

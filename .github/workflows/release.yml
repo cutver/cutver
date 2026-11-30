@@ -1377,7 +1377,13 @@ jobs:
           # microsoft/winget-pkgs prohibits the singleton manifest, so a new version is always three
           # files: the version, the default locale and the installer. Every field below is pinned by
           # tests/release_pipeline_contract.rs, the way the formula and the bucket already are.
+          #
+          # The first line of each file is the schema header the validation pipeline requires
+          # (`SchemaHeaderNotFound` when absent): one per ManifestType, matching ManifestVersion. It is
+          # written as `\$schema` because these heredocs are unquoted, and an unescaped `$schema` would
+          # expand to an empty variable and quietly emit `=https://…`.
           cat <<EOF > winget/${ID}.yaml
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
           PackageIdentifier: ${ID}
           PackageVersion: ${VERSION}
           DefaultLocale: en-US
@@ -1386,6 +1392,7 @@ jobs:
           EOF
 
           cat <<EOF > winget/${ID}.locale.en-US.yaml
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
           PackageIdentifier: ${ID}
           PackageVersion: ${VERSION}
           PackageLocale: en-US
@@ -1412,6 +1419,7 @@ jobs:
           # portable cutver.exe inside a directory, so RelativeFilePath carries the directory and the
           # backslash separator winget's own merged manifests use.
           cat <<EOF > winget/${ID}.installer.yaml
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
           PackageIdentifier: ${ID}
           PackageVersion: ${VERSION}
           InstallerType: zip

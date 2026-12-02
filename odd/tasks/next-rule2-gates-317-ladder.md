@@ -1,8 +1,9 @@
 # Next session: rule 2's mutators, the gates guide, #317, and the ladder
 
 Handoff from the session that closed ADR-0006's rule 1 and the first two items of its rule 4 (`main` at
-`9bf7ccd`). Written so the next session starts from this page instead of re-exploring: every claim
-below carries the file it was read from on 2026-11-29.
+`9bf7ccd`). **Superseded / completed:** rule 2 mutators and #317 measurement landed in PR #426, gate
+attestations on releases in PR #427, and the `v0.22.0` / `v0.22.1` ladder shipped. Kept as historical
+record.
 
 The three landings of that session, in order: `ba72fe7` (#419, `init --dry-run`), `9386063` (#420, the
 two inert keys marked) and `9bf7ccd` (#421, the minimal scaffold).

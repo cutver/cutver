@@ -10,7 +10,7 @@
 #
 # The manifest lives in a repository this project does not own, so the update is a pull request with
 # its own validation pipeline. It is written through the REST API rather than a clone: winget-pkgs is
-# large, and the four-clone pin in tests/release_pipeline_contract.rs stays honest.
+# large, and the two-clone pin in tests/release_pipeline_contract.rs stays honest.
 #
 # bash + coreutils + `gh` only (no new dependency).
 

@@ -1302,15 +1302,10 @@ fn script_code(path: &str) -> String {
     code(&repo_text(path))
 }
 
-/// The four steps that write to a tap or a bucket, each with the `git clone` that proves it is one.
-const PACKAGE_MANAGER_STEPS: [(&str, &str); 4] = [
+/// The two steps that write to a tap or a bucket, each with the `git clone` that proves it is one.
+const PACKAGE_MANAGER_STEPS: [(&str, &str); 2] = [
     ("Update Homebrew tap formula", "homebrew-tap.git\" tap\n"),
-    ("Update Homebrew tap plugin formula", "homebrew-tap.git\" tap-plugins\n"),
     ("Update Scoop bucket manifest", "scoop-bucket.git\" scoop\n"),
-    (
-        "Generate Scoop bucket plugin manifest",
-        "scoop-bucket.git\" scoop-plugins\n",
-    ),
 ];
 
 /// D3/S8: the tap and the bucket are stable-only, and a prerelease says it skipped them. A
@@ -1322,14 +1317,14 @@ fn the_package_manager_steps_publish_only_on_a_stable_channel() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
 
-    // A fifth `git clone` added without a gate is the regression no per-step assertion can see. The
-    // winget step below submits through the REST API, so it is a fifth surface and still not a fifth
+    // A third `git clone` added without a gate is the regression no per-step assertion can see. The
+    // winget step below submits through the REST API, so it is a third surface and still not a third
     // clone: this count is what keeps a `git clone` of `microsoft/winget-pkgs` from arriving here.
     let clones = publish.matches("git clone \"https://x-access-token:").count();
     assert_eq!(
-        clones, 4,
-        "the publish job pushes to exactly four tap/bucket clones, found {clones}: a new surface has \
-         to be gated like the other four"
+        clones, 2,
+        "the publish job pushes to exactly two tap/bucket clones, found {clones}: a new surface has \
+         to be gated like the other two"
     );
 
     for (name, clone) in PACKAGE_MANAGER_STEPS {
@@ -1510,7 +1505,7 @@ fn the_winget_manifest_carries_the_fields_winget_validates() {
     );
 
     // S7: the manifest lives in a repository this project does not own. It is written through the
-    // API, so the four-clone pin above stays true and no clone of winget-pkgs enters the job.
+    // API, so the two-clone pin above stays true and no clone of winget-pkgs enters the job.
     assert!(
         submit.contains("repos/microsoft/winget-pkgs/forks")
             && submit.contains("gh pr create --repo microsoft/winget-pkgs"),
@@ -1880,68 +1875,25 @@ fn the_plain_package_installs_the_plugin_enabled_build() {
     }
 }
 
-/// `cutver-plugins` is a shim for one release: same archive, same conflict, and it says what
-/// replaces it in each manager's own vocabulary — Homebrew `deprecate!` with a date and a reason
-/// naming `cutver`, Scoop a `notes` entry.
+/// T14 (`odd/tasks/release-channel-dogfooding.md`): the one-release `cutver-plugins` shims are
+/// retired once their deprecation window closed (`2026-12-01`), leaving one package per manager.
 #[test]
-fn the_deprecated_shim_still_resolves_and_names_what_replaces_it() {
+fn the_cutver_plugins_shims_are_retired() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
 
-    let brew = run_script(step_containing(publish, "git add Formula/cutver-plugins.rb"));
-    assert!(
-        brew.contains("class CutverPlugins < Formula"),
-        "the shim keeps its own class so `brew install cutver-plugins` still resolves: {brew}"
-    );
-    assert!(
-        brew.matches("cutver-plugins-${VERSION}-").count() >= 4,
-        "the shim must still install the same asset it always did: {brew}"
-    );
-    let deprecation = brew
-        .lines()
-        .map(str::trim)
-        .find(|line| line.starts_with("deprecate!"))
-        .unwrap_or_else(|| {
-            panic!(
-                "the shim must say it is going away in Homebrew's own vocabulary — `deprecate!` — \
-                 or a formula removed without it reads as a broken tap: {brew}"
-            )
-        });
-    let date = deprecation
-        .split("date: \"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next());
-    assert!(
-        date.is_some_and(|date| date.len() == 10 && date.as_bytes()[4] == b'-' && date.as_bytes()[7] == b'-'),
-        "`deprecate!` must carry an ISO date, the only form `brew` reads: {deprecation}"
-    );
-    assert!(
-        deprecation
-            .split("because: ")
-            .nth(1)
-            .is_some_and(|reason| reason.contains("cutver")),
-        "the reason must point at `cutver`, which installs the same build: {deprecation}"
-    );
-    assert!(
-        brew.contains("conflicts_with \"cutver\""),
-        "both packages install the `cutver` binary, so the shim keeps the conflict: {brew}"
-    );
-
-    let scoop = run_script(step_containing(publish, "git add bucket/cutver-plugins.json"));
-    let notes = scoop
-        .lines()
-        .map(str::trim)
-        .find(|line| line.starts_with("'notes':"))
-        .unwrap_or_else(|| panic!("the Scoop shim must carry a `notes` entry: {scoop}"));
-    assert!(
-        notes.contains("cutver") && notes.to_lowercase().contains("deprecat"),
-        "the Scoop notes are the only place Scoop prints, so they must say deprecated and name \
-         `cutver`: {notes}"
-    );
-    assert!(
-        scoop.contains("'bin': 'cutver.exe'"),
-        "the shim keeps installing the `cutver` binary, which is why it conflicts: {scoop}"
-    );
+    for retired in [
+        "Update Homebrew tap plugin formula",
+        "Formula/cutver-plugins.rb",
+        "Generate Scoop bucket plugin manifest",
+        "bucket/cutver-plugins.json",
+    ] {
+        assert!(
+            !publish.contains(retired),
+            "the retired `cutver-plugins` shim marker `{retired}` must not return to `publish`: \
+             each package manager ships one `cutver` package now"
+        );
+    }
 }
 
 /// S1/S3: the render step prefers a hand-written notes file for the tag being released and keeps the
@@ -2424,88 +2376,36 @@ fn the_notes_preflight_runs_before_the_bump_step() {
     );
 }
 
-/// S2/T4: a binary that has no `--check-notes` says so, instead of passing the gate silently.
-///
-/// The gate cannot assume the `cutver` it runs was cut from the commit that added the flag: an older
-/// binary rejects the unknown argument, so an unconditional call fails a release for a reason that
-/// has nothing to do with its notes. The measured alternative — skip the check — is a drift nobody
-/// hears about, which is the gap S2 exists to close. So the step probes `cutver doctor --help` and,
-/// on the unsupported path, warns with the three things a reader needs: which flag is missing, which
-/// release makes the gate unconditional, and what to do in the meantime. The warning belongs to the
-/// `else` branch of the probe: emitted anywhere else it describes a run that did run the gate.
+/// T13 (`odd/tasks/release-channel-dogfooding.md`): the `--check-notes` help probe is retired now
+/// that releases after `v0.22.0-rc.1` ship the flag. The preflight runs unconditionally with no
+/// warning-only escape hatch.
 #[test]
-fn an_unsupported_binary_warns_instead_of_letting_notes_drift_pass() {
-    const PROBE: &str = "if grep -q -- '--check-notes'";
-    const WARNING: &str = "::warning::this cutver binary does not advertise";
+fn the_notes_preflight_runs_unconditionally_without_a_help_probe() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
     let step = code(step_containing(version, "cutver doctor --check-notes"));
 
-    assert!(
-        step.contains("cutver doctor --help"),
-        "the preflight must probe the running binary — `cutver doctor --help` — before it calls the \
-         flag: an unprobed flag fails an older binary on an unknown argument, and the release is then \
-         blocked for a reason its notes have nothing to do with: {step}"
-    );
-    assert!(
-        step.contains(WARNING),
-        "the unsupported path must emit `{WARNING}…`: a step that finds no flag and exits 0 is a \
-         green run with an unenforced gate, and nothing in the log says so: {step}"
-    );
-    for (needle, why) in [
-        (
-            "cannot run",
-            "the warning must say the gate cannot run, not that the notes are fine",
-        ),
-        (
-            "unconditional in the first release cut",
-            "the warning must name the release that makes the gate unconditional, so a reader can \
-             tell the current state from a stale warning",
-        ),
-        (
-            "by hand",
-            "the warning must name what the reader has to do while the gate cannot run: a warning \
-             that only describes the situation leaves the notes unchecked and nobody tasked with \
-             checking them",
-        ),
-    ] {
+    for retired in ["cutver doctor --help", "grep -q -- '--check-notes'", "::warning::"] {
         assert!(
-            step.contains(needle),
-            "the unsupported path must contain `{needle}`: {why}: {step}"
+            !step.contains(retired),
+            "the notes preflight must run unconditionally without the retired probe `{retired}`: \
+             {step}"
         );
     }
-
-    let lines: Vec<&str> = step.lines().collect();
-    let (_, branch, end) = branch_of(&step, PROBE);
-    let warning = lines
-        .iter()
-        .position(|line| line.contains(WARNING))
-        .unwrap_or_else(|| panic!("the warning was found on a line of this step: {step}"));
-    assert!(
-        branch < warning && warning < end,
-        "the warning must sit inside the `else` branch of the probe (lines {}..{}), and it is on \
-         line {}: outside that branch it fires on runs that did run the gate, where it describes a \
-         check that happened: {step}",
-        branch + 1,
-        end + 1,
-        warning + 1
-    );
 }
 
-/// S2/T4: a supported binary that reports drift fails the step — the probe must never become the
-/// silent pass the warning path above exists to avoid.
+/// S2/T4: a binary that reports drift fails the step unconditionally — the gate must never become a
+/// silent pass.
 ///
 /// Three ways to lose this behind an annotation: run the check and drop its status (`|| true`, a
 /// bare `continue-on-error`), run it and exit 0 with an `::error::`, or fail without saying what is
-/// wrong. The status is kept whole — `2` is drift and `1` is a check that could not run — and the
-/// failure sits in the probe's `then` branch, so the branch that can actually find drift is the one
-/// that fails.
+/// wrong. The status is kept whole — `2` is drift and `1` is a check that could not run.
 #[test]
-fn a_supported_binary_that_reports_drift_fails_the_step() {
-    const PROBE: &str = "if grep -q -- '--check-notes'";
+fn the_notes_preflight_fails_the_step_with_the_checks_exit_status() {
     const CALL: &str = "cutver doctor --check-notes || status=$?";
     const GUARD: &str = "if [ \"$status\" -ne 0 ]; then";
     const ERROR: &str = "::error::cutver doctor --check-notes exited $status:";
+    const EXIT: &str = "exit \"$status\"";
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
     let step = code(step_containing(version, "cutver doctor --check-notes"));
@@ -2518,8 +2418,7 @@ fn a_supported_binary_that_reports_drift_fails_the_step() {
     for swallowed in ["cutver doctor --check-notes || true", "continue-on-error"] {
         assert!(
             !step.contains(swallowed),
-            "the drift failing the run must not be tolerated with `{swallowed}`: a warning is the \
-             documented state for a binary that has no flag, and a binary that has the flag and finds \
+            "the drift failing the run must not be tolerated with `{swallowed}`: a binary that finds \
              drift blocks the bump: {step}"
         );
     }
@@ -2541,15 +2440,11 @@ fn a_supported_binary_that_reports_drift_fails_the_step() {
             .position(|line| line.contains(needle))
             .unwrap_or_else(|| panic!("`{needle}` was found on a line of this step: {step}"))
     };
-    let (_, branch, _) = branch_of(&step, PROBE);
-    let (call, guard, error) = (at(CALL), at(GUARD), at("exit \"$status\""));
+    let (call, guard, error, exit) = (at(CALL), at(GUARD), at(ERROR), at(EXIT));
     assert!(
-        call < guard && guard < error && error < branch,
-        "the check, the status guard, the annotation and the exit must all sit in the probe's `then` \
-         branch, which ends at the `else` on line {}: a failure written in the unsupported branch \
-         fails the runs that could check nothing, and one after the `else` blocks a binary whose \
-         gate already ran clean: {step}",
-        branch + 1
+        call < guard && guard < error && error < exit,
+        "the check must capture its status, guard on it, emit the error annotation, and exit with \
+         that status in order: {step}"
     );
 }
 /// S2/T4, found in verification: the unsupported path's warning is a double-quoted `echo`, so a

@@ -1,6 +1,6 @@
 # The winget manifest stops needing a release to be fixed
 
-Status: **T1-T5 implemented, awaiting verification.** Branch: `fix/winget-manifest-without-a-release`. Base: `main` after v0.22.1. Follows
+Status: **closed (merged as PR #436, `dcf1d6e`).** Branch: `fix/winget-manifest-without-a-release`. Base: `main` after v0.22.1. Follows
 `odd/tasks/winget-package.md`, whose two real defeats were both found by winget's own pipeline.
 
 ## Specs

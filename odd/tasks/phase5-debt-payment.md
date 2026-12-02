@@ -1,9 +1,8 @@
 # Phase 5 debts (#326 gaps 6-7) — the follow-up the merged stack left behind
 
-Status: **prepared, not started.** The maintainer deferred execution explicitly and will resume with a
-single word. Branch to create at that moment: `chore/phase5-debts` off `main` (`cec818e`). Nothing here
-reopens phase 5's decisions D1-D6 or ADR-0005; each task pays one debt that phase recorded, or closes one
-gap it declared unproven.
+Status: **closed (merged as PR #398, squash `8fec935`).** Branch: `chore/phase5-debts` off `main`
+(`cec818e`). Nothing here reopens phase 5's decisions D1-D6 or ADR-0005; each task paid one debt that
+phase recorded, or closed one gap it declared unproven.
 
 ## Specs
 

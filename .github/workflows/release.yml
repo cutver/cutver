@@ -158,47 +158,23 @@ jobs:
       #
       # The tag this dispatch is about to cut is not a tag that exists, and does not come from here: the
       # `Release (bump only)` step below applies the same two rules to it (`cutver bump`, S9) before its
-      # preflight, its hooks and any write, and the probe below is why this step still runs first — a binary
-      # too old to check the history is usually one too old to refuse the new tag as well.
-      #
-      # The flag is probed, never assumed. A binary older than the commit that adds `--check-notes`
-      # rejects the argument outright, and this step runs under binaries this file does not build: the
-      # `@vN` workflow file is not what a `@v0`-pinned caller runs, a dispatch can be cut from a
-      # maintenance ref, and a project that copies this step keeps running whatever `cutver` its
-      # runner already has. Calling the flag unconditionally would fail on an unknown argument and
-      # block a release for a reason that has nothing to do with its notes. The probe picks between
-      # the two honest outcomes: run the gate, or say in a `::warning::` that the gate cannot run yet,
-      # why, and what the reader has to do instead. It must never be a third outcome — a drift that
-      # passes. In this workflow the `version` job builds the CLI from the released commit, so the
-      # warning path only fires on a binary that predates the flag.
-      #
-      # Removal condition: delete the probe below — and run `cutver doctor --check-notes` unconditionally,
-      # keeping its exit status as the step's own — in the first release cut after the one that ships
-      # this step. Every binary a later run can hold then carries the flag, so the warning path is dead
-      # code nobody should keep.
+      # preflight, its hooks and any write. The `--help` probe was retired once releases after `v0.22.0-rc.1`
+      # shipped `--check-notes`, so this gate runs unconditionally.
       - name: Release notes preflight
         id: notes-gate
         run: |
           set -euo pipefail
-          # Captured into a variable rather than piped into `grep -q`: `grep -q` exits on the first
-          # match, and under `pipefail` the SIGPIPE that gives `cutver --help` would read as "flag
-          # absent" — a supported binary taking the warning path, which is a drift nobody hears about.
-          help="$(cutver doctor --help 2>&1 || true)"
-          if grep -q -- '--check-notes' <<< "$help"; then
-            # The check's own status decides: `2` is drift, `1` is a check that could not run, and
-            # both fail the run. `status=$?` keeps that distinction in the exit code instead of
-            # collapsing it into a bare `1`, and the guard is exempt from `set -e` on purpose so the
-            # annotation below is written before the step ends.
-            status=0
-            cutver doctor --check-notes || status=$?
-            if [ "$status" -ne 0 ]; then
-              echo "::error::cutver doctor --check-notes exited $status: a tag at or above the [release_notes] floor has no non-blank .github/releases/<tag>.md, or a breaking commit of its range is named in that file neither as #<pull request> nor as its 7-character short hash. Exit 2 is drift and exit 1 is a check that could not run. Add or fill the notes file, or name the commit, then dispatch the release again."
-              exit "$status"
-            fi
-            echo "Release notes are in order: every tag in scope has a non-blank notes file that names its breaking commits."
-          else
-            echo "::warning::this cutver binary does not advertise \`doctor --check-notes\`, so the release-notes gate cannot run and this release is not checking its notes. It becomes unconditional in the first release cut after the one that ships this step, because every binary available from then on carries the flag; the probe in this step is deleted then. Until then: run \`cutver doctor --check-notes\` by hand with a binary that has the flag (exit 2 means drift), confirm .github/releases/<tag>.md exists and is non-blank for the tag this dispatch will cut, then dispatch the release again."
+          # The check's own status decides: `2` is drift, `1` is a check that could not run, and
+          # both fail the run. `status=$?` keeps that distinction in the exit code instead of
+          # collapsing it into a bare `1`, and the guard is exempt from `set -e` on purpose so the
+          # annotation below is written before the step ends.
+          status=0
+          cutver doctor --check-notes || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::cutver doctor --check-notes exited $status: a tag at or above the [release_notes] floor has no non-blank .github/releases/<tag>.md, or a breaking commit of its range is named in that file neither as #<pull request> nor as its 7-character short hash. Exit 2 is drift and exit 1 is a check that could not run. Add or fill the notes file, or name the commit, then dispatch the release again."
+            exit "$status"
           fi
+          echo "Release notes are in order: every tag in scope has a non-blank notes file that names its breaking commits."
 
       # `--defer-publish` is what keeps this job harmless: the bump commit and its branch push are
       # the only writes it performs. The tag, the registry and the release wait for `publish`.
@@ -1090,92 +1066,6 @@ jobs:
             echo "Successfully updated Formula/cutver.rb to ${TAG} in Row0902/homebrew-tap."
           fi
 
-      - name: Update Homebrew tap plugin formula
-        # D3/S8: one release of grace for the old name, and it publishes on stable only like every
-        # other package-manager step.
-        if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')
-        env:
-          DIST_TOKEN: ${{ steps.bot-token.outputs.token || secrets.HOMEBREW_TAP_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
-
-          # Extract the plugin-enabled SHA-256 hashes generated in dist/SHA256SUMS
-          SHA_PLUGIN_MACOS_ARM=$(grep "cutver-plugins-${VERSION}-macos-arm64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
-          SHA_PLUGIN_MACOS_INTEL=$(grep "cutver-plugins-${VERSION}-macos-x86_64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
-          SHA_PLUGIN_LINUX_INTEL=$(grep "cutver-plugins-${VERSION}-linux-musl-x86_64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
-          SHA_PLUGIN_LINUX_ARM=$(grep "cutver-plugins-${VERSION}-linux-musl-arm64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
-
-          if [ -z "$SHA_PLUGIN_MACOS_ARM" ] || [ -z "$SHA_PLUGIN_MACOS_INTEL" ] || [ -z "$SHA_PLUGIN_LINUX_INTEL" ] || [ -z "$SHA_PLUGIN_LINUX_ARM" ]; then
-            echo "::error::Failed to resolve all required SHA-256 sums for the Homebrew plugin formula"
-            exit 1
-          fi
-
-          git clone "https://x-access-token:${DIST_TOKEN}@github.com/Row0902/homebrew-tap.git" tap-plugins
-          cd tap-plugins
-
-          cat <<EOF > Formula/cutver-plugins.rb
-          class CutverPlugins < Formula
-            desc "Cut a release. Bump SemVer. Every project, every language (plugin-enabled build)"
-            homepage "https://github.com/cutver/cutver"
-            license "MIT"
-
-            # S8/D8: this formula is a shim for exactly one release. `cutver` now installs this same
-            # plugin-enabled build, so all that is left here is the name a script may still say. The
-            # removal is a future change on purpose: a formula that vanished in the release that
-            # deprecated it would break `brew install` for everyone who had not read the changelog.
-            deprecate! date: "2026-12-01", because: "cutver installs the same plugin-enabled build; this shim is removed in the next release"
-
-            on_macos do
-              on_arm do
-                url "https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-macos-arm64.tar.gz"
-                sha256 "${SHA_PLUGIN_MACOS_ARM}"
-              end
-              on_intel do
-                url "https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-macos-x86_64.tar.gz"
-                sha256 "${SHA_PLUGIN_MACOS_INTEL}"
-              end
-            end
-
-            on_linux do
-              on_intel do
-                url "https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-linux-musl-x86_64.tar.gz"
-                sha256 "${SHA_PLUGIN_LINUX_INTEL}"
-              end
-              on_arm do
-                url "https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-linux-musl-arm64.tar.gz"
-                sha256 "${SHA_PLUGIN_LINUX_ARM}"
-              end
-            end
-
-            conflicts_with "cutver", because: "both install the cutver binary"
-
-            def install
-              bin.install "cutver"
-            end
-
-            test do
-              assert_match "cutver #{version}", shell_output("#{bin}/cutver --version")
-              assert_match "plugin", shell_output("#{bin}/cutver plugin --help")
-            end
-          end
-          EOF
-
-          sed -i 's/^          //' Formula/cutver-plugins.rb
-
-          git config user.name "cutver-release[bot]"
-          git config user.email "${{ secrets.CUTVER_APP_ID }}+cutver-release[bot]@users.noreply.github.com"
-          git add Formula/cutver-plugins.rb
-
-          if git diff --staged --quiet; then
-            echo "Homebrew tap plugin formula is already up to date with ${TAG}."
-          else
-            git commit -m "feat(cutver-plugins): add plugin-enabled cutver ${TAG}"
-            git push origin main
-            echo "Successfully updated Formula/cutver-plugins.rb to ${TAG} in Row0902/homebrew-tap."
-          fi
-
       - name: Update Scoop bucket manifest
         # D3: the bucket is stable-only, exactly like the tap above.
         if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')
@@ -1246,91 +1136,10 @@ jobs:
             echo "Successfully updated bucket/cutver.json to ${VERSION} in Row0902/scoop-bucket."
           fi
 
-      - name: Generate Scoop bucket plugin manifest
-        # D3/S8: the deprecated shim, stable-only like the other three.
-        if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')
-        env:
-          DIST_TOKEN: ${{ steps.bot-token.outputs.token || secrets.HOMEBREW_TAP_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
-
-          # Extract the plugin-enabled Windows SHA-256 hashes generated in dist/SHA256SUMS
-          SHA_PLUGIN_WIN_X64=$(grep "cutver-plugins-${VERSION}-windows-x86_64.zip" dist/SHA256SUMS | awk '{print $1}')
-          SHA_PLUGIN_WIN_ARM=$(grep "cutver-plugins-${VERSION}-windows-arm64.zip" dist/SHA256SUMS | awk '{print $1}')
-
-          if [ -z "$SHA_PLUGIN_WIN_X64" ] || [ -z "$SHA_PLUGIN_WIN_ARM" ]; then
-            echo "::error::Failed to resolve all required Windows SHA-256 sums for the Scoop plugin manifest"
-            exit 1
-          fi
-
-          git clone "https://x-access-token:${DIST_TOKEN}@github.com/Row0902/scoop-bucket.git" scoop-plugins
-          cd scoop-plugins
-
-          python3 -c "
-          import json
-
-          data = {
-              'version': '${VERSION}',
-              'description': 'Cut a release. Bump SemVer. Every project, every language. (Plugin-enabled build)',
-              'homepage': 'https://github.com/cutver/cutver',
-              'license': 'MIT',
-              'notes': 'Deprecated: this shim is removed in the next release. `scoop install cutver` now installs this same plugin-enabled build; uninstall this one and install cutver instead.',
-              'architecture': {
-                  '64bit': {
-                      'url': 'https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-windows-x86_64.zip',
-                      'hash': '${SHA_PLUGIN_WIN_X64}',
-                      'extract_dir': 'cutver-plugins-${VERSION}-windows-x86_64'
-                  },
-                  'arm64': {
-                      'url': 'https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-windows-arm64.zip',
-                      'hash': '${SHA_PLUGIN_WIN_ARM}',
-                      'extract_dir': 'cutver-plugins-${VERSION}-windows-arm64'
-                  }
-              },
-              'bin': 'cutver.exe',
-              'checkver': {
-                  'github': 'https://github.com/cutver/cutver'
-              },
-              'autoupdate': {
-                  'architecture': {
-                      '64bit': {
-                          'url': 'https://github.com/cutver/cutver/releases/download/v\$version/cutver-plugins-\$version-windows-x86_64.zip',
-                          'extract_dir': 'cutver-plugins-\$version-windows-x86_64'
-                      },
-                      'arm64': {
-                          'url': 'https://github.com/cutver/cutver/releases/download/v\$version/cutver-plugins-\$version-windows-arm64.zip',
-                          'extract_dir': 'cutver-plugins-\$version-windows-arm64'
-                      }
-                  },
-                  'hash': {
-                      'url': 'https://github.com/cutver/cutver/releases/download/v\$version/SHA256SUMS'
-                  }
-              }
-          }
-
-          with open('bucket/cutver-plugins.json', 'w') as f:
-              json.dump(data, f, indent=4)
-              f.write('\n')
-          "
-
-          git config user.name "cutver-release[bot]"
-          git config user.email "${{ secrets.CUTVER_APP_ID }}+cutver-release[bot]@users.noreply.github.com"
-          git add bucket/cutver-plugins.json
-
-          if git diff --staged --quiet; then
-            echo "Scoop bucket plugin manifest is already up to date with ${TAG}."
-          else
-            git commit -m "cutver-plugins: add plugin-enabled cutver ${VERSION}"
-            git push origin master
-            echo "Successfully updated bucket/cutver-plugins.json to ${VERSION} in Row0902/scoop-bucket."
-          fi
-
       - name: Publish the winget manifest
         # T12 of odd/tasks/release-channel-dogfooding.md: winget is a delivery surface of this
         # repository, not a document about one, and it inherits S8's one-build-per-manager rule, so
-        # `cutver` here is the plugin-enabled build too. Stable-only, like the four steps above.
+        # `cutver` here is the plugin-enabled build too. Stable-only, like the two steps above.
         #
         # It runs here, after `Promote the draft release`, because winget's validation downloads the
         # installer URL to compare it against `InstallerSha256`, and a draft release's assets are not
@@ -1343,7 +1152,7 @@ jobs:
         # neither defect winget's own validation found — the missing schema header, the license URL
         # that answered 503 — needed a release to fix.
         #
-        # Unlike the four tap/bucket steps, this step does not skip when its token is missing. A tap or
+        # Unlike the two tap/bucket steps, this step does not skip when its token is missing. A tap or
         # a bucket that missed a release is corrected by the next stable one; a winget version that was
         # never submitted leaves `winget install cutver.cutver` serving an old package until a human
         # notices, and a green run is exactly what would hide it. The secret is required, so its
@@ -1364,7 +1173,7 @@ jobs:
           bash scripts/winget-manifest.sh "${TAG}" dist winget
 
           # The pull request against a repository this project does not own, written through the REST
-          # API so the four-clone pin in the contract test stays honest. It refreshes an already-open
+          # API so the two-clone pin in the contract test stays honest. It refreshes an already-open
           # version in place instead of opening a second one.
           bash scripts/winget-submit.sh "${VERSION}" winget
 

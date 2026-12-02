@@ -126,8 +126,7 @@ small, and `cargo install cutver --features plugins` builds the plugin-enabled o
 | Rust (Cargo) | `cargo install cutver --features plugins` |
 | Containers | `docker pull ghcr.io/cutver/cutver:plugins` |
 
-`cutver-plugins` still resolves for one release and then goes away. The
-[Installation Guide](docs/guides/installation.md) covers every package manager, the lean releases, the bucket
+The [Installation Guide](docs/guides/installation.md) covers every package manager, the lean releases, the bucket
 and tap setup, and how to verify an install. Once it is installed, `cutver init` discovers your manifests and
 writes `cutver.toml`, the starter changelog and the release template; [Getting Started](docs/guides/getting-started.md)
 walks the first release from there.

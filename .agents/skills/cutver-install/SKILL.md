@@ -24,29 +24,27 @@ Activate when the user asks how to install Cutver, set up the Cutver CLI, downlo
    - Rust / Cargo environment: use `cargo install cutver`.
    - Standalone / Container / CI: download precompiled GitHub release binary or use container image.
 2. **Build Variant**:
-   - Lean `cutver` (~1.25 MB): the core engine, for minimal CI runners.
-   - `cutver-plugins` (~5 MB): adds the WebAssembly plugin runtime (`cutver plugin add/remove/list`). In a lean build, running `cutver plugin <subcommand>` prints "this build of cutver was compiled without the 'plugins' feature, so 'cutver plugin <op>' is unavailable" plus a "Fix: install or build a plugin-enabled cutver" hint, and exits `1`; `cutver plugin --help` still prints help and exits `0`. No flag enables the runtime.
+   - **Package managers** (winget, Homebrew, Scoop): ship one package, `cutver`, with the WebAssembly plugin runtime already linked in (`cutver plugin add/remove/list` works out of the box).
+   - **Direct archives / Cargo / Containers**: choose between the lean `cutver` build (core engine only, for minimal CI runners; `cargo install cutver`) and the plugin-enabled build (`cutver-plugins-<version>-…` archive, `cargo install cutver --features plugins`, or `:plugins` container image). In a lean build, running `cutver plugin <subcommand>` prints "this build of cutver was compiled without the 'plugins' feature, so 'cutver plugin <op>' is unavailable" plus a "Fix: install or build a plugin-enabled cutver" hint, and exits `1`; `cutver plugin --help` still prints help and exits `0`. No flag enables the runtime.
 3. **Binary Verification**:
    - Check each downloaded archive against `SHA256SUMS`, then verify `SHA256SUMS` itself with Cosign against `SHA256SUMS.bundle` and the release's signing identity.
 
 ## Execution Steps
 1. Detect host environment (`uname -s`, `$env:OS`, or tooling presence).
 2. Execute appropriate installation command:
-   - **Homebrew** (macOS / Linux), pick one:
+   - **Homebrew** (macOS / Linux):
      ```bash
      brew install Row0902/tap/cutver
-     brew install Row0902/tap/cutver-plugins
      ```
    - **winget** (Windows):
      ```powershell
      winget install cutver.cutver
      ```
      winget publishes by pull request against `microsoft/winget-pkgs`, merged by its moderators, so the available version can trail the release page by a day or two. Never offer it for a prerelease: the channel is stable-only.
-   - **Scoop** (Windows), pick one:
+   - **Scoop** (Windows):
      ```powershell
      scoop bucket add row https://github.com/Row0902/scoop-bucket
      scoop install cutver
-     scoop install cutver-plugins
      ```
    - **Cargo** (Rust), pick one:
      ```bash

@@ -1,9 +1,10 @@
 # Shipping cutver's own prereleases — the channel in this repository's pipeline
 
-Status: **prepared, not started.** Queued behind `odd/tasks/phase5-debt-payment.md` and gated on four
-maintainer decisions (D2, D3, D4 and D6 below). Branch to create when it starts: `feat/own-channel`.
-Base: `main` at `cec818e`. Scope: make this repository's pipeline pass `--channel` and survive a
-prerelease end to end, so `0.22.0-alpha.1` is the first non-stable version cutver ever ships.
+Status: **delivered through `v0.22.1` (cleanup on `chore/0.22-cleanup`).** T1-T8, T10 (`alpha.1` ->
+`beta.1` -> `rc.1` -> `rc.2` -> `0.22.0` -> `0.22.1`), T11 (answered in L20), T12 (winget live in
+`microsoft/winget-pkgs#493285`), T13 (publish-guide citations + notes-preflight probe retired), and T14
+(`cutver-plugins` shims retired) are done. Only optional live observations remain (T9 duplicate-publish
+refusal and a counter-only prerelease increment) plus #326 gaps 8-9 in phase 6.
 
 ## Specs
 
@@ -112,7 +113,7 @@ them, and the first real prerelease is observed before anything downstream is si
   two builds (`docs/guides/installation.md` and the three others that name `cutver-plugins`) say one name
   and how to get the lean binary if that is what you want.
 
-- **T13 — Sweep the stale `release.yml` citations in the publish guide.** (S6) `docs/guides/plugin-github-publish.md`
+- **T13 — Sweep the stale `release.yml` citations in the publish guide.** *(done, L21)* (S6) `docs/guides/plugin-github-publish.md`
   cites `release.yml` at `:625-637`, `:639-659`, `:661-684`, `:686-713`, `:103-110`, `:116-122`, `:133-146`
   and `:543-544`; measured on 2026-11-25, the step those first four describe is at `:728` and the file is
   **1172** lines. The drift predates this branch (it came with the publish job's growth), and T5 corrected
@@ -188,18 +189,13 @@ Each is one measured answer away, and none needs a decision:
 3. **How does the tap derive `version` from a prerelease tarball name?** Not observable here; the answer
    decides whether T8 is a gate or a rename.
 
-- **T13 — Retire the notes-preflight probe, one release late.** (S4) Not started, and blocked by a date
-  rather than by work: the step at `release.yml:179` still probes `cutver doctor --help` and only warns
-  when the flag is missing. Its own comment fixes its removal "in the first release cut after the one that
-  ships this step", the step shipped in `893a636` and that commit is included in `v0.22.0-rc.1`, the newest
-  tag. So the first release cut after `rc.1` may delete the probe, the warning branch and the two pins that
-  encode it (`tests/release_pipeline_contract.rs`, the pair named `PROBE`). Not before: removing it now is
-  early by one release against the condition the code itself states.
-- **T14 — Retire the `cutver-plugins` shims.** (S8) Not started, same shape: the formula at
-  `release.yml:1093` carries `deprecate! date: "2026-12-01"` and the bucket manifest at `:1249` carries a
-  `notes` deprecation, both fixed to "one release" by D8. Together they are the second-largest block a
-  cleanup can remove without a feature (roughly ninety lines), and they go when their window opens, not
-  when a diff looks long.
+- **T13 — Retire the notes-preflight probe, one release late.** *(done, L21)* (S4) The step at
+  `release.yml` now runs `cutver doctor --check-notes` unconditionally with no `--help` probe or warning
+  branch, and `tests/release_pipeline_contract.rs` pins that the probe is gone.
+- **T14 — Retire the `cutver-plugins` shims.** *(done, L21)* (S8) Window opened `2026-12-01` after
+  `v0.22.0` and `v0.22.1` shipped; both shim steps (`Formula/cutver-plugins.rb` and
+  `bucket/cutver-plugins.json`) left `release.yml`, `tests/release_pipeline_contract.rs` pins the two
+  remaining tap/bucket clones and the retired markers, and the install docs/skill now name `cutver` only.
 
 ## Log
 
@@ -625,3 +621,10 @@ and a `--root` that makes the workspace explicit (gap 9) — which is exactly wh
 being evidence that a phase landed rather than a deliverable. Moving the four package-manager heredocs
 into `scripts/` would shrink `release.yml` today and is worth doing for review size, but it must be called
 relocation, not simplification: the shell survives, it changes address.
+
+**L21. Post-`0.22.1` cleanup (`chore/0.22-cleanup`, 2026-12-01).** Retired the `cutver doctor --help`
+probe in `Release notes preflight` (T13 #2), retired the two deprecated `cutver-plugins` shim steps in
+`release.yml` (T14, deprecation date `2026-12-01`), swept `docs/guides/plugin-github-publish.md` to cite
+step and test names plus the seven release jobs including `attest` (T13 #1), removed the one-release shim
+notices from `README.md`, `docs/guides/installation.md`, and `.agents/skills/cutver-install/SKILL.md`,
+and reconciled the stale `Status:` headers across `odd/tasks/`.

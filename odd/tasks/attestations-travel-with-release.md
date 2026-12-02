@@ -6,7 +6,7 @@ and cannot see that the smoke matrix passed for that commit — the thing `publi
 `odd/tasks/gate-attestation-gaps.md` holds the analysis and the three candidate improvements; this document is
 the specification of the first and third.
 
-Spec: this document (read to `## Log`). Status: in progress.
+Spec: this document (read to `## Log`). Status: delivered (PR #427).
 
 ## Specs
 

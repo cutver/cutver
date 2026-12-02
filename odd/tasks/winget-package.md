@@ -1,6 +1,6 @@
 # winget — publishing cutver to microsoft/winget-pkgs
 
-Status: **started.** Branch: `feat/winget-package`. Base: `main` at `ab3618f`. Executes T12 of
+Status: **closed (PR #430, live in `microsoft/winget-pkgs#493285`).** Branch: `feat/winget-package`. Base: `main` at `ab3618f`. Executes T12 of
 `odd/tasks/release-channel-dogfooding.md` (the last open task of that document) as a workflow job, the
 shape the maintainer chose in L2.
 
@@ -180,3 +180,9 @@ request, so the release job and the dispatch-only `.github/workflows/winget-resu
 scripts. A third manifest defect is now repaired by a dispatch against the tag that already exists — no
 version bump, no changelog, no release whose only content is a manifest repair — and a repair made by hand
 cannot diverge from the manifest the next release writes, because there is only one writer.
+
+**L14. Live in winget (2026-12-01).** `microsoft/winget-pkgs#493285` (`0.22.1`) was merged on
+`2026-12-01T18:51:55Z` (`Moderator-Approved`, `Validation-Completed`, `Publish-Pipeline-Succeeded` at
+`2026-12-01T20:49:12Z`) after the PR comment naming `cutver.exe` exit codes resolved
+`Validation-Executable-Error`; `#493180` (`0.22.0`) was closed as superseded. Verified live on Windows:
+`winget search cutver` returns `Cutver | cutver.cutver | 0.22.1 | winget`.

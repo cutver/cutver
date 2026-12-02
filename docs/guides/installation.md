@@ -47,9 +47,6 @@ scoop install cutver
 brew install Row0902/tap/cutver
 ```
 
-`cutver-plugins` still resolves from both managers for one release and is deprecated: it installs this
-same build. Install `cutver` instead; the shim goes away in the next release.
-
 ---
 
 ## Rust Cargo

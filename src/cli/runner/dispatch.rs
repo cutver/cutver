@@ -66,13 +66,7 @@ pub fn run(args: Cli) -> i32 {
             no_template,
             dry_run,
             json,
-        } => match crate::init::run_init(&warnings, path, update, force, no_template, dry_run, json) {
-            Ok(()) => 0,
-            Err(e) => {
-                print_error(FailureCode::Init, e);
-                1
-            }
-        },
+        } => super::init::run_init(&warnings, path, update, force, no_template, dry_run, json),
         Commands::Changelog { command } => run_changelog(&warnings, args.config.as_deref(), command),
         Commands::Doctor {
             check_changelog,

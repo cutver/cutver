@@ -5,6 +5,7 @@ pub mod dispatch;
 pub mod doctor;
 pub mod external;
 pub mod gate;
+pub mod init;
 pub mod loading;
 pub mod open;
 pub mod plan;

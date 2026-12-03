@@ -9,7 +9,7 @@ use thiserror::Error;
 
 pub(crate) use crate::proc::{Ended, SupervisionError};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Step {
     pub name: String,
     pub command: String,

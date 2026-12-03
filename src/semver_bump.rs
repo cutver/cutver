@@ -1,6 +1,10 @@
 use semver::Version;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The wire form is lowercase (`"patch"`, `"minor"`, `"major"`), which is the spelling every
+/// JSON surface already uses for a level. Two spellings of one concept is the drift #267 exists to
+/// prevent, and this form becomes a promise the moment `cutver-core` is published (#438 S12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Bump {
     Patch,
     Minor,

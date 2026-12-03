@@ -11,7 +11,7 @@ pub struct ConventionalCommit {
 }
 
 /// SemVer bump deduction rationale with commit counts and breaking change sample.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BumpRationale {
     pub level: Bump,
     pub breaking_count: usize,

@@ -8,7 +8,9 @@
 //! - the engine never imports `clap`, so a sibling binary can depend on the library without dragging
 //!   the argument parser in;
 //! - the domain layers reach into `crate::cli` only where a low-level writer needs the theme or the
-//!   annotation channel, and that list may only shrink.
+//!   annotation channel, and that list may only shrink. It is **empty** today: the last entry was the
+//!   deprecation channel, which now renders through a per-invocation sink the CLI builds instead
+//!   (#438, S7).
 //!
 //! Covers S4, S5 and S1 (issue #438).
 
@@ -89,10 +91,10 @@ fn no_module_outside_the_cli_layer_imports_clap() {
     );
 }
 
-/// The recorded `crate::cli` edges out of engine code, with the count each file may keep. Only one
-/// is left: `warnings.rs` needs the theme and the annotation channel for the deprecation line, and
-/// it is the file that owns the ambient `EMITTED` global a per-call sink will eventually remove.
-const CLI_EDGES: [(&str, usize); 1] = [("src/warnings.rs", 1)];
+/// The recorded `crate::cli` edges out of engine code, with the count each file may keep. It is empty,
+/// and it may only stay that way: `warnings.rs` was the last edge, and it renders nothing since the
+/// deprecation sentence travels to the CLI's own sink instead (#438, S7).
+const CLI_EDGES: [(&str, usize); 0] = [];
 
 fn recorded_edge(name: &str) -> Option<usize> {
     CLI_EDGES
@@ -103,7 +105,8 @@ fn recorded_edge(name: &str) -> Option<usize> {
 
 /// S5: a new edge from the engine into the CLI layer is a design regression, not a style question.
 /// The list tightens in both directions: a new file fails, a file that grows fails, and a file that
-/// no longer needs its entry fails until the entry is deleted.
+/// no longer needs its entry fails until the entry is deleted. There is nothing left to grow from:
+/// every former edge now takes a value the CLI passes in, and `src/warnings.rs` takes a sink.
 #[test]
 fn the_domain_layers_reach_into_the_cli_only_where_recorded() {
     let mut crept: Vec<String> = Vec::new();

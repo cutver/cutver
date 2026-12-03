@@ -2,6 +2,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::*;
+use crate::warnings::WarningSink;
+
+mod templates;
 
 static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -35,6 +38,11 @@ impl TestDir {
     }
 }
 
+/// A sink that renders nothing: these tests assert what `init` wrote, not what it printed.
+fn quiet() -> WarningSink {
+    WarningSink::new(|_: &str| {})
+}
+
 impl Drop for TestDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
@@ -46,7 +54,7 @@ fn fresh_init_creates_files_and_config() {
     let td = TestDir::new("scaffold-fresh");
     td.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
 
-    run_init(Some(td.path.clone()), false, false, false, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), false, false, false, false, false).unwrap();
 
     assert!(td.path.join("cutver.toml").is_file());
     assert!(td.path.join("CHANGELOG.md").is_file());
@@ -92,7 +100,7 @@ fn fresh_init_no_template_flag() {
     let td = TestDir::new("scaffold-no-template");
     td.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
 
-    run_init(Some(td.path.clone()), false, false, true, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), false, false, true, false, false).unwrap();
 
     assert!(td.path.join("cutver.toml").is_file());
     assert!(td.path.join("CHANGELOG.md").is_file());
@@ -108,7 +116,7 @@ fn fresh_init_fails_if_cutver_toml_exists() {
     let td = TestDir::new("scaffold-exists");
     td.write("cutver.toml", "# existing\n");
 
-    let err = run_init(Some(td.path.clone()), false, false, false, false, false).unwrap_err();
+    let err = run_init(&quiet(), Some(td.path.clone()), false, false, false, false, false).unwrap_err();
     assert!(matches!(err, InitError::AlreadyExists { .. }));
 }
 
@@ -118,7 +126,7 @@ fn fresh_init_overwrites_with_force() {
     td.write("cutver.toml", "# old\n");
     td.write("package.json", r#"{"name": "test", "version": "1.0.0"}"#);
 
-    run_init(Some(td.path.clone()), false, true, false, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), false, true, false, false, false).unwrap();
 
     let cfg_text = td.read("cutver.toml");
     assert!(cfg_text.contains("kind = \"json\""));
@@ -150,7 +158,7 @@ tag_prefix = "rel-"
         r#"{"name": "client", "version": "0.1.0"}"#,
     );
 
-    run_init(Some(td.path.clone()), true, false, false, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), true, false, false, false, false).unwrap();
 
     let updated_cfg = td.read("cutver.toml");
     assert!(updated_cfg.contains("# Custom user header"));
@@ -172,47 +180,8 @@ kind = "cargo-package"
     td.write("cutver.toml", initial_cfg);
     td.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
 
-    run_init(Some(td.path.clone()), true, false, false, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), true, false, false, false, false).unwrap();
     assert_eq!(td.read("cutver.toml"), initial_cfg);
-}
-
-/// The template `cutver init` writes and the one this repository releases with must stay the same
-/// file. They were byte-identical before this test existed, and nothing stopped them from drifting:
-/// an improvement to one would silently skip the other.
-#[test]
-fn shipped_release_template_matches_the_repository_one() {
-    let shipped = crate::init::scaffold::DEFAULT_RELEASE_TEMPLATE;
-    let in_repo = include_str!("../../../.github/templates/cutver/RELEASE.md");
-    // Git checks the template out with CRLF on Windows, while the constant in the source is LF.
-    // Line endings are a checkout setting, not content drift, so normalise before comparing.
-    let normalise = |text: &str| text.replace("\r\n", "\n").trim().to_string();
-    assert_eq!(
-        normalise(shipped),
-        normalise(in_repo),
-        "DEFAULT_RELEASE_TEMPLATE and .github/templates/cutver/RELEASE.md have drifted apart"
-    );
-}
-
-/// A scaffolded project without the template uses the built-in renderer, which omits first-time
-/// contributors unless asked. With the template, the option would be inert, so it must not appear.
-#[test]
-fn new_contributors_is_enabled_only_for_the_builtin_renderer() {
-    let with_template = TestDir::new("scaffold-tpl");
-    with_template.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
-    run_init(Some(with_template.path.clone()), false, false, false, false, false).unwrap();
-    assert!(
-        !with_template.read("cutver.toml").contains("new_contributors"),
-        "the template renders contributors itself, so the key would be inert"
-    );
-
-    let without_template = TestDir::new("scaffold-no-tpl");
-    without_template.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
-    run_init(Some(without_template.path.clone()), false, false, true, false, false).unwrap();
-    let config = without_template.read("cutver.toml");
-    assert!(
-        config.contains("new_contributors = true"),
-        "the built-in renderer needs the key to surface first-time contributors: {config}"
-    );
 }
 
 /// D3 (#410): the sink awareness belongs to the primary-source fallback alone. `declared_manifests`
@@ -236,7 +205,7 @@ kind = "cargo-package"
     td.write("package.json", r#"{"name": "demo", "version": "0.1.0"}"#);
     td.write("package.jinja", "{}\n");
 
-    run_init(Some(td.path.clone()), true, false, false, false, false).unwrap();
+    run_init(&quiet(), Some(td.path.clone()), true, false, false, false, false).unwrap();
     assert_eq!(
         td.read("cutver.toml"),
         initial_cfg,

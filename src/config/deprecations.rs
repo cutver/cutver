@@ -127,14 +127,14 @@ pub fn deprecations_in(text: &str) -> Result<Vec<&'static Deprecation>, ConfigEr
     Ok(deprecations_in_document(&doc))
 }
 
-/// Scans a document and says what it found, on both channels, once per process.
+/// Scans a document and answers what it found, so the loader can keep the answer.
 ///
-/// This is the loader's whole call into the channel: a deprecated spelling that still works is a
-/// warning, never an error, so the scan reports and returns instead of failing.
+/// The scan is the whole of the engine's part: the loader stores the result on the configuration
+/// (`Config::deprecations`), and the CLI layer hands it to that invocation's
+/// [`crate::warnings::WarningSink`] once the document has loaded (#438, S7). Nothing is rendered
+/// here, which is why a document that does not load prints no deprecation to go with its error.
 pub fn report(text: &str) -> Result<Vec<&'static Deprecation>, ConfigError> {
-    let found = deprecations_in(text)?;
-    crate::warnings::deprecations(&found);
-    Ok(found)
+    deprecations_in(text)
 }
 
 /// The same scan for a caller that already parsed the document, so nothing can fail twice.

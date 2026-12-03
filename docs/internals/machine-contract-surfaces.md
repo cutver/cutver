@@ -29,10 +29,10 @@ included when no sink is named, and `--no-ci` turns it off entirely.
 - A failure writes one `::error::` annotation to **stderr** — never stdout — carrying the human
   message with `%`, CR and LF percent-escaped, so it stays one line. It precedes the machine envelope
   when both are emitted; a successful run annotates nothing.
-- A deprecated spelling in `cutver.toml` writes one `::warning::` annotation with the same sentence
-  the human line carries, and the run keeps its exit code: a deprecation is not a failure. The
-  spellings and the release that removes each one are in the
-  [configuration reference](../reference/configuration.md#deprecated-keys).
+- A deprecated spelling writes one `::warning::` annotation with the same sentence the human line
+  carries, and the run keeps its exit code: a deprecation is not a failure. The spellings and the
+  release that removes each are in the [configuration reference](../reference/configuration.md#deprecated-keys);
+  a document the loader **rejects** writes the error and no deprecation line, as `doctor --json` does.
 - A sink that cannot be written degrades to a `warning:` line and the exit code still reports the
   release or the publication. Outside CI nothing is opened, annotated or created.
 

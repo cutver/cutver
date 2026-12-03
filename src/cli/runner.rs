@@ -5,11 +5,14 @@ pub mod dispatch;
 pub mod doctor;
 pub mod external;
 pub mod gate;
+pub mod loading;
 pub mod open;
 pub mod plan;
 pub mod plugin;
 pub mod publish;
 
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;
 
@@ -24,13 +27,15 @@ pub use changelog::{
     resolve_show_target_info, run_changelog, run_changelog_latest, run_changelog_show,
 };
 #[allow(unused_imports)]
-pub use dispatch::{load_config, print_error, resolve_changelog_path, run};
+pub use dispatch::{print_error, run};
 #[allow(unused_imports)]
 pub use doctor::run_doctor;
 #[allow(unused_imports)]
 pub use external::{run_external, run_external_with_path};
 #[allow(unused_imports)]
 pub use gate::run_gate;
+#[allow(unused_imports)]
+pub use loading::{load_config, resolve_changelog_path};
 #[allow(unused_imports)]
 pub use open::run_open;
 #[allow(unused_imports)]

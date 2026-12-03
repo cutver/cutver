@@ -6,6 +6,7 @@ use std::path::Path;
 
 use super::runner::InitError;
 use crate::init::discovery::{DiscoveredKind, DiscoveredManifest, DiscoveryResult};
+use crate::warnings::WarningSink;
 use toml_edit::TableLike;
 
 /// Formats a single discovered manifest entry as TOML table syntax.
@@ -112,7 +113,11 @@ pub fn generate_fresh_config(discovery: &DiscoveryResult, no_template: bool) -> 
 /// `dry_run` answers exactly the same two facts and writes nothing: the append is built in memory and
 /// the document is re-parsed from those bytes, so a rehearsal of an edit reads the same result the edit
 /// would produce, and the file keeps the bytes it had (ADR-0006 rule 1).
+///
+/// `warnings` is the invocation's sink: the document is parsed here, so the deprecation scan costs no
+/// extra read and reports on the same channel the rest of the run uses (#272, #438 S7).
 pub fn update_existing_config(
+    warnings: &WarningSink,
     config_path: &Path,
     discovered: &[DiscoveredManifest],
     dry_run: bool,
@@ -129,7 +134,7 @@ pub fn update_existing_config(
 
     // `CONTRACT.md` names `init --update` as a migration-warning surface, and the document is
     // already parsed here, so the scan costs no extra read and cannot fail twice (#272).
-    crate::warnings::deprecations(&crate::config::deprecations_in_document(&doc));
+    warnings.deprecations(&crate::config::deprecations_in_document(&doc));
 
     let existing_paths: HashSet<String> = declared_manifests(&doc).into_iter().map(|(path, _)| path).collect();
 

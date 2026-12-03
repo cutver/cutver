@@ -17,6 +17,8 @@ S10. The root manifest declares `cutver-core` with both `path` and `version`, an
 
 S11. One slice, one pull request. A slice is at most ~400 authored lines, has its own branch, and a chained slice bases its pull request on the previous slice's branch — never on a branch that already merged. A slice that lands does not absorb the next one, and the slice map below is the authority for what ships together.
 S12. The result structs `Summary`, `BumpRationale`, `NotesDrift`, `UnreferencedBreaking` and `PublishSummary` derive `Serialize`, so a consumer reads a `bump`, a `publish` or a `doctor` result as data. Each derive needs its field type to be `Serialize` too — `preflight::Step`, `semver_bump::Bump`, `exec::command::PublishCommand` — which is why T3 delivered the plan surface alone and this stays its own task with its own review.
+S13. A document the loader rejects writes the error and no deprecation line: `config::deprecations::report` answers what it found, and the warning is reported once a document loads. The machine-contract page states the rule, and `tests/config_deprecations.rs` already held it for one rejection reason (`an_unknown_key_still_fails_closed_and_never_warns`); T4 made it hold for every one.
+
 
 ## Tasks
 
@@ -26,7 +28,7 @@ S12. The result structs `Summary`, `BumpRationale`, `NotesDrift`, `UnreferencedB
 | T2 | S4, S5 | inline | `test(engine): …` |
 | T3 | S6 | worker (`gentle-ai-worker`) | `a7fb087` |
 | T8 | S12 | pending | pending |
-| T4 | S7 | inline | pending |
+| T4 | S7, S5 | worker (`gentle-ai-worker`) | this slice |
 | T5 | S8 | inline | pending |
 | T6 | S9 | inline (docs) | `docs(adr): …` |
 | T7 | S10 | inline | pending |
@@ -38,7 +40,7 @@ S12. The result structs `Summary`, `BumpRationale`, `NotesDrift`, `UnreferencedB
 | 1 | T1, T2 | `refactor/engine-boundary-438` | 403 | the contract move and the two ratchets |
 | 2 | T6 | `refactor/engine-surface-438` (stacked on slice 1) | 119 | ADR-0007 plus this document |
 | 3 | T3 | `refactor/plan-surface-438` | 286 | the plan as a `pub` surface, with the outside-consumer test |
-| 4 | T4 | pending | — | the `WarningSink` |
+| 4 | T4 | `refactor/warning-sink-438` | see below | the `WarningSink`, plus the ratchet shrinking to zero edges |
 | 5 | T5 | pending | — | `InitOutcome` |
 | 6 | T8 | pending | — | the five remaining `Serialize` derives |
 | 7 | T7, crate creation | pending | — | `crates/cutver-core` plus the `path` + `version` guard |
@@ -62,3 +64,9 @@ L6. "Tenemos que trabajar con PR por slice." — recorded as S11: every slice ge
 L7. A correction made before the first pull request, from this repository's own rule: `src/cli/json.rs` was deleted in the first draft, which removes a public path (`cutver::cli::json::{SCHEMA_VERSION, Versioned}`) from a published crate — the break Pillar IV.2 forbids. It is now a `#[deprecated]` forward to `crate::contract`, and the test asserts it forwards instead of asserting it stays gone. One authority, one number, no break.
 
 L8. T3 ran through a worker, which escalated instead of widening its own surfaces: five `Serialize` derives needed field types outside the slice (`preflight::Step`, `semver_bump::Bump`, `exec::command::PublishCommand`). The escalation offered three routes and the decision was **B — narrow T3 to the plan surface**, because S6's purpose is a consumer reading a *plan*, and a derive that drags three more files in belongs to its own review. The remainder is S12/T8, recorded rather than lost. The worker's own proof is kept in the commit message: RED from four distinct compile errors, a differential against `93aba65` showing byte-identical `plan --json`, and `sh scripts/check.sh` PASS.
+
+L9. T4's worker escalated with three routes and the decision was **A**: delete the stale `("src/cli/runner/changelog.rs", 696)` entry from `tests/source_line_budget.rs` — the file fell to 393 because the decomposition was forced by the 400-line ceiling, and that test's own message requires the entry to go in the same change — and accept the recorded delta. B (undo the three decompositions) would re-plan budgets for no review gain; C (thread the sink into `config/discovery.rs`) needs that file decomposed first and belongs to its own slice, not this one.
+
+L10. The delta, stated rather than buried: a document rejected *after* the deprecation scan no longer prints its `warning:` line before the error (exit code unchanged). That is the consequence of the sink owning the dedupe and the engine returning instead of printing. Recorded as S13 with the rule written into `docs/internals/machine-contract-surfaces.md`, because a behaviour change nobody documents is the kind of silent drift the machine contract exists to prevent.
+
+L11. Slice 4's raw diff is large and mostly *moved*: 17 tracked files plus 5 new, but 563 of the new lines are three decompositions the line ratchet forced (`changelog/tests.rs` 339, `loading.rs` 158, `init/scaffold/tests/templates.rs` 66), and the originals shrank by 502. Authored behaviour is the sink plus the threading, and the threading is not separable: the engine's loader cannot take a parameter, so the CLI owns the one sink and every load site must pass it or `cutver open` and `changelog latest --path` quietly stop warning. Stated in the pull request's slice-boundary paragraph rather than pretended away.

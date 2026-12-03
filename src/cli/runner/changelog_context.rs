@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::config;
 use crate::git::types::{strip_one_version_marker, strip_version_prefix};
 use crate::git::{TagName, TagPrefix};
+use crate::warnings::WarningSink;
 
 /// The prefix this read surface strips from headings and builds tags with.
 ///
@@ -13,11 +14,15 @@ pub fn resolve_prefix(cfg: Option<&config::Config>) -> TagPrefix {
     cfg.map(|c| TagPrefix::new(&c.git.tag_prefix)).unwrap_or_default()
 }
 
-pub fn load_template_file(config_override: Option<&Path>, template_path: &Path) -> Result<String, String> {
+pub fn load_template_file(
+    warnings: &WarningSink,
+    config_override: Option<&Path>,
+    template_path: &Path,
+) -> Result<String, String> {
     let resolved = if template_path.is_absolute() {
         template_path.to_path_buf()
     } else {
-        let cfg = optional_config(config_override).map_err(|error| {
+        let cfg = optional_config(warnings, config_override).map_err(|error| {
             format!(
                 "failed to read the configuration that resolves template file '{}': {error}",
                 template_path.display()
@@ -45,8 +50,11 @@ pub fn load_template_file(config_override: Option<&Path>, template_path: &Path) 
 /// The typed failure is printed here because the read surfaces answer in exit codes, the same way
 /// `dispatch::load_config` does; what changed with #266 S9 is that a configuration which *exists* and
 /// does not load is no longer read as "this workspace declares none".
-pub fn load_optional_config(config_override: Option<&Path>) -> Result<Option<config::Config>, i32> {
-    optional_config(config_override).map_err(|error| {
+pub fn load_optional_config(
+    warnings: &WarningSink,
+    config_override: Option<&Path>,
+) -> Result<Option<config::Config>, i32> {
+    optional_config(warnings, config_override).map_err(|error| {
         super::dispatch::print_error(
             crate::cli::machine::FailureCode::Changelog,
             format!("failed to read the configuration this read resolves against: {error}"),
@@ -61,7 +69,10 @@ pub fn load_optional_config(config_override: Option<&Path>) -> Result<Option<con
 /// `show` read a changelog that may live outside any cutver workspace, so discovery finding nothing
 /// is not a failure. Anything else is the failure `.ok()` used to convert into that answer, after
 /// which the read carried on from defaults (#266 S7, S9; the `.ok()` half of #267 absorbed by S11).
-fn optional_config(config_override: Option<&Path>) -> Result<Option<config::Config>, config::ConfigError> {
+fn optional_config(
+    warnings: &WarningSink,
+    config_override: Option<&Path>,
+) -> Result<Option<config::Config>, config::ConfigError> {
     let loaded = match config_override {
         Some(path) => config::load(path),
         None => match std::env::current_dir() {
@@ -71,7 +82,10 @@ fn optional_config(config_override: Option<&Path>) -> Result<Option<config::Conf
         },
     };
     match loaded {
-        Ok(config) => Ok(Some(config)),
+        Ok(config) => {
+            super::loading::report_deprecations(warnings, &config);
+            Ok(Some(config))
+        }
         Err(config::ConfigError::NotFound(_)) => Ok(None),
         Err(error) => Err(error),
     }
@@ -169,6 +183,11 @@ pub fn resolve_release_tag_and_prefix(
 mod tests {
     use super::*;
 
+    /// A sink that renders nothing: this test asserts the error a read answers, not the channel.
+    fn quiet() -> WarningSink {
+        WarningSink::new(|_: &str| {})
+    }
+
     /// S9, S11: the template read resolved the workspace root through the same `.ok()`-discarded
     /// configuration, so a document that did not load silently fell back to resolving the template
     /// against whatever directory the process was launched from. It fails closed now.
@@ -182,7 +201,7 @@ mod tests {
         std::fs::write(&config, "[version\ncurrent_source = \"package.json\"\n").expect("the document is written");
         std::fs::write(dir.path().join("notes.j2"), "Release {{ version }}").expect("the template is written");
 
-        let error = match load_template_file(Some(&config), Path::new("notes.j2")) {
+        let error = match load_template_file(&quiet(), Some(&config), Path::new("notes.j2")) {
             Ok(_) => panic!("a configuration that does not load must not be read as no configuration"),
             Err(error) => error,
         };

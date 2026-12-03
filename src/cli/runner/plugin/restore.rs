@@ -5,17 +5,19 @@ use std::time::Duration;
 
 use crate::cli::args::PluginRestoreArgs;
 use crate::cli::machine::FailureCode;
-use crate::cli::runner::dispatch::{load_config, print_error};
+use crate::cli::runner::dispatch::print_error;
+use crate::cli::runner::loading::load_config;
 use crate::cli::style::Theme;
 use crate::plugin::cache::PluginCacheRoot;
 use crate::plugin::manage::{PluginRestoreOutcome, RestoreOptions, restore_plugins};
 use crate::plugin::registry::{RegistryIndexUrl, UreqTransport};
+use crate::warnings::WarningSink;
 
 const RESTORE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Runs `cutver plugin restore` in a plugin-enabled build.
-pub fn run_restore(config_override: Option<PathBuf>, args: &PluginRestoreArgs) -> i32 {
-    let config = match load_config(config_override) {
+pub fn run_restore(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginRestoreArgs) -> i32 {
+    let config = match load_config(warnings, config_override) {
         Ok(config) => config,
         Err(code) => return code,
     };

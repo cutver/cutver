@@ -5,18 +5,20 @@ use std::time::Duration;
 
 use crate::cli::args::PluginUpdateArgs;
 use crate::cli::machine::FailureCode;
-use crate::cli::runner::dispatch::{load_config_with_path, print_error};
+use crate::cli::runner::dispatch::print_error;
+use crate::cli::runner::loading::load_config_with_path;
 use crate::cli::style::Theme;
 use crate::plugin::cache::PluginCacheRoot;
 use crate::plugin::manage::{PluginUpdateOutcome, UpdateOptions, update_plugins};
 use crate::plugin::registry::{RegistryIndexUrl, UreqTransport};
 use crate::plugin::types::PluginName;
+use crate::warnings::WarningSink;
 
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Runs `cutver plugin update` in a plugin-enabled build.
-pub fn run_update(config_override: Option<PathBuf>, args: &PluginUpdateArgs) -> i32 {
-    let (config, config_path) = match load_config_with_path(config_override) {
+pub fn run_update(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginUpdateArgs) -> i32 {
+    let (config, config_path) = match load_config_with_path(warnings, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

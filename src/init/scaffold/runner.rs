@@ -8,6 +8,7 @@ use thiserror::Error;
 use super::config_gen::{generate_fresh_config, update_existing_config};
 use super::templates::{DEFAULT_RELEASE_TEMPLATE, DEFAULT_TEMPLATE_PATH, STARTER_CHANGELOG};
 use crate::init::discovery::{DiscoveredKind, DiscoveredManifest, DiscoveryResult, discover_project};
+use crate::warnings::WarningSink;
 
 /// Errors that can occur during the initialization workflow.
 #[derive(Debug, Error)]
@@ -163,7 +164,12 @@ pub fn print_next_steps() {
 /// describing the same run (#404 S4). The facts the object carries are threaded out of the workflow
 /// as [`InitOutcome`] rather than printed where they are computed, so the two channels cannot
 /// disagree about what the run found or wrote.
+///
+/// `warnings` is the invocation's sink (`cutver::warnings::WarningSink`): an `--update` scans the
+/// document it already parsed, and the sentence that scan produces is reported through the value the
+/// CLI built for this run (#438, S7).
 pub fn run_init(
+    warnings: &WarningSink,
     path: Option<PathBuf>,
     update: bool,
     force: bool,
@@ -197,7 +203,7 @@ pub fn run_init(
                 path: config_path.display().to_string(),
             });
         }
-        let (added, primary) = update_existing_config(&config_path, &discovery.manifests, dry_run)?;
+        let (added, primary) = update_existing_config(warnings, &config_path, &discovery.manifests, dry_run)?;
         // An update that appended nothing wrote nothing, so the object reports no file instead of
         // claiming a configuration it never touched. A rehearsal of an update that would append
         // reports the configuration it would change, in the same key, with `dry_run` saying so.

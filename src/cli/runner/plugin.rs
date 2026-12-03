@@ -11,6 +11,7 @@ use std::path::Path;
 
 use crate::cli::args::PluginCommands;
 use crate::cli::machine::FailureCode;
+use crate::warnings::WarningSink;
 
 #[cfg(feature = "plugins")]
 mod add;
@@ -33,25 +34,27 @@ use crate::plugin::manage::{self, ArtifactOutcome, DigestState, PluginStatus, Re
 use crate::plugin::types::PluginName;
 
 #[cfg(feature = "plugins")]
-use super::dispatch::{load_config, load_config_with_path, print_error};
+use super::dispatch::print_error;
+#[cfg(feature = "plugins")]
+use super::loading::{load_config, load_config_with_path};
 
 /// Dispatches `cutver plugin` in a plugin-enabled build.
 #[cfg(feature = "plugins")]
-pub fn run_plugin(config_override: Option<PathBuf>, command: PluginCommands) -> i32 {
+pub fn run_plugin(warnings: &WarningSink, config_override: Option<PathBuf>, command: PluginCommands) -> i32 {
     match command {
-        PluginCommands::List { json } => run_list(config_override, json),
-        PluginCommands::Add(args) => add::run_add(config_override, &args),
-        PluginCommands::Restore(args) => restore::run_restore(config_override, &args),
-        PluginCommands::Update(args) => update::run_update(config_override, &args),
+        PluginCommands::List { json } => run_list(warnings, config_override, json),
+        PluginCommands::Add(args) => add::run_add(warnings, config_override, &args),
+        PluginCommands::Restore(args) => restore::run_restore(warnings, config_override, &args),
+        PluginCommands::Update(args) => update::run_update(warnings, config_override, &args),
         PluginCommands::Info(args) => info::run_info(&args),
         PluginCommands::Search(args) => search::run_search(&args),
-        PluginCommands::Remove { name, keep_artifact } => run_remove(config_override, &name, keep_artifact),
+        PluginCommands::Remove { name, keep_artifact } => run_remove(warnings, config_override, &name, keep_artifact),
     }
 }
 
 /// Fails closed in a lean build: the `plugin` surface is not compiled in.
 #[cfg(not(feature = "plugins"))]
-pub fn run_plugin(_config_override: Option<PathBuf>, command: PluginCommands) -> i32 {
+pub fn run_plugin(_warnings: &WarningSink, _config_override: Option<PathBuf>, command: PluginCommands) -> i32 {
     let operation = match command {
         PluginCommands::List { .. } => "list",
         PluginCommands::Add(_) => "add",
@@ -72,8 +75,8 @@ pub fn run_plugin(_config_override: Option<PathBuf>, command: PluginCommands) ->
 }
 
 #[cfg(feature = "plugins")]
-fn run_list(config_override: Option<PathBuf>, json: bool) -> i32 {
-    let config = match load_config(config_override) {
+fn run_list(warnings: &WarningSink, config_override: Option<PathBuf>, json: bool) -> i32 {
+    let config = match load_config(warnings, config_override) {
         Ok(config) => config,
         Err(code) => return code,
     };
@@ -95,7 +98,7 @@ fn run_list(config_override: Option<PathBuf>, json: bool) -> i32 {
 }
 
 #[cfg(feature = "plugins")]
-fn run_remove(config_override: Option<PathBuf>, name: &str, keep_artifact: bool) -> i32 {
+fn run_remove(warnings: &WarningSink, config_override: Option<PathBuf>, name: &str, keep_artifact: bool) -> i32 {
     let name = match PluginName::new(name) {
         Ok(name) => name,
         Err(error) => {
@@ -104,7 +107,7 @@ fn run_remove(config_override: Option<PathBuf>, name: &str, keep_artifact: bool)
         }
     };
 
-    let (_, config_path) = match load_config_with_path(config_override) {
+    let (_, config_path) = match load_config_with_path(warnings, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

@@ -17,8 +17,10 @@ use crate::cli::args::GateCommands;
 use crate::cli::machine::FailureCode;
 use crate::config::Config;
 use crate::config::gates::{self, GateName};
+use crate::warnings::WarningSink;
 
-use super::dispatch::{load_config_with_path, print_error};
+use super::dispatch::print_error;
+use super::loading::load_config_with_path;
 
 /// The next-steps block `add` and `remove` print, verbatim.
 ///
@@ -47,19 +49,28 @@ Next steps:
   An attestation is an unsigned record anyone can forge, so it is only as trustworthy as the machine
   that wrote it: protect [gates] dir the way you protect the token that pushes the tag.";
 
-pub fn run_gate(config_override: Option<PathBuf>, command: GateCommands) -> i32 {
+pub fn run_gate(warnings: &WarningSink, config_override: Option<PathBuf>, command: GateCommands) -> i32 {
     match command {
-        GateCommands::Add { name, dry_run, json } => mutate(config_override, name, gates::Action::Add, dry_run, json),
-        GateCommands::Remove { name, dry_run, json } => {
-            mutate(config_override, name, gates::Action::Remove, dry_run, json)
+        GateCommands::Add { name, dry_run, json } => {
+            mutate(warnings, config_override, name, gates::Action::Add, dry_run, json)
         }
-        GateCommands::List { commit, json } => list(config_override, commit, json),
+        GateCommands::Remove { name, dry_run, json } => {
+            mutate(warnings, config_override, name, gates::Action::Remove, dry_run, json)
+        }
+        GateCommands::List { commit, json } => list(warnings, config_override, commit, json),
     }
 }
 
 /// Plans one edit, applies it unless this is a rehearsal, and reports it.
-fn mutate(config_override: Option<PathBuf>, name: String, action: gates::Action, dry_run: bool, json: bool) -> i32 {
-    let (config, path) = match load_config_with_path(config_override) {
+fn mutate(
+    warnings: &WarningSink,
+    config_override: Option<PathBuf>,
+    name: String,
+    action: gates::Action,
+    dry_run: bool,
+    json: bool,
+) -> i32 {
+    let (config, path) = match load_config_with_path(warnings, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };
@@ -209,8 +220,8 @@ fn render_edit_json(edit: &gates::Edit, dry_run: bool) -> Result<String, serde_j
 
 /// Reports the declaration, and — when a commit and a declared directory make it answerable — whether
 /// each gate holds an attestation for that commit.
-fn list(config_override: Option<PathBuf>, commit: Option<String>, json: bool) -> i32 {
-    let (config, path) = match load_config_with_path(config_override) {
+fn list(warnings: &WarningSink, config_override: Option<PathBuf>, commit: Option<String>, json: bool) -> i32 {
+    let (config, path) = match load_config_with_path(warnings, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

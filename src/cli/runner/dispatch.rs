@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 use crate::cli::args::{Cli, Commands};
 use crate::cli::ci;
 use crate::cli::machine::{self, FailureCode};
@@ -12,6 +10,7 @@ use super::changelog::run_changelog;
 use super::doctor::run_doctor;
 use super::external::run_external;
 use super::gate::run_gate;
+use super::loading::{load_config, warning_sink};
 use super::open::run_open;
 use super::plan::run_plan;
 use super::plugin::run_plugin;
@@ -55,6 +54,10 @@ pub fn run(args: Cli) -> i32 {
     // plugin layer's own state rather than threaded through the manager or the driver constructor,
     // which are public and wide-fanout, and which must not learn about the command line.
     crate::plugin::diag::select(args.verbose);
+    // One sink for the whole invocation (#438, S7): the "report each sentence once" rule belongs to
+    // this run, not to the process, so a command that loads its configuration twice warns once and a
+    // second invocation in the same process gets its own warning.
+    let warnings = warning_sink();
     match args.command {
         Commands::Init {
             update,
@@ -63,20 +66,20 @@ pub fn run(args: Cli) -> i32 {
             no_template,
             dry_run,
             json,
-        } => match crate::init::run_init(path, update, force, no_template, dry_run, json) {
+        } => match crate::init::run_init(&warnings, path, update, force, no_template, dry_run, json) {
             Ok(()) => 0,
             Err(e) => {
                 print_error(FailureCode::Init, e);
                 1
             }
         },
-        Commands::Changelog { command } => run_changelog(args.config.as_deref(), command),
+        Commands::Changelog { command } => run_changelog(&warnings, args.config.as_deref(), command),
         Commands::Doctor {
             check_changelog,
             check_notes,
             json,
         } => {
-            let config = match load_config(args.config) {
+            let config = match load_config(&warnings, args.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -93,7 +96,7 @@ pub fn run(args: Cli) -> i32 {
             report,
             ..
         } => {
-            let config = match load_config(args.config) {
+            let config = match load_config(&warnings, args.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -115,7 +118,7 @@ pub fn run(args: Cli) -> i32 {
             first_release,
             ..
         } => {
-            let config = match load_config(args.config) {
+            let config = match load_config(&warnings, args.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -130,7 +133,7 @@ pub fn run(args: Cli) -> i32 {
             resume,
             json,
         } => {
-            let config = match load_config(args.config) {
+            let config = match load_config(&warnings, args.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -161,25 +164,27 @@ pub fn run(args: Cli) -> i32 {
             run,
             json,
         } => {
-            let config = match load_config(args.config) {
+            let config = match load_config(&warnings, args.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
             run_attest(&config, &gate, &commit, conclusion.into(), run.as_deref(), json)
         }
-        Commands::Gate { command } => run_gate(args.config, command),
+        Commands::Gate { command } => run_gate(&warnings, args.config, command),
         Commands::Open {
             target,
             print_url,
             browser,
-        } => run_open(args.config.as_deref(), target.as_deref(), print_url, browser.as_deref()),
-        Commands::Plugin { command } => run_plugin(args.config, command),
+        } => run_open(
+            &warnings,
+            args.config.as_deref(),
+            target.as_deref(),
+            print_url,
+            browser.as_deref(),
+        ),
+        Commands::Plugin { command } => run_plugin(&warnings, args.config, command),
         Commands::External(ref ext_args) => run_external(ext_args),
     }
-}
-
-pub fn load_config(config_path: Option<PathBuf>) -> Result<config::Config, i32> {
-    load_config_with_path(config_path).map(|(config, _)| config)
 }
 
 /// `cutver attest`: records one gate's verdict for one commit (#326 S8).
@@ -275,110 +280,4 @@ fn render_attest_json(recorded: &gates::Recorded) -> Result<String, serde_json::
 /// Parses every `--require-gate` value into a gate name before anything is read or tagged.
 fn parse_gates(declared: &[String]) -> Result<Vec<gates::GateName>, gates::GateNameError> {
     declared.iter().map(gates::GateName::parse).collect()
-}
-
-/// Loads the config and returns it alongside the resolved config file path.
-///
-/// The path is what `plugin remove` edits with `toml_edit`: an explicit
-/// `--config` is used verbatim (resolved against the current directory), and a
-/// discovered config is always the `cutver.toml` inside the resolved root.
-/// Discovery itself stays in [`config::discover`] (Pillar V.6).
-pub fn load_config_with_path(config_path: Option<PathBuf>) -> Result<(config::Config, PathBuf), i32> {
-    match config_path {
-        Some(path) => {
-            let resolved = absolute_config_path(path);
-            config::load(&resolved)
-                .map(|config| (config, resolved))
-                .map_err(report_config_error)
-        }
-        None => {
-            let start_dir = match std::env::current_dir() {
-                Ok(dir) => dir,
-                Err(e) => {
-                    print_error(
-                        FailureCode::Config,
-                        format!("unable to determine current directory: {e}"),
-                    );
-                    return Err(1);
-                }
-            };
-            config::discover(&start_dir)
-                .map(|config| {
-                    let path = config.root_dir.join("cutver.toml");
-                    (config, path)
-                })
-                .map_err(report_config_error)
-        }
-    }
-}
-
-fn absolute_config_path(path: PathBuf) -> PathBuf {
-    if path.is_absolute() {
-        return path;
-    }
-
-    std::env::current_dir().map(|dir| dir.join(&path)).unwrap_or(path)
-}
-
-fn report_config_error(error: config::ConfigError) -> i32 {
-    print_error_prefixed(FailureCode::Config, "Error loading config:", error);
-    1
-}
-
-pub fn resolve_changelog_path(config_override: Option<&Path>, path: Option<PathBuf>) -> Result<PathBuf, i32> {
-    if let Some(p) = path {
-        return Ok(p);
-    }
-
-    let config_result = match config_override {
-        Some(p) => config::load(p),
-        None => match std::env::current_dir() {
-            Ok(dir) => config::discover(dir),
-            Err(e) => {
-                print_error(
-                    FailureCode::Changelog,
-                    format!("unable to determine current directory: {e}"),
-                );
-                return Err(1);
-            }
-        },
-    };
-
-    match config_result {
-        Ok(config) => {
-            if let Some(ref cl_path) = config.changelog.path {
-                let cl_pb = Path::new(cl_path);
-                if cl_pb.is_absolute() {
-                    Ok(cl_pb.to_path_buf())
-                } else {
-                    Ok(config.root_dir.join(cl_pb))
-                }
-            } else {
-                let candidate = config.root_dir.join("CHANGELOG.md");
-                if candidate.exists() {
-                    Ok(candidate)
-                } else {
-                    let fallback = PathBuf::from("CHANGELOG.md");
-                    if fallback.exists() {
-                        Ok(fallback)
-                    } else {
-                        print_error(
-                            FailureCode::Changelog,
-                            "no changelog path configured and CHANGELOG.md not found",
-                        );
-                        Err(1)
-                    }
-                }
-            }
-        }
-        Err(e) => {
-            let fallback = PathBuf::from("CHANGELOG.md");
-            if fallback.exists() {
-                Ok(fallback)
-            } else {
-                print_error(FailureCode::Changelog, e);
-                Err(1)
-            }
-        }
-    }
 }

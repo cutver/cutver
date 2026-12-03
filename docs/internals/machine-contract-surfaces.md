@@ -32,7 +32,10 @@ included when no sink is named, and `--no-ci` turns it off entirely.
 - A deprecated spelling in `cutver.toml` writes one `::warning::` annotation with the same sentence
   the human line carries, and the run keeps its exit code: a deprecation is not a failure. The
   spellings and the release that removes each one are in the
-  [configuration reference](../reference/configuration.md#deprecated-keys).
+  [configuration reference](../reference/configuration.md#deprecated-keys). A document the loader
+  **rejects** writes the error and no deprecation line: the scan answers what it found and the
+  warning is reported once a document loads, so a run that never reached that point reports only the
+  reason it stopped. `warnings` in `doctor --json` follows the same rule.
 - A sink that cannot be written degrades to a `warning:` line and the exit code still reports the
   release or the publication. Outside CI nothing is opened, annotated or created.
 

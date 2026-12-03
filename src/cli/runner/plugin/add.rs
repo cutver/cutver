@@ -9,16 +9,18 @@ use std::path::PathBuf;
 
 use crate::cli::args::PluginAddArgs;
 use crate::cli::machine::FailureCode;
-use crate::cli::runner::dispatch::{load_config_with_path, print_error};
+use crate::cli::runner::dispatch::print_error;
+use crate::cli::runner::loading::load_config_with_path;
 use crate::cli::style::Theme;
 use crate::plugin::PluginCacheRoot;
 use crate::plugin::error::PluginError;
 use crate::plugin::install::{AddOptions, InstallOutcome, InstallPlan, apply_add, plan_add};
 use crate::plugin::registry::{ARTIFACT_TIMEOUT, RegistryIndexUrl, UreqTransport};
 use crate::plugin::types::PluginName;
+use crate::warnings::WarningSink;
 
 /// Runs `cutver plugin add`, returning the process exit code.
-pub fn run_add(config_override: Option<PathBuf>, args: &PluginAddArgs) -> i32 {
+pub fn run_add(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginAddArgs) -> i32 {
     let name = match PluginName::new(args.name.as_str()) {
         Ok(name) => name,
         Err(error) => {
@@ -33,7 +35,7 @@ pub fn run_add(config_override: Option<PathBuf>, args: &PluginAddArgs) -> i32 {
             return 1;
         }
     };
-    let (_, config_path) = match load_config_with_path(config_override) {
+    let (_, config_path) = match load_config_with_path(warnings, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

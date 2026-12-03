@@ -1,3 +1,4 @@
+use super::test_support::quiet;
 use super::*;
 use crate::cli::args::{ChangelogCommands, Cli, Commands};
 use crate::config;
@@ -669,7 +670,7 @@ fn run_changelog_direct() {
         template: None,
         json: false,
     };
-    assert_eq!(run_changelog(None, cmd), 0);
+    assert_eq!(run_changelog(&quiet(), None, cmd), 0);
 }
 
 #[test]
@@ -732,7 +733,7 @@ fn run_changelog_show_direct() {
         template: None,
         json: false,
     };
-    assert_eq!(run_changelog(None, cmd), 0);
+    assert_eq!(run_changelog(&quiet(), None, cmd), 0);
 }
 
 #[test]

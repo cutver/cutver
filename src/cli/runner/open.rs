@@ -1,10 +1,13 @@
 use std::path::Path;
 
 use super::dispatch::print_error;
+use super::loading::report_deprecations;
 use crate::cli::machine::FailureCode;
 use crate::config;
+use crate::warnings::WarningSink;
 
 pub fn run_open(
+    warnings: &WarningSink,
     config_override: Option<&Path>,
     target_arg: Option<&str>,
     print_url: bool,
@@ -12,7 +15,10 @@ pub fn run_open(
 ) -> i32 {
     let (root_dir, tag_prefix) = match config_override {
         Some(path) => match config::load(path) {
-            Ok(c) => (c.root_dir, c.git.tag_prefix),
+            Ok(c) => {
+                report_deprecations(warnings, &c);
+                (c.root_dir, c.git.tag_prefix)
+            }
             Err(e) => {
                 print_error(FailureCode::Open, e);
                 return 1;
@@ -20,7 +26,10 @@ pub fn run_open(
         },
         None => match std::env::current_dir() {
             Ok(d) => match config::discover(&d) {
-                Ok(c) => (c.root_dir, c.git.tag_prefix),
+                Ok(c) => {
+                    report_deprecations(warnings, &c);
+                    (c.root_dir, c.git.tag_prefix)
+                }
                 Err(_) => (d, "v".to_string()),
             },
             Err(e) => {

@@ -19,7 +19,7 @@ use super::dispatch::print_error;
 /// Field order is part of the contract, so the object is built from a struct rather than a map;
 /// `src/cli/json.rs` owns the `schemaVersion` it opens with (#326 S2).
 pub(crate) fn render_plan_json(plan: &ReleasePlan) -> Result<String, serde_json::Error> {
-    serde_json::to_string(&crate::cli::json::Versioned::new(plan))
+    serde_json::to_string(&crate::contract::Versioned::new(plan))
 }
 
 /// Computes and prints the plan. Returns the process exit code: `0` for a plan, blocked or not.

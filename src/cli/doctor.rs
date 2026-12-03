@@ -142,7 +142,7 @@ impl ChangelogDriftJson {
 
 /// Renders the report as the versioned object `doctor --json` prints.
 pub fn render_report_json(report: &DoctorReport) -> Result<String, serde_json::Error> {
-    serde_json::to_string_pretty(&crate::cli::json::Versioned::new(report))
+    serde_json::to_string_pretty(&crate::contract::Versioned::new(report))
 }
 
 /// Renders the complete status dashboard grid for valid doctor runs.

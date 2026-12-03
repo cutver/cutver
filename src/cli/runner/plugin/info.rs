@@ -14,7 +14,7 @@ const INFO_TIMEOUT: Duration = Duration::from_secs(30);
 /// The machine form of `plugin info`: the entry's own keys behind the schema version every JSON
 /// surface opens with (see `src/cli/json.rs`).
 fn render_info_json(entry: &crate::plugin::registry::RegistryEntryJson<'_>) -> Result<String, serde_json::Error> {
-    serde_json::to_string_pretty(&crate::cli::json::Versioned::new(&entry))
+    serde_json::to_string_pretty(&crate::contract::Versioned::new(&entry))
 }
 
 /// Runs `cutver plugin info` in a plugin-enabled build.

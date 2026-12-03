@@ -109,8 +109,7 @@ pub fn render_summary_json(summary: &Summary) -> Result<String, ReportError> {
         publish_push_command: summary.publish_push_command.as_deref(),
         publish_commands: &summary.publish_commands,
     };
-    serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
-        .map_err(|source| ReportError::Serialize { source })
+    serde_json::to_string(&crate::contract::Versioned::new(&fields)).map_err(|source| ReportError::Serialize { source })
 }
 
 /// Writes the same object `--json` prints to `path`: one line, one trailing newline, nothing else.

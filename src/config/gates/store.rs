@@ -13,8 +13,8 @@ use thiserror::Error;
 use super::name::{Conclusion, GateName};
 use super::table::is_exemptible;
 use crate::atomic::write_atomic;
-use crate::cli::json::Versioned;
 use crate::config::types::Config;
+use crate::contract::Versioned;
 use crate::git::CommitSha;
 
 /// One recorded verdict, exactly as the file spells it. Key order is the file's contract: the

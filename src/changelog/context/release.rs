@@ -57,7 +57,7 @@ impl serde::Serialize for ReleaseContext {
         let mut map = serializer.serialize_map(Some(37))?;
         // The machine contract opens with the schema version (`src/cli/json.rs`); every other key
         // keeps the position and meaning it already had, so this change is additive.
-        map.serialize_entry("schemaVersion", &crate::cli::json::SCHEMA_VERSION)?;
+        map.serialize_entry("schemaVersion", &crate::contract::SCHEMA_VERSION)?;
         map.serialize_entry("version", &self.version)?;
         map.serialize_entry("previous_version", &self.previous_version)?;
         map.serialize_entry("tag", &self.tag)?;

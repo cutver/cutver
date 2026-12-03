@@ -31,16 +31,7 @@ fn shipped_release_template_matches_the_repository_one() {
 fn new_contributors_is_enabled_only_for_the_builtin_renderer() {
     let with_template = TestDir::new("scaffold-tpl");
     with_template.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
-    run_init(
-        &quiet(),
-        Some(with_template.path.clone()),
-        false,
-        false,
-        false,
-        false,
-        false,
-    )
-    .unwrap();
+    run_init(&quiet(), Some(with_template.path.clone()), false, false, false, false).unwrap();
     assert!(
         !with_template.read("cutver.toml").contains("new_contributors"),
         "the template renders contributors itself, so the key would be inert"
@@ -48,16 +39,7 @@ fn new_contributors_is_enabled_only_for_the_builtin_renderer() {
 
     let without_template = TestDir::new("scaffold-no-tpl");
     without_template.write("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
-    run_init(
-        &quiet(),
-        Some(without_template.path.clone()),
-        false,
-        false,
-        true,
-        false,
-        false,
-    )
-    .unwrap();
+    run_init(&quiet(), Some(without_template.path.clone()), false, false, true, false).unwrap();
     let config = without_template.read("cutver.toml");
     assert!(
         config.contains("new_contributors = true"),

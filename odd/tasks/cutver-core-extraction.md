@@ -1,0 +1,57 @@
+# Feature: engine surface, then the `cutver-core` packaging fork (#438)
+
+Turns `cutver` from a CLI that happens to ship a library into a release engine that a CLI drives. The physical `crates/cutver-core` package is gated on an ADR (S9); the engine API is not. Source: the Antigravity audit of v0.22.1 (2026-12-03), re-verified against `main` = `39d6428` before any work.
+
+## Specs
+
+S1. The machine contract (`SCHEMA_VERSION`, `Versioned`) lives outside `src/cli/`, in `src/contract.rs`, and every surface reads it there. No `crate::cli::json` path survives.
+S2. `docs/internals/machine-contract.md` names `src/contract.rs` as the authority, and no other current doc contradicts it. Historical task docs keep their original citations: they record what was true on their commit.
+S3. `plan --json` stays byte-identical: first key `schemaVersion`, value `1`.
+S4. No file outside `src/cli/` and `src/main.rs` imports `clap`. Enforced by `tests/engine_surface.rs` with an empty allowlist — the count is zero today and the list may only shrink.
+S5. The domain layer's `crate::cli` edges are pinned by `tests/engine_surface.rs` and may only shrink. T1 cut the audit's four down to one — `src/warnings.rs` — because `config/gates/store.rs`, `init/scaffold/runner.rs` and `changelog/context/release.rs` now read `crate::contract`. Comments that *name* the CLI layer are not edges and are not counted.
+S6. `bump::plan`'s types are `pub` and the result structs derive `Serialize`, so an out-of-tree consumer reads a plan without parsing stdout.
+S7. `warnings` takes a per-call sink instead of `static EMITTED`; nothing that bans ambient state regresses.
+S8. `init` returns `InitOutcome` instead of printing to stdout from inside the domain layer.
+S9. `crates/cutver-core` is published like `cutver-pdk`: its own version, its own publication schedule, outside this repository's lockstep bump. Decided 2026-12-03 in ADR-0007 and recorded there with the two rejected shapes (`docs/adr/0007-publish-the-engine-as-cutver-core.md`). The crate directory is created only by the task that moves code into it, never as an empty scaffold.
+S10. The root manifest declares `cutver-core` with both `path` and `version`, and a test fails when either is missing: a `path`-only declaration compiles locally and fails `cargo publish` after the tag has landed.
+S11. One slice, one pull request. A slice is at most ~400 authored lines, has its own branch, and a chained slice bases its pull request on the previous slice's branch — never on a branch that already merged. A slice that lands does not absorb the next one, and the slice map below is the authority for what ships together.
+
+## Tasks
+
+| ID | Specs | Route | Commit |
+| :--- | :--- | :--- | :--- |
+| T1 | S1, S2, S3 | inline | `refactor(contract): …` |
+| T2 | S4, S5 | inline | `test(engine): …` |
+| T3 | S6 | inline | pending |
+| T4 | S7 | inline | pending |
+| T5 | S8 | inline | pending |
+| T6 | S9 | inline (docs) | `docs(adr): …` |
+| T7 | S10 | inline | pending |
+
+## Slices
+
+| Slice | Tasks | Branch | Lines | Pull request |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | T1, T2 | `refactor/engine-boundary-438` | 403 | the contract move and the two ratchets |
+| 2 | T6 | `refactor/engine-surface-438` (stacked on slice 1) | 119 | ADR-0007 plus this document |
+| 3 | T3, T7 | pending | — | the `pub` surface and the manifest guard |
+| 4 | T4 | pending | — | the `WarningSink` |
+| 5 | T5 | pending | — | `InitOutcome` |
+
+Slice 2 is stacked rather than merged into slice 1 because 522 authored lines is past the target, and the seam is real: a decision record reads on its own, and a reviewer of the move does not need to review prose about where the crate will be published.
+
+## Log
+
+L1. "Guarda todo esto en memoria y organiza el orden en el cual vamos a atacar esto porque me parece buena su auditoría." — the audit is adopted as the source, and the order is the one recorded in Engram observation #238.
+
+L2. Phase 0 chosen: "Abrir el issue de fase 0 y empezar la extracción" — issue #438.
+
+L3. Discovery on opening the issue, which changes phase 0's shape: a `crates/cutver-core` that the published binary depends on breaks `cargo publish`, because the crate must exist in the registry first. `cutver.toml` declares exactly one `[[manifest]]` and `cutver-pdk` is outside this pipeline on purpose; a second lockstep-bumped package is rejected by `ConfigError::MultiplePrimaryManifests`. So the audit's "Bajo (3-5 días)" understates phase 0: the API work is cheap, the packaging is a publication decision. Split recorded in S9 and issue #438 half B.
+
+L4. Measured while landing T2: the audit's "4 puntos de acoplamiento a `crate::cli`" is now **one**, because T1 repointed three of them at `src/contract.rs`. The ratchet records `("src/warnings.rs", 1)`. The remaining edges are prose in `src/plugin/diag.rs`, `src/plugin/manager/core.rs` and `src/changelog/render/body.rs`, and the test ignores comments on purpose: counting an explanation as coupling pushes the next author to delete it. S5 rewritten to the measured number.
+
+L5. Packaging decided by the maintainer on 2026-12-03: option A, `crates/cutver-core` published like `cutver-pdk` with its own version and schedule. Recorded in ADR-0007 (S9), which also keeps S10's declaration guard: `path` plus `version`, or `cargo publish` fails after the tag exists.
+
+L6. "Tenemos que trabajar con PR por slice." — recorded as S11: every slice gets its own branch and its own pull request, chained on the previous slice's branch, and the slice map above is what ships together. Applied immediately: the two commits on the first branch became slice 1 (the move, 403 lines) and slice 2 (the decision record, 119 lines), instead of one 522-line pull request.
+
+L7. A correction made before the first pull request, from this repository's own rule: `src/cli/json.rs` was deleted in the first draft, which removes a public path (`cutver::cli::json::{SCHEMA_VERSION, Versioned}`) from a published crate — the break Pillar IV.2 forbids. It is now a `#[deprecated]` forward to `crate::contract`, and the test asserts it forwards instead of asserting it stays gone. One authority, one number, no break.

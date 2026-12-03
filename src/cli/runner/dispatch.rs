@@ -269,7 +269,7 @@ fn render_attest_json(recorded: &gates::Recorded) -> Result<String, serde_json::
         run: recorded.attestation.run.as_deref(),
         path: &recorded.path,
     };
-    serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
+    serde_json::to_string(&crate::contract::Versioned::new(&fields))
 }
 
 /// Parses every `--require-gate` value into a gate name before anything is read or tagged.

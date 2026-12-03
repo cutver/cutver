@@ -204,7 +204,7 @@ fn render_edit_json(edit: &gates::Edit, dry_run: bool) -> Result<String, serde_j
         dry_run,
         written: !dry_run,
     };
-    serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
+    serde_json::to_string(&crate::contract::Versioned::new(&fields))
 }
 
 /// Reports the declaration, and — when a commit and a declared directory make it answerable — whether
@@ -243,7 +243,7 @@ fn list(config_override: Option<PathBuf>, commit: Option<String>, json: bool) ->
                 })
                 .collect(),
         };
-        return match serde_json::to_string(&crate::cli::json::Versioned::new(&fields)) {
+        return match serde_json::to_string(&crate::contract::Versioned::new(&fields)) {
             Ok(object) => {
                 println!("{object}");
                 0

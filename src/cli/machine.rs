@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 
 use super::args::{ChangelogCommands, Commands, PluginCommands};
-use super::json::Versioned;
+use crate::contract::Versioned;
 
 /// Whether this invocation asked for machine output. Written once by [`select`] at the top of the
 /// run, read by every failure site; a single relaxed flag is enough because one process runs one

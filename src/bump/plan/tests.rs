@@ -142,7 +142,7 @@ fn artifacts_and_gates_are_empty_arrays_a_consumer_can_code_against() {
 #[test]
 fn the_wrapping_object_puts_the_schema_version_first() {
     let plan = document();
-    let json = serde_json::to_string(&crate::cli::json::Versioned::new(&plan)).expect("the plan serializes");
+    let json = serde_json::to_string(&crate::contract::Versioned::new(&plan)).expect("the plan serializes");
 
     assert!(
         json.starts_with(r#"{"schemaVersion":1,"read_only":true,"level":"minor","#),

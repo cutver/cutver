@@ -255,5 +255,5 @@ fn render_publish_json(summary: &PublishSummary) -> Result<String, serde_json::E
             left_alone: &summary.post_release_left_alone,
         },
     };
-    serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
+    serde_json::to_string(&crate::contract::Versioned::new(&fields))
 }

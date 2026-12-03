@@ -366,7 +366,7 @@ fn render_init_json(outcome: &InitOutcome) -> Result<String, serde_json::Error> 
         files_written: &outcome.written,
         dry_run: outcome.dry_run,
     };
-    serde_json::to_string(&crate::cli::json::Versioned::new(&fields))
+    serde_json::to_string(&crate::contract::Versioned::new(&fields))
 }
 
 /// Reports the run on the channel the invocation asked for: one JSON object on stdout, or the

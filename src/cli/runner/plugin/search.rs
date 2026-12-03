@@ -24,7 +24,7 @@ fn render_search_json(entries: &[crate::plugin::registry::RegistryEntryJson<'_>]
     let payload = SearchJson {
         plugins: entries.to_vec(),
     };
-    serde_json::to_string_pretty(&crate::cli::json::Versioned::new(&payload))
+    serde_json::to_string_pretty(&crate::contract::Versioned::new(&payload))
 }
 
 /// Runs `cutver plugin search` in a plugin-enabled build.

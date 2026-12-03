@@ -146,7 +146,7 @@ fn print_json(statuses: &[PluginStatus]) -> i32 {
     }
 
     let list = PluginListJson { plugins: statuses };
-    let payload = crate::cli::json::Versioned::new(&list);
+    let payload = crate::contract::Versioned::new(&list);
     match serde_json::to_string_pretty(&payload) {
         Ok(text) => {
             println!("{text}");

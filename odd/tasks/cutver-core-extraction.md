@@ -29,7 +29,7 @@ S13. A document the loader rejects writes the error and no deprecation line: `co
 | T3 | S6 | worker (`gentle-ai-worker`) | `a7fb087` |
 | T8 | S12 | pending | pending |
 | T4 | S7, S5 | worker (`gentle-ai-worker`) | this slice |
-| T5 | S8 | inline | pending |
+| T5 | S8 | worker (`gentle-ai-worker`, died on a network error; verified by the parent) | `908b515` |
 | T6 | S9 | inline (docs) | `docs(adr): …` |
 | T7 | S10 | inline | pending |
 
@@ -41,7 +41,7 @@ S13. A document the loader rejects writes the error and no deprecation line: `co
 | 2 | T6 | `refactor/engine-surface-438` (stacked on slice 1) | 119 | ADR-0007 plus this document |
 | 3 | T3 | `refactor/plan-surface-438` | 286 | the plan as a `pub` surface, with the outside-consumer test |
 | 4 | T4 | `refactor/warning-sink-438` | see below | the `WarningSink`, plus the ratchet shrinking to zero edges |
-| 5 | T5 | pending | — | `InitOutcome` |
+| 5 | T5 | `refactor/init-outcome-438` | 1372 | `InitOutcome`, the renderer and nine-case byte-identity |
 | 6 | T8 | pending | — | the five remaining `Serialize` derives |
 | 7 | T7, crate creation | pending | — | `crates/cutver-core` plus the `path` + `version` guard |
 
@@ -70,3 +70,9 @@ L9. T4's worker escalated with three routes and the decision was **A**: delete t
 L10. The delta, stated rather than buried: a document rejected *after* the deprecation scan no longer prints its `warning:` line before the error (exit code unchanged). That is the consequence of the sink owning the dedupe and the engine returning instead of printing. Recorded as S13 with the rule written into `docs/internals/machine-contract-surfaces.md`, because a behaviour change nobody documents is the kind of silent drift the machine contract exists to prevent.
 
 L11. Slice 4's raw diff is large and mostly *moved*: 17 tracked files plus 5 new, but 563 of the new lines are three decompositions the line ratchet forced (`changelog/tests.rs` 339, `loading.rs` 158, `init/scaffold/tests/templates.rs` 66), and the originals shrank by 502. Authored behaviour is the sink plus the threading, and the threading is not separable: the engine's loader cannot take a parameter, so the CLI owns the one sink and every load site must pass it or `cutver open` and `changelog latest --path` quietly stop warning. Stated in the pull request's slice-boundary paragraph rather than pretended away.
+
+L12. T5's delegated run **died on a network error** before reporting, leaving a partial tree. It was measured rather than relaunched blindly: `cargo test --test init_outcome` already passed 7/7 and the gate already read PASS, so the remaining work was verification, not implementation. The parent ran the differential it had asked for.
+
+L13. The first differential attempt reported four differences and **all four were the harness**: it ran each side in its own directory, and `cutver init` prints the absolute path it initialised, so three stdout diffs were the fixture's own name and the `--update` "failure" happened on both sides because the fixture had no `cutver.toml`. Take 2 ran both binaries in the same path rebuilt between sides: identical in seven cases. Take 3 added `--force` and `--update` over a configuration with a deprecated spelling: identical in both, and the deprecated case still prints its warning, which is S7's sink working through the new renderer. Nine cases total, no behavioural difference.
+
+L14. Slice 5 is 1372 authored lines and, like slice 4, is not separable: `run_init`'s signature changes, so the engine and its only caller move together or the tree does not compile. The diff is 168 additions and 369 deletions in the engine (`runner.rs` 389 → 237), plus three new files — the renderer (249), its tests (279) and the external proof (307). Stated in the pull request rather than trimmed by shipping a weaker test.

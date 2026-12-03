@@ -27,7 +27,7 @@ S13. A document the loader rejects writes the error and no deprecation line: `co
 | T1 | S1, S2, S3 | inline | `refactor(contract): …` |
 | T2 | S4, S5 | inline | `test(engine): …` |
 | T3 | S6 | worker (`gentle-ai-worker`) | `a7fb087` |
-| T8 | S12 | pending | pending |
+| T8 | S12 | worker (`gentle-ai-worker`) | `668a2d6` |
 | T4 | S7, S5 | worker (`gentle-ai-worker`) | this slice |
 | T5 | S8 | worker (`gentle-ai-worker`, died on a network error; verified by the parent) | `908b515` |
 | T6 | S9 | inline (docs) | `docs(adr): …` |
@@ -42,7 +42,7 @@ S13. A document the loader rejects writes the error and no deprecation line: `co
 | 3 | T3 | `refactor/plan-surface-438` | 286 | the plan as a `pub` surface, with the outside-consumer test |
 | 4 | T4 | `refactor/warning-sink-438` | see below | the `WarningSink`, plus the ratchet shrinking to zero edges |
 | 5 | T5 | `refactor/init-outcome-438` | 1372 | `InitOutcome`, the renderer and nine-case byte-identity |
-| 6 | T8 | pending | — | the five remaining `Serialize` derives |
+| 6 | T8 | `refactor/result-surface-438` | 368 | the five derives plus three field types, and the `Bump` wire form |
 | 7 | T7, crate creation | pending | — | `crates/cutver-core` plus the `path` + `version` guard |
 
 Slice 2 is stacked rather than merged into slice 1 because 522 authored lines is past the target, and the seam is real: a decision record reads on its own, and a reviewer of the move does not need to review prose about where the crate will be published.
@@ -76,3 +76,5 @@ L12. T5's delegated run **died on a network error** before reporting, leaving a 
 L13. The first differential attempt reported four differences and **all four were the harness**: it ran each side in its own directory, and `cutver init` prints the absolute path it initialised, so three stdout diffs were the fixture's own name and the `--update` "failure" happened on both sides because the fixture had no `cutver.toml`. Take 2 ran both binaries in the same path rebuilt between sides: identical in seven cases. Take 3 added `--force` and `--update` over a configuration with a deprecated spelling: identical in both, and the deprecated case still prints its warning, which is S7's sink working through the new renderer. Nine cases total, no behavioural difference.
 
 L14. Slice 5 is 1372 authored lines and, like slice 4, is not separable: `run_init`'s signature changes, so the engine and its only caller move together or the tree does not compile. The diff is 168 additions and 369 deletions in the engine (`runner.rs` 389 → 237), plus three new files — the renderer (249), its tests (279) and the external proof (307). Stated in the pull request rather than trimmed by shipping a weaker test.
+
+L15. T8 landed inside the target (368 lines), derives only, with one deliberate decision: `Bump`'s derived wire form is `"Patch" | "Minor" | "Major"` by default, while every JSON surface spells a level `"patch"`. The worker left that as a parent decision instead of inventing the shape, which was right; the answer is `#[serde(rename_all = "lowercase")]`, because two spellings of one concept is the drift #267 exists to prevent and the form becomes a promise once `cutver-core` is published. Nothing existing consumes it, so the wire did not move. Recorded as a follow-up that is *not* S12: `src/cli/doctor/notes.rs` still projects `NotesDrift` by hand into `NotesDriftJson`/`BreakingJson`, now redundant with the derive but shape-identical — cleanup for the slice that owns the doctor projection.

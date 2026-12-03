@@ -44,7 +44,7 @@ mod resolve;
 #[cfg(test)]
 mod tests;
 
-use self::finish::{PlanArtifact, PlanGate};
+pub use self::finish::{PlanArtifact, PlanGate};
 use self::guards::{branch_blocker, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility};
 pub(crate) use self::request::{ComputeRequest, PlanMode};
 use self::resolve::{floating_tag, resolve_next_version};
@@ -52,44 +52,46 @@ use self::resolve::{floating_tag, resolve_next_version};
 ///
 /// The keys and their order are the contract of `cutver plan --json` (#326 S2); the fields below the
 /// document marker are the run's own state and are never serialized.
+///
+/// `pub` so a consumer outside this crate reads a release plan without parsing stdout (#438 S6).
 #[derive(Serialize)]
-pub(crate) struct ReleasePlan {
+pub struct ReleasePlan {
     /// `true` for every plan: computing one dispatches nothing and writes nothing.
-    pub(crate) read_only: bool,
+    pub read_only: bool,
     /// The level the release cuts, resolved: `auto` reports the level the commits deduced, and a
     /// `--first-release` plan reports `initial`.
-    pub(crate) level: String,
+    pub level: String,
     #[serde(serialize_with = "serialize_version")]
-    pub(crate) current_version: Version,
+    pub current_version: Version,
     #[serde(serialize_with = "serialize_version")]
-    pub(crate) next_version: Version,
-    pub(crate) tag: String,
-    pub(crate) floating_tag: Option<String>,
+    pub next_version: Version,
+    pub tag: String,
+    pub floating_tag: Option<String>,
     /// Why this release deliberately moves no floating major tag, for the tree to print instead of a
     /// line that disappears (#326 T6). Never serialized: `plan --json` keeps the key list it had.
     #[serde(skip)]
     pub(crate) floating_tag_skipped: Option<String>,
     /// The commit the release would be cut from, read from `HEAD`.
-    pub(crate) commit: String,
-    pub(crate) branch: Option<String>,
-    pub(crate) commit_message: String,
+    pub commit: String,
+    pub branch: Option<String>,
+    pub commit_message: String,
     /// The rendered entry the release would prepend. Never `null`: a plan that cannot render it
     /// fails closed instead (#326 S3).
-    pub(crate) notes: String,
-    pub(crate) changelog: Option<PlanChangelog>,
-    pub(crate) manifests: Vec<PlanManifest>,
+    pub notes: String,
+    pub changelog: Option<PlanChangelog>,
+    pub manifests: Vec<PlanManifest>,
     #[serde(serialize_with = "serialize_preflight")]
-    pub(crate) preflight: Vec<preflight::Step>,
-    pub(crate) phases: Vec<PlanPhase>,
+    pub preflight: Vec<preflight::Step>,
+    pub phases: Vec<PlanPhase>,
     /// One entry per declared `[[artifact]]`: the declaration plus the count it observes now (#326
     /// S4). Never a blocker — at plan time the assets are not built yet (L7).
-    pub(crate) artifacts: Vec<PlanArtifact>,
+    pub artifacts: Vec<PlanArtifact>,
     /// One entry per gate the release requires, with the conclusion an attestation covers for the
     /// commit this plan reports (#326 S11).
-    pub(crate) gates: Vec<PlanGate>,
+    pub gates: Vec<PlanGate>,
     /// One self-contained reason per guard a real run would abort on. A blocked plan still exits `0`
     /// (#326 S4, L6).
-    pub(crate) blockers: Vec<String>,
+    pub blockers: Vec<String>,
     // ---- below here: the run's own state, never part of the document ----
     #[serde(skip)]
     pub(crate) source: String,
@@ -123,31 +125,31 @@ pub(crate) struct ReleasePlan {
 
 /// The changelog a release updates, as the document reports it.
 #[derive(Debug, Serialize)]
-pub(crate) struct PlanChangelog {
-    pub(crate) path: String,
+pub struct PlanChangelog {
+    pub path: String,
     /// The version the entry the run prepends carries.
-    pub(crate) prepends: String,
+    pub prepends: String,
 }
 
 /// One manifest the release rewrites.
 #[derive(Debug, Serialize)]
-pub(crate) struct PlanManifest {
-    pub(crate) path: String,
-    pub(crate) from: String,
-    pub(crate) to: String,
+pub struct PlanManifest {
+    pub path: String,
+    pub from: String,
+    pub to: String,
 }
 
 /// One step of the release, in the order the run performs it.
 #[derive(Debug, Serialize)]
-pub(crate) struct PlanPhase {
-    pub(crate) name: String,
+pub struct PlanPhase {
+    pub name: String,
     /// Whether reaching this phase writes to the workspace, the repository or a remote.
-    pub(crate) mutates: bool,
-    pub(crate) steps: Vec<String>,
+    pub mutates: bool,
+    pub steps: Vec<String>,
 }
 
 /// The plan `cutver plan` reports: computed read-only, plugin-free, with the guards as data.
-pub(crate) fn read_only(
+pub fn read_only(
     config: &Config,
     level: BumpLevel,
     skip_preflight: &[String],
@@ -339,7 +341,7 @@ impl ReleasePlan {
     }
 
     /// The available manifest changes, in declaration order.
-    pub(crate) fn changes(&self) -> &[Change] {
+    pub fn changes(&self) -> &[Change] {
         &self.changes
     }
 

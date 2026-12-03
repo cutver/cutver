@@ -15,7 +15,7 @@ use semver::Version;
 use crate::bump::Error;
 
 /// What the notes gate found, expressed as data so `doctor --json` can carry it unchanged.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct NotesDrift {
     /// Tags at or above the floor whose notes file is absent, unreadable or blank.
     pub missing_files: Vec<String>,
@@ -31,7 +31,7 @@ impl NotesDrift {
 }
 
 /// One breaking commit a notes file fails to name.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct UnreferencedBreaking {
     pub tag: String,
     pub short_hash: String,

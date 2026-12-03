@@ -309,7 +309,7 @@ pub struct Touched {
     pub new: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct Summary {
     pub source: String,
     pub current: Version,

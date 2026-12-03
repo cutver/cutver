@@ -117,7 +117,7 @@ fn notes_are_streamed(request: &PublishRequest) -> bool {
 }
 
 /// What the closing phase did, for `cutver publish` to print.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct PublishSummary {
     pub tag: String,
     pub commit: String,

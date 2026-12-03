@@ -9,7 +9,7 @@
 ///
 /// `position` is the entry's 1-based place in declaration order, which is also the identity a
 /// `publish-<n>` attestation names (#326 D4): a command line cannot be a gate name.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct PublishCommand {
     pub position: usize,
     pub command: String,

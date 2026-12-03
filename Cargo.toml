@@ -18,7 +18,7 @@ members = ["crates/cutver-pdk"]
 [dependencies]
 cutver-pdk = { version = "0.2.0", path = "crates/cutver-pdk" }
 clap = { version = "4", features = ["derive"] }
-semver = "1"
+semver = { version = "1", features = ["serde"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"

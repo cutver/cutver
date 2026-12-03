@@ -14,7 +14,9 @@ S7. `warnings` takes a per-call sink instead of `static EMITTED`; nothing that b
 S8. `init` returns `InitOutcome` instead of printing to stdout from inside the domain layer.
 S9. `crates/cutver-core` is published like `cutver-pdk`: its own version, its own publication schedule, outside this repository's lockstep bump. Decided 2026-12-03 in ADR-0007 and recorded there with the two rejected shapes (`docs/adr/0007-publish-the-engine-as-cutver-core.md`). The crate directory is created only by the task that moves code into it, never as an empty scaffold.
 S10. The root manifest declares `cutver-core` with both `path` and `version`, and a test fails when either is missing: a `path`-only declaration compiles locally and fails `cargo publish` after the tag has landed.
+
 S11. One slice, one pull request. A slice is at most ~400 authored lines, has its own branch, and a chained slice bases its pull request on the previous slice's branch — never on a branch that already merged. A slice that lands does not absorb the next one, and the slice map below is the authority for what ships together.
+S12. The result structs `Summary`, `BumpRationale`, `NotesDrift`, `UnreferencedBreaking` and `PublishSummary` derive `Serialize`, so a consumer reads a `bump`, a `publish` or a `doctor` result as data. Each derive needs its field type to be `Serialize` too — `preflight::Step`, `semver_bump::Bump`, `exec::command::PublishCommand` — which is why T3 delivered the plan surface alone and this stays its own task with its own review.
 
 ## Tasks
 
@@ -22,7 +24,8 @@ S11. One slice, one pull request. A slice is at most ~400 authored lines, has it
 | :--- | :--- | :--- | :--- |
 | T1 | S1, S2, S3 | inline | `refactor(contract): …` |
 | T2 | S4, S5 | inline | `test(engine): …` |
-| T3 | S6 | inline | pending |
+| T3 | S6 | worker (`gentle-ai-worker`) | `a7fb087` |
+| T8 | S12 | pending | pending |
 | T4 | S7 | inline | pending |
 | T5 | S8 | inline | pending |
 | T6 | S9 | inline (docs) | `docs(adr): …` |
@@ -34,9 +37,11 @@ S11. One slice, one pull request. A slice is at most ~400 authored lines, has it
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | T1, T2 | `refactor/engine-boundary-438` | 403 | the contract move and the two ratchets |
 | 2 | T6 | `refactor/engine-surface-438` (stacked on slice 1) | 119 | ADR-0007 plus this document |
-| 3 | T3, T7 | pending | — | the `pub` surface and the manifest guard |
+| 3 | T3 | `refactor/plan-surface-438` | 286 | the plan as a `pub` surface, with the outside-consumer test |
 | 4 | T4 | pending | — | the `WarningSink` |
 | 5 | T5 | pending | — | `InitOutcome` |
+| 6 | T8 | pending | — | the five remaining `Serialize` derives |
+| 7 | T7, crate creation | pending | — | `crates/cutver-core` plus the `path` + `version` guard |
 
 Slice 2 is stacked rather than merged into slice 1 because 522 authored lines is past the target, and the seam is real: a decision record reads on its own, and a reviewer of the move does not need to review prose about where the crate will be published.
 
@@ -55,3 +60,5 @@ L5. Packaging decided by the maintainer on 2026-12-03: option A, `crates/cutver-
 L6. "Tenemos que trabajar con PR por slice." — recorded as S11: every slice gets its own branch and its own pull request, chained on the previous slice's branch, and the slice map above is what ships together. Applied immediately: the two commits on the first branch became slice 1 (the move, 403 lines) and slice 2 (the decision record, 119 lines), instead of one 522-line pull request.
 
 L7. A correction made before the first pull request, from this repository's own rule: `src/cli/json.rs` was deleted in the first draft, which removes a public path (`cutver::cli::json::{SCHEMA_VERSION, Versioned}`) from a published crate — the break Pillar IV.2 forbids. It is now a `#[deprecated]` forward to `crate::contract`, and the test asserts it forwards instead of asserting it stays gone. One authority, one number, no break.
+
+L8. T3 ran through a worker, which escalated instead of widening its own surfaces: five `Serialize` derives needed field types outside the slice (`preflight::Step`, `semver_bump::Bump`, `exec::command::PublishCommand`). The escalation offered three routes and the decision was **B — narrow T3 to the plan surface**, because S6's purpose is a consumer reading a *plan*, and a derive that drags three more files in belongs to its own review. The remainder is S12/T8, recorded rather than lost. The worker's own proof is kept in the commit message: RED from four distinct compile errors, a differential against `93aba65` showing byte-identical `plan --json`, and `sh scripts/check.sh` PASS.

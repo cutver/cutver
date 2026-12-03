@@ -250,12 +250,12 @@ fn plan_artifacts(config: &Config) -> Result<Vec<PlanArtifact>, Error> {
 /// `matched` is a count, not a verdict: the assets are built after the plan, so a blocker here
 /// would describe a state the workflow never sees (L7).
 #[derive(Debug, Serialize)]
-pub(crate) struct PlanArtifact {
-    pub(crate) glob: String,
-    pub(crate) at_least: usize,
+pub struct PlanArtifact {
+    pub glob: String,
+    pub at_least: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) description: Option<String>,
-    pub(crate) matched: usize,
+    pub description: Option<String>,
+    pub matched: usize,
 }
 
 /// One gate the release requires, plus what the gate channel says about the commit this plan reports
@@ -265,10 +265,10 @@ pub(crate) struct PlanArtifact {
 /// reports the state of the commit it reports, never of another one, and it never blocks on a gate —
 /// `publish --require-gate` is where a verdict becomes a refusal.
 #[derive(Debug, Serialize)]
-pub(crate) struct PlanGate {
-    pub(crate) name: String,
-    pub(crate) conclusion: Option<&'static str>,
-    pub(crate) commit: Option<String>,
-    pub(crate) verified_at: Option<String>,
-    pub(crate) run: Option<String>,
+pub struct PlanGate {
+    pub name: String,
+    pub conclusion: Option<&'static str>,
+    pub commit: Option<String>,
+    pub verified_at: Option<String>,
+    pub run: Option<String>,
 }

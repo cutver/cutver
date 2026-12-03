@@ -302,7 +302,7 @@ impl From<GlobError> for Error {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct Touched {
     pub path: String,
     pub old: String,
@@ -351,14 +351,14 @@ impl Summary {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize)]
 pub struct Drift {
     pub path: String,
     pub expected: String,
     pub actual: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct ChangelogDrift {
     pub missing_in_changelog: Vec<String>,
     pub orphan_sections: Vec<String>,
@@ -370,8 +370,8 @@ impl ChangelogDrift {
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct Change {
+#[derive(Debug, serde::Serialize)]
+pub struct Change {
     pub path: String,
     pub old: Version,
     /// What rollback restores. `None` means the target did not exist before the run (#261).

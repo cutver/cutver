@@ -96,6 +96,14 @@ follow keep the order above, with two differences that come from what the file i
 {"schemaVersion":1,"gate":"ci","commit":"0123456789abcdef0123456789abcdef01234567","conclusion":"success","verified_at":"2026-11-26"}
 ```
 
+Three keys the file may carry are **reserved and inert** (#449): `timestamp`, the RFC 3339 instant the
+verdict was recorded, where `verified_at` stays the UTC day every existing record spells; `artifacts`,
+one `{path, filename, size, sha256}` per artifact the verdict covers; and `signature`, a
+`{scheme, value}` record of a signature over the attestation. Each is absent unless it carries a value,
+nothing writes any of them yet, and `schemaVersion` stays `1` because an optional key is additive. This
+crate implements no scheme and verifies nothing: signing belongs outside it, where the lean dependency
+graph allows the crypto.
+
 A file with no `schemaVersion` predates the key, or came from another tool. It is the legacy shape and
 it still reads as the attestation it holds. The reader is total on purpose
 (`crates/cutver-core/src/config/gates/store.rs`): a file that does not parse counts as no attestation, and

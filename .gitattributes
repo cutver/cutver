@@ -10,3 +10,10 @@ tests/fixtures/plugin_wire_contract/changelog_request.json -text
 # trailing newline. A checkout that appends CRLF fails the test on the developer's
 # git configuration instead of on the contract.
 tests/fixtures/plugin_requests/*.json -text
+
+# The attestation records under `tests/fixtures/attestations/` are byte-significant:
+# `tests/attestation_reserved_fields.rs` parses each one and re-serializes it, then
+# compares the result to the file's own bytes. A checkout that rewrote the line
+# ending would fail the test on the developer's git configuration instead of on the
+# contract, which is how this fixture got its first red CI leg.
+tests/fixtures/attestations/*.json -text

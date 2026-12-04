@@ -37,6 +37,21 @@ pub struct Attestation {
     /// The run that produced the verdict, when the gate names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<String>,
+    /// The instant the verdict was recorded, an RFC 3339 timestamp in UTC, when the record carries
+    /// one. Reserved and inert (#449 S2): `verified_at` stays the UTC day every existing record
+    /// spells, and nothing writes this yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<String>,
+    /// The artifacts the verdict covers, each with the digest that names it. Reserved and inert
+    /// (#449 S2): nothing computes digests at attest time yet, and a record without them omits the
+    /// key rather than spelling an empty list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifacts: Option<Vec<ArtifactDigest>>,
+    /// The signature over this record, when one is attached. Reserved and inert (#449 S2): this crate
+    /// implements no scheme and verifies nothing, because signing lives outside it, where the lean
+    /// dependency graph allows the crypto (`tests/lean_dependency_graph.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<AttestationSignature>,
 }
 
 impl Attestation {
@@ -45,6 +60,38 @@ impl Attestation {
     pub fn covers(&self, commit: &str) -> bool {
         self.commit.eq_ignore_ascii_case(commit)
     }
+}
+
+/// One artifact a verdict covers, reserved ahead of the v1.0.0 freeze (#449 S2).
+///
+/// Nothing computes it yet: a release that attests its artifacts is a later phase, and the shape is
+/// reserved now because adding a field to a serialized entry stays additive while changing what the
+/// entry means after the freeze does not. `sha256` is the digest alone — the algorithm is in the
+/// field's name, so a consumer never has to infer it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArtifactDigest {
+    /// The artifact, spelled relative to the workspace root with forward slashes.
+    pub path: String,
+    /// The name the artifact publishes under, when it differs from the file on disk.
+    pub filename: String,
+    /// The size in bytes the digest was computed over.
+    pub size: u64,
+    /// The digest itself, lowercase hexadecimal, as `sha256sum` prints it.
+    pub sha256: String,
+}
+
+/// A signature over an attestation, reserved ahead of the v1.0.0 freeze (#449 S2).
+///
+/// Shape only. `scheme` names the algorithm so a verifier can refuse one it does not implement — the
+/// envelope never carries a scheme it assumes — and `value` is the signature in the scheme's own
+/// encoding. Reproducing an earlier signature byte for byte is not a promise: what a signature covers
+/// and how it encodes belongs to the phase that implements it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttestationSignature {
+    /// The algorithm the signature is in, for example `ssh-ed25519` or `ed25519`.
+    pub scheme: String,
+    /// The signature, encoded the way that scheme encodes one.
+    pub value: String,
 }
 
 /// A recorded verdict, plus where it landed.
@@ -119,6 +166,11 @@ pub fn record(
         conclusion,
         verified_at: crate::changelog::format_date(std::time::SystemTime::now()),
         run: run.map(str::to_string),
+        // Reserved and inert: nothing attests an instant, an artifact digest or a signature yet
+        // (#449 S2), so a record this binary writes keeps the bytes it always had.
+        timestamp: None,
+        artifacts: None,
+        signature: None,
     };
     let path = path_of(config, gate);
     write(config, gate, &path, &attestation)?;

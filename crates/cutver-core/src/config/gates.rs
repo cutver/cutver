@@ -39,5 +39,8 @@ mod tests;
 
 pub use edit::{Action, Edit, EditError, apply, declared_dir, plan_add, plan_remove};
 pub use name::{Conclusion, GateName, GateNameError};
-pub use store::{AttestError, Attestation, Recorded, declared_input, dir, path_of, read, record, relative};
+pub use store::{
+    ArtifactDigest, AttestError, Attestation, AttestationSignature, Recorded, declared_input, dir, path_of, read,
+    record, relative,
+};
 pub use table::{DEFAULT_DIR, Gates};

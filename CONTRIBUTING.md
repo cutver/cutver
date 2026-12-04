@@ -118,6 +118,23 @@ convention. `cutver doctor --check-notes` runs the same check locally, and the w
 `release-notes-audit.yml` reports the tags in scope that have no notes file — everything below the floor is
 out of scope by definition — instead of failing a release for history.
 
+## The engine comes first
+
+`cutver` depends on `cutver-core`, which is published from its own version on its own schedule (ADR-0007) and
+only when its API changed: a CLI bump is no evidence that the engine moved. One release step therefore happens
+outside the release:
+
+```bash
+cargo publish -p cutver-core   # the engine, only when its API changed
+cargo publish -p cutver        # `[publish].commands`, run for you at the tail of the release
+```
+
+The engine must be on crates.io before the first `cutver` release that depends on it, because `cargo publish`
+strips the `path` from that dependency and resolves the declared version from the registry. That makes the
+failure late: the publish command runs after the tag and the push have landed, and a crate version cannot be
+replaced. Fix the registry state and resume — `cutver publish --resume --commit <sha>` — never re-tag, because
+a tag naming a different commit is a different release.
+
 ## The pull request
 
 Pull requests open with [the review checklist](.github/PULL_REQUEST_TEMPLATE.md) already in the

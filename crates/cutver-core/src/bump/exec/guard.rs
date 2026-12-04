@@ -14,6 +14,7 @@ use crate::changelog;
 use crate::config::Config;
 use crate::config::gates::{self, Attestation, GateName};
 use crate::git;
+use crate::policy::{self, Policy, PolicyVerdict};
 
 pub(crate) fn build_context(
     repo: &Path,
@@ -78,22 +79,70 @@ pub(crate) fn verify_gates(config: &Config, requested: &[GateName], commit: &str
     for gate in required_gates(config, requested) {
         let recorded = gates::read(config, gate);
         let Some(attested) = recorded.as_ref().filter(|attested| attested.covers(commit)) else {
-            return Err(Error::GateMissing {
-                gate: gate.to_string(),
-                commit: commit.to_string(),
-                dir: gates::relative(config, &gates::dir(config)),
-                note: standing_note(config, gate, recorded.as_ref()),
-            });
+            return Err(missing_gate(config, gate, commit, recorded.as_ref()));
         };
         if !attested.conclusion.passed() {
-            return Err(Error::GateFailed {
-                gate: gate.to_string(),
-                commit: commit.to_string(),
-                recorded: recorded_line(config, gate, attested),
-            });
+            return Err(failed_gate(config, gate, commit, attested));
         }
     }
     Ok(())
+}
+
+/// The `Where:` clause both required-gate refusals name: one decision, observed two ways.
+const GATE_SITE: &str = "`cutver publish` gate verification, after validation and before the tag, the \
+                         pushes and the publish commands";
+
+/// The refusal for a required gate with no attestation covering `commit`.
+///
+/// The note about what the channel does hold is the second line of the site clause: it says where the
+/// refusal looked, and a verdict carries three clauses, not four.
+fn missing_gate(config: &Config, gate: &GateName, commit: &str, recorded: Option<&Attestation>) -> Error {
+    let dir = gates::relative(config, &gates::dir(config));
+    let note = standing_note(config, gate, recorded);
+    let verdict = PolicyVerdict::refused(
+        Policy::RequiredGates,
+        format!("required gate '{gate}' has no attestation for commit {commit} in '{dir}'"),
+    )
+    .with_site(format!("{GATE_SITE}\n  {note}"))
+    .with_fix(format!(
+        "record the verdict for this commit on the machine that verified it (`cutver attest {gate} \
+         --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does \
+         not depend on that gate. Attestations are data, not trust: cutver reads the file, it cannot \
+         verify the gate ran. Nothing was tagged, pushed or executed."
+    ));
+    policy::checked(
+        &verdict,
+        Error::GateMissing {
+            gate: gate.to_string(),
+            commit: commit.to_string(),
+            dir,
+            note,
+        },
+    )
+}
+
+/// The refusal for a required gate whose recorded conclusion is a failure.
+fn failed_gate(config: &Config, gate: &GateName, commit: &str, attested: &Attestation) -> Error {
+    let recorded = recorded_line(config, gate, attested);
+    let verdict = PolicyVerdict::refused(
+        Policy::RequiredGates,
+        format!("required gate '{gate}' recorded a failure for commit {commit} ({recorded})"),
+    )
+    .with_site(GATE_SITE)
+    .with_fix(format!(
+        "the gate itself recorded a failure, so publishing would ship a release that did not pass it. \
+         Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} \
+         --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does \
+         not depend on that gate. Nothing was tagged, pushed or executed."
+    ));
+    policy::checked(
+        &verdict,
+        Error::GateFailed {
+            gate: gate.to_string(),
+            commit: commit.to_string(),
+            recorded,
+        },
+    )
 }
 
 /// The gates this release requires: the standing `[gates] require` declaration in union with this

@@ -160,7 +160,7 @@ pub fn run_publish(config: &Config, request: &PublishRequest) -> Result<PublishS
     // names it. Nothing persists a run record, so without the commit the invocation could only be a
     // plain publish wearing a flag that promises the opposite.
     if request.resume && request.commit.is_none() {
-        return Err(Error::ResumeNeedsCommit);
+        return Err(resume::require_commit());
     }
     // Runs before any other validation: the declared version is read from the working tree below, so
     // the tree must be the one the tag names — an uncommitted manifest would validate one version

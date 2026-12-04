@@ -29,12 +29,62 @@ The limits this contract carries, and which of the four each one is:
 | Limit | Level | Where it is checked |
 | :--- | :--- | :--- |
 | 200 lines per document | **Enforced** | `every_document_stays_under_the_line_ceiling` in `tests/ci_workflow_contract.rs`, mirrored by a `ci.yml` step |
-| 400 lines per production source file | **Ratchet** | `tests/source_line_budget.rs`, with its sixteen allowlisted files |
+| 400 lines per production source file | **Ratchet** | `tests/source_line_budget.rs`; its allowlist records each file's cap and may only shrink |
+| 50 lines for the CLI entry point, ideal 20 | **Enforced** | `tests/source_line_budget.rs::the_entry_point_stays_thin` |
+| 500 lines per integration domain suite | **Ratchet** | `tests/source_line_budget.rs::no_integration_suite_climbs_over_the_ceiling`, five suites recorded |
+| 35–40 lines per function | **Judgement** | Review; `clippy::too_many_lines` at its default 100 is the only mechanical backstop, and five `cutver-core` functions exceed 100 today |
+| No `unwrap()`, `expect()` or `panic!()` in production | **Target** | `cargo clippy --workspace --lib --bins -- -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic`; it reports seven `expect()` sites in `cutver-core` today and stops at the first failing crate, so that is a floor |
 | 350-line facade trigger | **Judgement** | Review; `tests/source_line_budget.rs` states why it is not mechanical |
 | 300–400 lines per pull request | **Target** | The pull request states its slice boundary, or splits |
 | The lean build's dependency shape | **Enforced** | `tests/lean_dependency_graph.rs`, plus a `cargo tree` step in `scripts/check.sh` and in `ci.yml` |
 
 **Every declaration ships with its check.** A clause that a machine could verify may not rely on review, and a new numeric limit added anywhere in this document joins the table above with its level and its checker. When a check is expensive, it lands in the same pull request that declares the rule. When a check is genuinely impossible, the clause says *judgement* and says why — "we will remember to do this" is not an enforcement level.
+
+The `unwrap` row is a **Target** and not a `Ratchet` for a precise reason: a ratchet is enforced, and nothing gates that command yet. Its count is the debt, the command that produces it is named, and the change that raises it has to say why in the pull request. It becomes a ratchet — `clippy.toml` with `allow-unwrap-in-tests`, plus `[lints.clippy]` — in the change that takes the count to zero, which cannot happen while files it names are being edited elsewhere.
+
+### Classification of every clause
+
+The limits table governs the numbers. This governs everything else: every pillar subsection, with its
+level and its holder. `tests/freeze_scope_list.rs` derives both directions from this document, the
+same way it derives the freeze table — every subsection must have a row, and every row must name a
+subsection the document carries. Four subsections classify per bullet instead, because their bullets
+do not share a level; for those the derivation requires every bold lead in the subsection to name its
+own level inline.
+
+| Clause | Level | Checked by, or decided by |
+| :--- | :--- | :--- |
+| Functional Core, Imperative Shell | **Judgement** | Review of the boundary: no walk tells a domain module from an adapter, so the seam is a human call |
+| Two-Phase Mutation & Atomic Rollback | **Judgement** | Review of the transaction seam; `tests/e2e_*` exercise the behaviour without proving it |
+| Concurrency Boundaries & Mutation Serialization | **Judgement** | Review: where a spawn may appear is a design property, not a measurable one |
+| Surgical Diffs (Zero Collateral Damage) | **Judgement** | Review; `tests/e2e_*` exercise the diff without proving byte preservation |
+| Non-Destructive Git Operations | **Judgement** | Review: fail-closed is exercised, never proven |
+| Cross-Platform Parity & Path Normalization | **Target** | The change that touches path handling states the platforms it exercised |
+| Parse, Don't Validate & Mandatory Domain Newtypes | **Judgement** | Review: the compiler enforces a newtype once it exists, and nothing decides that it should |
+| Zero unwrap() or expect() in Production Code | **Target** | The clippy command in the limits table, which fails today; a change that raises the count says why |
+| Rich, Actionable Error Messages | **Judgement** | Review: whether a message is actionable is not decidable |
+| Zero Swallowed Errors | **Judgement** | Review: no configured lint covers a discarded result |
+| Absolute Test Isolation | **Judgement** | Review; the `e2e_*` suites use ephemeral directories as coverage, not as proof |
+| Configuration Backward Compatibility | **Enforced** | `tests/config_deprecations.rs`, over one table of deprecated spellings |
+| Quality Gates (Fail-Closed) | **Enforced** | The Format, Clippy and Test steps in `ci.yml`, plus `scripts/check.sh` |
+| Cognitive Load & Work-Unit Commits | **Target** | The change states its slice boundary or splits |
+| Cognitive Documentation & Human-Centered Design | *per bullet* | The ceiling is Enforced; the survivor rule, tone, link hygiene and framing are Judgement |
+| Transversal Skill & Workflow Governance | **Judgement** | The maintainer decides, and authorises |
+| Checks Name Their Object | *per bullet* | Classified inline, one level per bullet |
+| Flat Hierarchy & Maximum 2-Level Nesting | **Judgement** | Review: no tool in this stack counts block depth |
+| Elimination of Procedural Branching (Anti-if-else) | **Judgement** | Review: exhaustiveness is compiler-checked, the ban on ladders is not |
+| Polymorphic Validation over Conditionals | **Judgement** | Review |
+| Atomic Primitives & Strict Single Responsibility | *per bullet* | Module, entry-point and suite budgets are rows in the limits table; the `mod.rs` ban is a Target |
+| Invariants by Construction (Type-State & No Primitive Obsession) | **Judgement** | Review |
+| Single Source of Truth & Zero Cross-Subcommand Duplication | **Judgement** | Review: duplication is visible to a reader, not to a compiler |
+| Dual-Runtime Parity & Single Protocol | **Enforced** | `tests/plugin_wire_contract.rs`, the stored wire contract |
+| Zero Ambient Authority (Explicit Capability Grants) | **Judgement** | Review: the grant list is data, and what belongs in it is a decision |
+| Fail-Closed Lifecycle Guarantees | **Judgement** | Review; `tests/e2e_*` cover the hook paths |
+| Zero Footprint Regressions | **Enforced** | `tests/lean_dependency_graph.rs` and the `cargo tree` step |
+| What cutver May Become | **Judgement** | The maintainer, in the change and in the changelog |
+| Surface Compatibility & Deprecation | *per bullet* | Classified inline, one level per bullet |
+
+A clause that cannot name a level here is not a clause: it is a preference, and the next agent reads
+it as one.
 
 ---
 
@@ -97,8 +147,13 @@ Every command that mutates files or Git state must adhere to a strict two-phase 
 - Make invalid states unrepresentable through the type system.
 
 ### 2. Zero `unwrap()` or `expect()` in Production Code
-- `unwrap()`, `expect()`, and `panic!()` are strictly forbidden inside `src/` (production code).
-- The only permissible location for `unwrap()` is within unit/integration tests (`tests/` or `#[cfg(test)]`).
+- `unwrap()`, `expect()`, and `panic!()` are forbidden inside `src/` (production code); the only
+  permissible location is a test (`tests/` or `#[cfg(test)]`).
+- **Measured debt, and why this clause is a `Target`**: at this commit that clippy command reports
+  seven `expect()` sites in `cutver-core`, and it stops at the first failing crate, so seven is a
+  floor and not a total. The count may only fall. `clippy.toml` gains `allow-unwrap-in-tests` and the
+  `[lints.clippy]` denials in the change that takes it to zero — not before, because a gate that
+  arrives red is a gate the next person switches off.
 - All errors must be modeled with typed domain enums using `thiserror`.
 
 ### 3. Rich, Actionable Error Messages
@@ -138,11 +193,11 @@ Every error surfaced to the user must answer three questions:
 
 ### 5. Cognitive Documentation & Human-Centered Design
 - **Strict Cognitive Line Budgets**: All repository documentation (`README.md`, `CONTRIBUTING.md`, `docs/**/*.md`) adheres to human attention horizons (Nielsen Norman 3–5 minute reading threshold). Target 100–150 lines per document, hard ceiling $\le$ 200 lines — **enforced** by `every_document_stays_under_the_line_ceiling` and by a step in `ci.yml`, which walk the same roots. **The trigger is 150**: crossing it obliges a decision — split the page, or record in the pull request why it is one thing — because the cheapest way to satisfy a ceiling is deletion and the cheapest words to delete are the qualifiers, which are the semantics. Documents approaching either line decompose into focused submodules under `docs/`.
-- **The survivor rule**: compaction moves a fact to another page; it never drops one. A page compacted to fit the ceiling is read back against its predecessor, and a statement of behaviour that cannot move is a reason to split the page rather than a sentence to delete. Phase 4A compacted `machine-contract.md` to 199 lines and silently lost four statements of behaviour; this clause exists because of that diff.
+- **The survivor rule** — **Judgement**, the next reader of the compaction decides: compaction moves a fact to another page; it never drops one. A page compacted to fit the ceiling is read back against its predecessor, and a statement of behaviour that cannot move is a reason to split the page rather than a sentence to delete. Phase 4A compacted `machine-contract.md` to 199 lines and silently lost four statements of behaviour; this clause exists because of that diff.
 - **Documentation freshness**: shipping docs in the same commit is not enough on its own — it asks for *presence* while the failure is *freshness*. Three parts: **(1) same commit** — a new or changed surface ships its reference row and at least one worked example in the commit that changes it; **(2) freshness** — shipping a surface obliges revisiting the pages that describe the flow *around* it, because a new flag is not only a row in the reference, it changes what the first-run page recommends; **(3) examples that were run** — an example is a transcript or it is a claim. Enforcement stops where a test would start lying: flag surface parity between the clap tree and `docs/reference/**` is mechanical (`tests/cli_reference_parity.rs`), and a `cutver …` line in a `bash`-tagged fence must parse against the CLI (`tests/documentation_examples.rs`, parse only, nothing executed). Narrative pages — `design.md`, `pipeline.md`, the guides — stay a **judgement** obligation, because no test can verify that a sentence is still true, and pretending otherwise produces prose that passes and lies. A `last-verified: vX.Y.Z` stamp is vanity: easy to add, easier to fake.
-- **Direct Companion Tone**: Documentation speaks directly from engineer to engineer. Lead with executable snippets, explain concisely afterwards, and highlight gotchas via visible callouts. Marketing hype (*"blazing fast"*, *"revolutionary"*) and corporate bureaucratic prose are strictly forbidden.
-- **Semantic Link Hygiene**: Hyperlink anchor text must communicate conceptual destinations and value. Exposing raw file paths (`docs/...`), file extensions (`.md`), or generic phrases (*"click here"*) in visible link text is strictly forbidden.
-- **Domain-First Abstraction**: Frame features around user outcomes (e.g. *"Release Templates"*, *"Manifest Synchronization"*), treating underlying implementation libraries (e.g. MiniJinja, toml_edit) as secondary technical notes.
+- **Direct Companion Tone** — **Judgement**: Documentation speaks directly from engineer to engineer. Lead with executable snippets, explain concisely afterwards, and highlight gotchas via visible callouts. Marketing hype (*"blazing fast"*, *"revolutionary"*) and corporate bureaucratic prose are strictly forbidden.
+- **Semantic Link Hygiene** — **Judgement**: Hyperlink anchor text must communicate conceptual destinations and value. Exposing raw file paths (`docs/...`), file extensions (`.md`), or generic phrases (*"click here"*) in visible link text is strictly forbidden.
+- **Domain-First Abstraction** — **Judgement**: Frame features around user outcomes (e.g. *"Release Templates"*, *"Manifest Synchronization"*), treating underlying implementation libraries (e.g. MiniJinja, toml_edit) as secondary technical notes.
 
 ### 6. Transversal Skill & Workflow Governance
 - **Proactive Identification**: When project-specific adaptations, recurring workflow patterns, or transversal capabilities emerge with reusability potential across repositories, agents must proactively surface them as candidate skills.
@@ -176,11 +231,27 @@ Every error surfaced to the user must answer three questions:
 - Components must validate themselves upon parsing (*Parse, Don't Validate*).
 
 ### 4. Atomic Primitives & Strict Single Responsibility
-- **Function Budget**: Functions must not exceed 35–40 lines of effective code. A function does exactly one thing: compute, parse, validate, or perform boundary I/O. Mixing responsibilities is forbidden.
-- **Module Budget & No Legacy `mod.rs`**: Production source files (`src/**/*.rs` and every crate seam `crates/*/src/**/*.rs`) target $\le$ 300 lines with a strict hard ceiling of $\le$ 400 lines, **enforced as a ratchet** by `tests/source_line_budget.rs`. When a file approaches 350 lines, decomposition into focused submodules via the Facade pattern (`foo.rs` + `foo/`) is **mandatory as a judgement call**: whether `foo.rs` should become `foo.rs` + `foo/` depends on where its seams are, which no line count can decide, so review owns it. Using legacy `mod.rs` files inside `src/` is strictly forbidden; modern Rust 2018/2021+ sibling files (`foo.rs` alongside `foo/`) are required.
-- **Thin CLI `main.rs` Budget**: $\le$ 50 lines (ideal $\le$ 20 lines). It only parses CLI arguments and delegates immediately to runner dispatch.
-- **Integration Test Suite Budget**: $\le$ 500 lines per domain suite (`tests/e2e_*.rs`), sharing common test fixtures and setup helpers in `tests/common/mod.rs`.
-- Functions must be pure, deterministic, and composable without hidden side-effects.
+- **Function Budget** — **Judgement**: functions must not exceed 35–40 lines of effective code, and a
+  function does exactly one thing. `clippy::too_many_lines` at its default 100 is the only mechanical
+  backstop, and five `cutver-core` functions exceed it today, so the 40 is a review obligation.
+- **Module Budget** — **Ratchet**: production source files (`src/**/*.rs` and every crate seam
+  `crates/*/src/**/*.rs`) target $\le$ 300 lines with a hard ceiling of $\le$ 400, by
+  `tests/source_line_budget.rs`, whose allowlist may only shrink.
+- **Facade trigger** — **Judgement**: when a file approaches 350 lines, decomposition into focused
+  submodules via the Facade pattern (`foo.rs` + `foo/`) is mandatory. Whether `foo.rs` should become
+  `foo.rs` + `foo/` depends on where its seams are, which no line count can decide, so review owns it.
+- **No legacy `mod.rs`** — **Target**: legacy `mod.rs` files inside `src/` are forbidden, and Rust
+  2018+ sibling files (`foo.rs` alongside `foo/`) are required. Nothing walks for it yet, so a change
+  that adds one states why in the pull request until the walk exists.
+- **Thin CLI `main.rs` Budget** — **Enforced**: $\le$ 50 lines, ideal $\le$ 20, by
+  `tests/source_line_budget.rs::the_entry_point_stays_thin`. It parses CLI arguments and delegates
+  immediately to runner dispatch.
+- **Integration Test Suite Budget** — **Ratchet**: $\le$ 500 lines per domain suite
+  (`tests/e2e_*.rs`), by `tests/source_line_budget.rs::no_integration_suite_climbs_over_the_ceiling`,
+  with the five suites that were already over the ceiling recorded as the allowance. Shared fixtures
+  live in `tests/common/mod.rs`.
+- **Purity and composition** — **Judgement**: functions are pure, deterministic, and composable
+  without hidden side-effects, which review decides.
 
 ### 5. Invariants by Construction (Type-State & No Primitive Obsession)
 - Critical workflows must represent valid states through the type system (Type-State pattern: `UnverifiedPlan -> ValidatedPlan -> StagedPlan`), making invalid transitions unrepresentable at compile time.
@@ -228,10 +299,10 @@ Crossing this boundary is a **judgement** call for the maintainer, stated in the
 ### 2. Surface Compatibility & Deprecation
 `schemaVersion` implies a policy that had never been written down. Every machine surface — `bump`, `publish`, `attest`, `init`, `plan`, `doctor`, `changelog`, `plugin` JSON, exit codes, the plan file and the attestation files — follows it:
 
-- **Additive within a schema version.** New fields may appear; existing fields keep their name, type, meaning and position, because field order is part of the contract.
-- **The stored documents carry the same key.** Every attestation file `cutver attest` writes opens with `schemaVersion` as the first key, carrying the same integer the printed surfaces carry, so a consumer reading the channel can tell a shape it knows from one it does not. The report file `bump --report` writes follows the same rule. A file written before the key existed is the earlier shape and still reads: a missing `schemaVersion` means "no version", not "no record", so no recorded verdict becomes absent. The [release tail page](docs/internals/machine-contract-release-tail.md) states the file's shape key by key.
-- **A break is a major bump with a deprecation cycle**, not a release: the old surface keeps working and warns, and the removal happens in a later release than the rename. The channel is live (#272): one table of deprecated spellings in `crates/cutver-core/src/config/deprecations.rs`, a `warning: …` line on stderr always, the same sentence as a `::warning::` annotation under CI, and the sentence as data in `doctor --json`.
-- **A surface is never removed in the release that renames it.** Renames take two releases at minimum.
+- **Additive within a schema version.** New fields may appear; existing fields keep their name, type, meaning and position, because field order is part of the contract. Nothing compares two releases' shapes yet, so this is a **Target**: the change that adds or renames a field states which, and `tests/breaking_change_declaration.rs` holds the declaration.
+- **The stored documents carry the same key.** Every attestation file `cutver attest` writes opens with `schemaVersion` as the first key, carrying the same integer the printed surfaces carry, so a consumer reading the channel can tell a shape it knows from one it does not. The report file `bump --report` writes follows the same rule. A file written before the key existed is the earlier shape and still reads: a missing `schemaVersion` means "no version", not "no record", so no recorded verdict becomes absent. The [release tail page](docs/internals/machine-contract-release-tail.md) states the file's shape key by key. **Enforced** by `tests/attest_init_json.rs`, which asserts the first key.
+- **A break is a major bump with a deprecation cycle**, not a release: the old surface keeps working and warns, and the removal happens in a later release than the rename. The channel is live (#272): one table of deprecated spellings in `crates/cutver-core/src/config/deprecations.rs`, a `warning: …` line on stderr always, the same sentence as a `::warning::` annotation under CI, and the sentence as data in `doctor --json`. **Enforced** for the warning channel by `tests/deprecation_report.rs` and `tests/config_deprecations.rs`; the major bump itself is the declaration above.
+- **A surface is never removed in the release that renames it.** Renames take two releases at minimum. **Judgement**, the maintainer at the release: a promise spanning two releases is a claim about history that no machine can read.
 - Configuration compatibility is a separate promise, stated for `cutver.toml` in **Pillar IV.2**.
 
 ---
@@ -245,11 +316,18 @@ the release. A condition that a person can satisfy by declaring it satisfied is 
 
 | Judgement obligation | Where it lives | In the freeze | Why |
 | :--- | :--- | :--- | :--- |
-| Whether `foo.rs` becomes `foo.rs` + `foo/` | `350-line facade trigger`; `Module Budget & No Legacy mod.rs` | **Outside** | Internal code organization: the seam is a design choice no consumer can observe, and the machine-decidable half (the enforced $\le$ 400 ceiling) is already enforced. |
 | Whether a narrative page still tells the truth | `Documentation freshness` | **Outside** | No machine can read whether a sentence is still true. Presence and parseability are already enforced by `cli_reference_parity` and `documentation_examples`, which is as far as a test can honestly go. |
 | Which object a check reads | `One object per check` | **Outside** | Review owns it, and it stays a defect whatever the version number: a green check answering a question nobody asked is not a promise a consumer can hold this release to. |
 | The ambient state a subprocess inherits | `No inherited ambient state` | **Outside** | The `tests/e2e_*` suites catch a regression of this shape without proving the property, so nothing about it can be frozen as a surface a consumer parses. |
 | Crossing the Pillar VII scope boundary | `What cutver May Become` | **Outside** | A product decision, stated in the pull request and recorded in the changelog. Growth is welcome and scope is decided; a version number does not declare it. |
+| How long a function may be | `function budget`; `35–40 lines per function` | **Outside** | A consumer cannot observe a function's length, and the only mechanical backstop (`too_many_lines` at 100) is not a surface a consumer parses. |
+| Whether a file decomposes into a facade | `350-line facade trigger`; `facade trigger` | **Outside** | The seam is an internal design choice no consumer observes; the machine-decidable half (the 400-line ratchet) is already enforced. |
+| Whether functions are pure and composable | `purity and composition` | **Outside** | Purity is an internal property; the boundary a consumer sees is the diff, classified at Pillar II.1. |
+| Whether a compaction preserved every fact | `the survivor rule` | **Outside** | A diff shows what changed, never what a compaction lost, and no machine reads the absence of a sentence. |
+| Whether the prose carries the right register | `direct companion tone` | **Outside** | Register is not parseable, and a test that guessed at it would pass and lie to every reader after it. |
+| Whether a link names a concept rather than a path | `semantic link hygiene` | **Outside** | Whether an anchor names a concept needs a reader; that a link resolves is checked, what it means is not. |
+| Whether a feature is framed by outcome | `domain-first abstraction` | **Outside** | Framing is editorial: the mechanism is documented where the reader will actually look for it. |
+| Whether a renamed surface outlives the release that renamed it | `a surface is never removed in the release that renames it` | **Inside** | It is a promise about the surface itself, so 1.0 freezes it. The maintainer decides, and the changelog across two releases is the evidence a miss attaches. |
 
 Two rules keep this list honest, and `tests/freeze_scope_list.rs` enforces both:
 

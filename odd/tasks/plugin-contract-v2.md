@@ -1,7 +1,8 @@
 # Feature: Plugin Invocation Contract v2 (ABI envelope + real WASM fixture)
 
-> **Status**: In Progress
-> **Target Version**: v0.13.0
+> **Status**: Shipped in part — the envelope and `PROTOCOL_VERSION = "1"` are in `main`; the changelog-context
+> enrichment and RFC 0001 remain (see *What shipped*)
+> **Target Version**: v0.13.0 — the envelope landed in v0.12.0, the protocol field in v0.22.0-alpha.1
 > **RFC**: [0001-wasm-plugin-architecture.md](../../docs/rfcs/0001-wasm-plugin-architecture.md)
 > **Constitutional Law**: [CONTRACT.md](../../CONTRACT.md) (Pillars I, III, IV)
 > **Blocks**: `cutver/plugins` — first official plugin (`github-releases`, capability `changelog.v1`)
@@ -91,6 +92,19 @@ pub struct PluginInvocation {
   - Independent verification (3 rounds): all four gates reproduced each time; the pre-existing WASM path was found completely unexecuted by the suite, and two residual test defects found after the fixture landed were fixed and proven by reproducing the shell guards against correct, swapped and absent envelopes
 
 ---
+
+## What shipped
+
+The ABI half is in `main` and pinned; the enrichment half is not.
+
+| Half | Where, today | Since |
+| :--- | :--- | :--- |
+| `PluginInvocation` envelope: `protocol`, `capability`, `operation`, `payload` | `crates/cutver-pdk/src/invocation.rs:15-24`, re-exported at `crates/cutver-pdk/src/lib.rs:20` | v0.12.0 (`3710632`) |
+| `PROTOCOL_VERSION = "1"`, written on every envelope and read back from an answer | `crates/cutver-pdk/src/invocation.rs:11` | v0.22.0-alpha.1 (`96e4189`, #371) |
+| The wire contract both sides obey, including the refusal of an answer that declares another protocol | `tests/plugin_wire_contract.rs:124,150`, against `crates/cutver-pdk` `0.2.0` (`crates/cutver-pdk/Cargo.toml:3`) | `0.2.0` |
+
+The paths the acceptance criteria below spell (`src/plugin/dto/invocation.rs`) are the pre-extraction ones: the
+contract crate moved out of the engine, so the envelope now lives in `crates/cutver-pdk`.
 
 ## Notes
 - Breaking change to the plugin ABI is acceptable: no third-party plugin is published.

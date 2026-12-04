@@ -47,8 +47,8 @@ names `doctor` and `init --update` as the two migration-warning surfaces.
 **S8 — deprecated and unknown stay distinguishable.** A never-valid key still fails closed with the existing
 `ConfigError::UnknownKey` and its exact message (`src/config/types.rs:72`), exit code unchanged, and emits no warning.
 
-**S9 — nothing degenerate.** A clean document warns nothing, `doctor --json` reports `"warnings": []`, and the six
-surfaces pinned by #347 keep their required key sets (`tests/schema_compat.rs`).
+**S9 — nothing degenerate.** A clean document warns nothing, `doctor --json` reports `"warnings": []`, and the nine key
+sets pinned by #347 keep every required key (`tests/schema_compat.rs`).
 
 ## Tasks
 

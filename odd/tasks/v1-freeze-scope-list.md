@@ -37,15 +37,20 @@ than 20 characters fails: a classification without its reason is the checklist t
   ``Unclassified: ["`a brand new judgement clause` at CONTRACT.md:264"]`` — then passes when the clause is removed.
 - Two scratch documents prove the two directions plus the vocabulary-table exclusion, and a third proves a planted
   clause is reported with its `path:line`.
-- `tests/freeze_scope_list.rs` 4/4; the full local gate and CI on the PR carry the rest.
+- `tests/freeze_scope_list.rs` 9/9 — the four this task added plus the five the classification walk of #460 added;
+  the full local gate and CI on the PR carry the rest.
 
 ## Notes
 
-- The issue said "four judgement obligations"; the map found **six locations**, because `CONTRACT.md:154` and `:155`
-  (Pillar IV.7) are two separate judgement obligations, and `:33` and `:180` are one obligation stated twice. The
-  classification therefore has five rows, and the repetition is a fact of the matching, not an extra decision.
-- `CONTRACT.md` is 259 lines and is **exempt** from the 200-line document ceiling (`tests/ci_workflow_contract.rs`
-  `EXEMPT`, because it defines the ceiling and is consulted clause by clause). The new section adds 26 lines.
+- The issue said "four judgement obligations"; the map found **six locations**, because two bullets of Pillar IV.7
+  (`One object per check` and `No inherited ambient state`, `CONTRACT.md:209-210`) are separate judgement
+  obligations, and the limits table's `35–40 lines per function` row (`CONTRACT.md:35`) and Pillar V.4's
+  `Function Budget` bullet (`CONTRACT.md:234`) are one obligation stated twice. The classification therefore has
+  five rows, and the repetition is a fact of the matching, not an extra decision.
+- `CONTRACT.md` is 341 lines and is **exempt** from the 200-line document ceiling (`tests/ci_workflow_contract.rs`
+  `EXEMPT`, because it defines the ceiling and is consulted clause by clause). It was 259 lines when this section
+  landed; the 26 lines this task added, the classification of every clause, and the limits rows added since are the
+  difference.
 - Adding a `##` section at the end does not disturb anchors: the only external dependency on a heading is
   `docs/reference/configuration.md` → `#2-configuration-backward-compatibility`, validated by
   `tests/documentation_links.rs`.

@@ -236,7 +236,12 @@ fn the_allowlist_may_only_shrink() {
     );
 }
 
-/// Every `tests/e2e_*.rs` suite, repository-relative, sorted, with its line count.
+/// Every `tests/e2e_*.rs` domain suite, repository-relative, sorted, with its line count.
+///
+/// The prefix is the marker, and the exemption is deliberate: `tests/freeze_scope_list.rs` pins
+/// `CONTRACT.md` rather than exercising a domain through the CLI, so the ceiling (CONTRACT.md,
+/// Pillar V.4) does not reach it. Widening the walk to every file under `tests/` is a decision about
+/// what the rule is for, not a defect in this filter — so it is written down here instead of implied.
 fn integration_suites() -> Vec<(String, usize)> {
     let Ok(entries) = std::fs::read_dir(repo_root().join("tests")) else {
         return Vec::new();
@@ -276,7 +281,7 @@ fn the_entry_point_stays_thin() {
 }
 
 #[test]
-fn no_integration_suite_climbs_over_the_ceiling() {
+fn no_domain_suite_climbs_over_the_ceiling() {
     let over: Vec<String> = integration_suites()
         .into_iter()
         .filter(|(name, lines)| *lines > SUITE_CEILING && recorded_suite(name).is_none())

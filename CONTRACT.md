@@ -31,7 +31,7 @@ The limits this contract carries, and which of the four each one is:
 | 200 lines per document | **Enforced** | `every_document_stays_under_the_line_ceiling` in `tests/ci_workflow_contract.rs`, mirrored by a `ci.yml` step |
 | 400 lines per production source file | **Ratchet** | `tests/source_line_budget.rs`; its allowlist records each file's cap and may only shrink |
 | 50 lines for the CLI entry point, ideal 20 | **Enforced** | `tests/source_line_budget.rs::the_entry_point_stays_thin` |
-| 500 lines per integration domain suite | **Ratchet** | `tests/source_line_budget.rs::no_integration_suite_climbs_over_the_ceiling`, five suites recorded |
+| 500 lines per `tests/e2e_*` domain suite | **Ratchet** | `tests/source_line_budget.rs::no_domain_suite_climbs_over_the_ceiling`, five suites recorded; contract pins such as `tests/freeze_scope_list.rs` sit outside the walk by design, and Pillar V.4 says why |
 | 35–40 lines per function | **Judgement** | Review; `clippy::too_many_lines` at its default 100 is the only mechanical backstop, and five `cutver-core` functions exceed 100 today |
 | No `unwrap()`, `expect()` or `panic!()` in production | **Target** | `cargo clippy --workspace --lib --bins -- -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic`; it reports seven `expect()` sites in `cutver-core` today and stops at the first failing crate, so that is a floor |
 | 350-line facade trigger | **Judgement** | Review; `tests/source_line_budget.rs` states why it is not mechanical |
@@ -247,9 +247,12 @@ Every error surfaced to the user must answer three questions:
   `tests/source_line_budget.rs::the_entry_point_stays_thin`. It parses CLI arguments and delegates
   immediately to runner dispatch.
 - **Integration Test Suite Budget** — **Ratchet**: $\le$ 500 lines per domain suite
-  (`tests/e2e_*.rs`), by `tests/source_line_budget.rs::no_integration_suite_climbs_over_the_ceiling`,
+  (`tests/e2e_*.rs`), by `tests/source_line_budget.rs::no_domain_suite_climbs_over_the_ceiling`,
   with the five suites that were already over the ceiling recorded as the allowance. Shared fixtures
-  live in `tests/common/mod.rs`.
+  live in `tests/common/mod.rs`. **The `e2e_` prefix is the marker, and the exemption is written down**:
+  `tests/freeze_scope_list.rs` is 687 lines because it pins this document rather than exercising a
+  domain through the CLI, so the ceiling does not reach it. Extending the walk to every file under
+  `tests/` is a decision about what the rule is for, not a missing prefix.
 - **Purity and composition** — **Judgement**: functions are pure, deterministic, and composable
   without hidden side-effects, which review decides.
 

@@ -19,6 +19,12 @@ body:
         Paste the whole report below, including the parts that look fine. What the command checks is
         [documented with the rest of the diagnostics](https://github.com/cutver/cutver/blob/main/docs/reference/cli-tools.md).
 
+        **Not for a vulnerability.** If the defect lets cutver write the wrong tag, push a release that
+        should not exist, or read a file it was not granted, that report goes to
+        [the private advisory form](https://github.com/cutver/cutver/security/advisories/new) instead of
+        this one. A public issue is the disclosure that form exists to prevent, and a reporter who lands
+        here first is the one case where the wrong link costs more than the round trip.
+
   - type: textarea
     id: happened
     attributes:

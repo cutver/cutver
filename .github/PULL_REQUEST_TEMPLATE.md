@@ -7,6 +7,15 @@
 
 <One or two sentences: the behaviour before, the behaviour after, and the command that shows it.>
 
+## The issue
+
+`Closes #<number>`. When there is none — a typo, or a follow-up a reviewer asked for on another pull
+request — write `none` and say where the request came from. An issue's answers are context this diff
+does not repeat: the outcome the reporter wanted, the boundary they were asked about, the clause they
+quoted, the check they said would have caught it. A reviewer who has to open another tab to find those
+answers is reviewing two threads instead of one, and the form cost the reporter the same effort either
+way.
+
 ## The five checks
 
 - [ ] **The gate was run.** `sh scripts/check.sh` exited `0`, and its summary reads zero failed and zero *not run here*. A step this host could not run is reported there as not-run, never as a pass — if one is in that bucket, name it and say why the change is still safe, or run it somewhere it can.

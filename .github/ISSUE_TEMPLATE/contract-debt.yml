@@ -1,9 +1,10 @@
 name: Contract debt
 description: A rule the contract declares that nothing enforces, a number nobody checks, or a documented fact that stopped being true.
 title: "[contract-debt]: "
-# The closest existing label: a declaration nothing executes is something not working. The four cases
-# below were all found by reading, which is the habit this form exists to make cheap.
-labels: ["bug"]
+# A label of its own: under `bug` a declaration nothing checks was indistinguishable from a functional
+# defect in the issue list, and the two are triaged differently — this one ends in a check, not a fix.
+# The four cases below were all found by reading, which is the habit this form exists to make cheap.
+labels: ["contract-debt"]
 body:
   - type: markdown
     attributes:

@@ -1,5 +1,6 @@
-//! Source line budget over `src/**/*.rs`: `CONTRACT.md:174`'s hard ceiling of 400 lines, enforced as
-//! a ratchet instead of a wish.
+//! Source line budget over `src/**/*.rs` and `crates/*/src/**/*.rs`: `CONTRACT.md:174`'s hard
+//! ceiling of 400 lines, enforced as a ratchet instead of a wish. The crate roots are measured from
+//! the day they exist, because code that escapes a ceiling by moving house is not inside the ceiling.
 //!
 //! Sixteen files were already over the ceiling when this landed, the worst at 1308 lines
 //! (`odd/tasks/cutver-local-gate.md` L6: enforce the ceiling, do not remediate it — refactoring them
@@ -64,12 +65,31 @@ fn line_count(path: &Path) -> usize {
     text.lines().count()
 }
 
-/// Every `src/**/*.rs` file with its line count, sorted by path.
+/// Every `src/**/*.rs` file and every `crates/*/src/**/*.rs` file, with its line count, sorted by
+/// path.
 fn source_files() -> Vec<(String, usize)> {
     let mut found = Vec::new();
     collect_sources(&repo_root().join("src"), &mut found);
+    for root in crate_source_roots() {
+        collect_sources(&root, &mut found);
+    }
     found.sort();
     found
+}
+
+/// `crates/*/src`, sorted. A crate's `tests/` and `benches/` stay out: the ceiling governs
+/// production source, and mirroring the whole subtree would govern test scaffolding nobody ships.
+fn crate_source_roots() -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
+        return Vec::new();
+    };
+    let mut roots: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("src"))
+        .filter(|root| root.is_dir())
+        .collect();
+    roots.sort();
+    roots
 }
 
 fn collect_sources(dir: &Path, found: &mut Vec<(String, usize)>) {
@@ -92,6 +112,43 @@ fn recorded(name: &str) -> Option<usize> {
         .iter()
         .find(|(allowed, _)| *allowed == name)
         .map(|(_, cap)| *cap)
+}
+
+/// Every `crates/<name>` directory that declares a `Cargo.toml`, repository-relative, sorted. Read
+/// from the manifests rather than from the walk, so this list cannot agree with a broken walk by
+/// construction.
+fn declared_crates() -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
+        return Vec::new();
+    };
+    let mut declared: Vec<String> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|dir| dir.join("Cargo.toml").is_file())
+        .map(|dir| repo_relative(&dir))
+        .collect();
+    declared.sort();
+    declared
+}
+
+#[test]
+fn every_declared_crate_is_measured() {
+    let measured: Vec<String> = source_files().into_iter().map(|(name, _)| name).collect();
+    let unmeasured: Vec<String> = declared_crates()
+        .into_iter()
+        .filter(|declared| {
+            !measured
+                .iter()
+                .any(|name| name.starts_with(&format!("{declared}/src/")))
+        })
+        .collect();
+    assert!(
+        unmeasured.is_empty(),
+        "a crate that declares a Cargo.toml holds production source too, and the {CEILING}-line \
+         ceiling (CONTRACT.md:174) has to reach it: these crates contribute no measured file: \
+         {unmeasured:?}. Seed each crate's `src` in `source_files()` before moving code into a new \
+         crate, or the move escapes the ceiling it was meant to obey"
+    );
 }
 
 #[test]

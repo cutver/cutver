@@ -96,11 +96,12 @@ it). Those stay CI's job. The gate's job is that CI never tells you something a 
 
 ## The source line budget ratchet
 
-`CONTRACT.md:174` sets a hard ceiling of 400 lines per file under `src/`, and sixteen files were
+`CONTRACT.md:174` sets a hard ceiling of 400 lines per production source file, under `src/` and
+under each crate's `src/`, and sixteen files were
 already over it when the ratchet landed — the worst at 1308. Refactoring them mid-roadmap would have
 produced two enormous diffs that build nothing, so the ceiling is enforced going forward instead:
 
-`cargo test --test source_line_budget` fails in four situations, each naming the file, its count and
+`cargo test --test source_line_budget` fails in five situations, each naming the file, its count and
 what to do.
 
 | Situation | What the failure asks for |
@@ -109,6 +110,7 @@ what to do.
 | An allowlisted file that grew past its recorded count | Pull it back to its count. The number is a cap, not a target. |
 | An allowlisted file that now fits inside 400 | Delete the entry in the same commit that shrank it. |
 | An allowlisted file that no longer exists | Delete the entry. |
+| A crate that declares a `Cargo.toml` and contributes no measured file | Seed its `src/` in `source_files()`. The list of crates is read from the manifests, not from the walk, so a crate cannot silently stay outside the ceiling. |
 
 The allowlist is a table at the top of `tests/source_line_budget.rs`, one line per file with the count
 it had the day it was measured. It can only shrink: every entry is a debt the repository already

@@ -17,6 +17,7 @@ pub mod git;
 pub mod init;
 pub mod manifest;
 pub mod plugin;
+pub mod policy;
 pub mod preflight;
 pub mod proc;
 pub mod semver_bump;

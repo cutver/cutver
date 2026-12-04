@@ -9,6 +9,7 @@ use crate::bump::Error;
 use crate::bump::exec::TagCollision;
 use crate::conventional::{self, ConventionalCommit};
 use crate::git;
+use crate::policy::{Policy, PolicyVerdict};
 
 /// What a plan names when the project declares no changelog at all.
 pub(super) const NAMED_NOTHING: &str = "(no `[changelog] path`)";
@@ -17,9 +18,7 @@ pub(super) const NAMED_NOTHING: &str = "(no `[changelog] path`)";
 pub(super) const NO_BREAKING_CHANGE: &str = "NO-BREAKING-CHANGE";
 
 /// A multi-line error reduced to the one line a blocker is (#326 S4).
-pub(super) fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
+pub(super) use crate::policy::one_line;
 
 /// The detail a guard error carries, without its `git guard failed:` prefix: a blocker states the
 /// condition, not the layer that observed it.
@@ -30,13 +29,16 @@ fn guard_detail(err: &git::Error) -> String {
     }
 }
 
+/// The remedy a dirty tree asks for, which is the same sentence whether a plan reports it or a run
+/// prints the refusal.
+const DIRTY_TREE_FIX: &str = "commit or stash them, or set `[git] require_clean_tree = false` to plan a \
+                              tree that is not committed yet";
+
 /// The clean-tree guard as a blocker: what is in the way, then what resolves it.
 pub(super) fn dirty_tree_blocker(err: &git::Error) -> String {
-    format!(
-        "{}; commit or stash them, or set `[git] require_clean_tree = false` to plan a tree that is not \
-         committed yet",
-        guard_detail(err)
-    )
+    PolicyVerdict::refused(Policy::CleanTree, guard_detail(err))
+        .with_fix(DIRTY_TREE_FIX)
+        .blocker()
 }
 
 /// The required-branch guard as a blocker.

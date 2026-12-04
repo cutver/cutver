@@ -15,6 +15,7 @@ pub use cutver_core::git;
 pub use cutver_core::init;
 pub use cutver_core::manifest;
 pub use cutver_core::plugin;
+pub use cutver_core::policy;
 pub use cutver_core::preflight;
 pub use cutver_core::proc;
 pub use cutver_core::semver_bump;

@@ -1,5 +1,6 @@
 use super::command::{run_git, stdout_text};
 use super::types::Error;
+use crate::policy::{Policy, PolicyVerdict};
 use std::path::{Path, PathBuf};
 
 pub fn rev_parse(repo: impl AsRef<Path>, rev: &str) -> Result<String, Error> {
@@ -53,8 +54,15 @@ pub fn require_clean_tree_except(
     if is_clean(&remaining) {
         Ok(())
     } else {
+        // The verdict's reason is the whole detail: a dirty tree names the entries git reported after
+        // its first line, so the entries ride with the reason instead of a clause this refusal has not
+        // got, and `git::Error::Guard` passes the message through unchanged.
+        let verdict = PolicyVerdict::refused(
+            Policy::CleanTree,
+            format!("working tree has uncommitted changes:\n{remaining}"),
+        );
         Err(Error::Guard {
-            detail: format!("working tree has uncommitted changes:\n{remaining}"),
+            detail: verdict.abort_message(),
         })
     }
 }

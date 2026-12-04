@@ -27,16 +27,22 @@ fn stored(name: &str) -> String {
 
 /// The record itself, without the file's trailing newline: `record` serializes the document and then
 /// pushes the byte that makes the file a line.
-fn document_of(stored: &str) -> &str {
-    stored.strip_suffix('\n').expect("the file ends with one newline")
+///
+/// `.gitattributes` marks these fixtures `-text` so git does not rewrite that ending, but a tree checked
+/// out before the rule landed can still hand us CRLF — the first CI run on `windows-latest` proved it.
+/// Failing on a developer's git configuration rather than on the contract would make this a nuisance
+/// instead of a guard, so the comparison normalizes the file's line ending first.
+fn document_of(stored: &str) -> String {
+    stored.replace("\r\n", "\n").trim_end_matches('\n').to_string()
 }
 
 #[test]
 fn an_attestation_written_before_the_fields_still_round_trips() {
     for name in ["ci-with-run.json", "security-without-run.json"] {
         let stored = stored(name);
+        let body = document_of(&stored);
         let attestation: Attestation =
-            serde_json::from_str(document_of(&stored)).unwrap_or_else(|error| panic!("{name} parses: {error}"));
+            serde_json::from_str(&body).unwrap_or_else(|error| panic!("{name} parses: {error}"));
 
         // The three reserved fields exist, and an existing record leaves all of them unset.
         assert!(attestation.timestamp.is_none(), "{name}");
@@ -45,8 +51,7 @@ fn an_attestation_written_before_the_fields_still_round_trips() {
 
         let reserialized = serde_json::to_string(&Versioned::new(&attestation)).expect("the record serializes");
         assert_eq!(
-            reserialized,
-            document_of(&stored),
+            reserialized, body,
             "{name} re-serializes to the bytes it was written with"
         );
     }
@@ -55,13 +60,11 @@ fn an_attestation_written_before_the_fields_still_round_trips() {
 #[test]
 fn the_reserved_fields_add_keys_only_when_they_carry_a_value() {
     let stored = stored("ci-with-run.json");
-    let mut attestation: Attestation = serde_json::from_str(document_of(&stored)).expect("the fixture parses");
+    let body = document_of(&stored);
+    let mut attestation: Attestation = serde_json::from_str(&body).expect("the fixture parses");
 
     // Unset: the document is the one the fixture holds, key for key.
-    assert_eq!(
-        serde_json::to_string(&Versioned::new(&attestation)).unwrap(),
-        document_of(&stored)
-    );
+    assert_eq!(serde_json::to_string(&Versioned::new(&attestation)).unwrap(), body);
 
     attestation.timestamp = Some("2026-12-04T12:00:00Z".to_string());
     attestation.artifacts = Some(vec![ArtifactDigest {

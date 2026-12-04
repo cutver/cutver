@@ -1,7 +1,7 @@
 //! `cutver gate add|remove|list`: ADR-0006 rule 2's mutators for `[gates] require` (S2-S4).
 //!
 //! Each one edits that key and nothing else: comments, key order, blank lines and formatting survive
-//! (`CONTRACT.md:72`), a refusal is a refusal with a named exit code rather than a silent no-op, and
+//! (`CONTRACT.md`, Pillar II.2), a refusal is a refusal with a named exit code rather than a silent no-op, and
 //! `--json` carries the same facts through the envelope every surface shares (`schemaVersion` first,
 //! then the payload, and an `error` object with `code`, `exitCode` and `message` on a failure).
 //!

@@ -7,14 +7,22 @@
 //! what is mechanical is that no judgement obligation can sit outside it and that no row can name an
 //! obligation the contract does not carry.
 //!
-//! The pin derives obligations from the two shapes this contract states them in:
+//! The pin derives obligations from the shapes this contract states them in:
 //!
 //! 1. the `Judgement` row of the limits table, keyed by the limit it names;
 //! 2. every judgement-worded clause inside a pillar, keyed by the bullet's bold lead, or by the
-//!    subsection title when the clause stands on its own.
+//!    subsection title when the clause stands on its own;
+//! 3. every `### <n>. <Title>` subsection of every pillar, keyed by `fold(without_ordinal(title))`,
+//!    against the `### Classification of every clause` table.
 //!
-//! Both directions are compared, and the walk asserts a floor, so a pattern that stops matching
-//! cannot make the contract look clean.
+//! Shapes 1 and 2 only see the word `judgement`, so a clause that names `Enforced`, `Ratchet`,
+//! `Target` or no level at all is invisible to them; shape 3 is what closes that blind spot, because
+//! the classification table is the contract's own statement of every clause's level. Its semantics
+//! are derived too: each level cell is one of the four levels or the literal `*per bullet*`, and a
+//! per-bullet row obliges every bold lead in its subsection to name its own level inline.
+//!
+//! Both directions of every derivation are compared, and the walks assert a floor, so a pattern that
+//! stops matching cannot make the contract look clean.
 
 use std::path::PathBuf;
 
@@ -28,6 +36,16 @@ const MINIMUM_OBLIGATIONS: usize = 5;
 /// A classification without its reason is the checklist this pin exists to prevent.
 const MINIMUM_REASON_CHARS: usize = 20;
 const VERDICTS: [&str; 2] = ["inside", "outside"];
+const ENFORCEMENT: &str = "## ⚖️ Enforcement";
+const CLASSIFICATION: &str = "### Classification of every clause";
+const CLASSIFICATION_HEADER: &str = "| Clause | Level | Checked by, or decided by |";
+/// A subsection whose bullets do not share a level, so each one has to name its own.
+const PER_BULLET: &str = "*per bullet*";
+const CLASSIFICATION_LEVELS: [&str; 4] = ["**Enforced**", "**Ratchet**", "**Judgement**", "**Target**"];
+const LEVEL_WORDS: [&str; 4] = ["enforced", "ratchet", "judgement", "target"];
+/// The contract carries 29 pillar subsections today. A walk that found fewer has lost its patterns,
+/// not cleaned the contract.
+const MINIMUM_SUBSECTIONS: usize = 29;
 
 fn document() -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DOC);
@@ -260,6 +278,327 @@ fn compare(text: &str) -> Result<usize, String> {
     }
 
     Ok(found.len())
+}
+
+/// One pillar subsection, which is the unit the classification table must carry exactly one row for.
+#[derive(Debug, PartialEq, Eq)]
+struct Subsection {
+    key: String,
+    line: usize,
+    bullets: Vec<Bullet>,
+}
+
+impl std::fmt::Display for Subsection {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "`{}` at {DOC}:{}", self.key, self.line)
+    }
+}
+
+/// A bullet that states a rule, and whether its own line already names its level.
+#[derive(Debug, PartialEq, Eq)]
+struct Bullet {
+    lead: String,
+    line: usize,
+    names_level: bool,
+}
+
+impl std::fmt::Display for Bullet {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "`{}` at {DOC}:{}", self.lead, self.line)
+    }
+}
+
+/// Every `### <n>. <Title>` heading inside a `## ` pillar section, keyed the way the classification
+/// table keys it, with the bold-lead bullets each one carries.
+fn subsections(text: &str) -> Vec<Subsection> {
+    let mut found: Vec<Subsection> = Vec::new();
+    let mut in_pillar = false;
+
+    for (index, raw) in text.lines().enumerate() {
+        let line = raw.trim_start();
+        let number = index + 1;
+
+        if line.starts_with("## ") {
+            in_pillar = line.contains("Pillar") && !line.starts_with(SECTION);
+            continue;
+        }
+        if line.starts_with("### ") {
+            if in_pillar {
+                found.push(Subsection {
+                    key: fold(&without_ordinal(line.trim_start_matches('#'))),
+                    line: number,
+                    bullets: Vec::new(),
+                });
+            }
+            continue;
+        }
+        if !in_pillar {
+            continue;
+        }
+
+        // A bullet states its own level only when it opens with its bold lead; a bold run further in
+        // is a cross-reference (`**Pillar IV.2**`), not a rule lead.
+        let is_bullet = line.starts_with("- ") || line.starts_with("* ");
+        let opens_with_lead = line.trim_start_matches(['-', '*']).trim_start().starts_with("**");
+        let Some(lead) = bold_lead(line).filter(|_| is_bullet && opens_with_lead) else {
+            continue;
+        };
+        let lowered = line.to_ascii_lowercase();
+        let names_level = LEVEL_WORDS.iter().any(|word| lowered.contains(word));
+        if let Some(current) = found.last_mut() {
+            current.bullets.push(Bullet {
+                lead,
+                line: number,
+                names_level,
+            });
+        }
+    }
+
+    found
+}
+
+/// One row of the classification table.
+#[derive(Debug)]
+struct Classification {
+    clause: String,
+    key: String,
+    level: String,
+    line: usize,
+}
+
+impl std::fmt::Display for Classification {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "`{}` at {DOC}:{}", self.clause, self.line)
+    }
+}
+
+fn classifications(text: &str) -> Vec<Classification> {
+    let mut rows = Vec::new();
+    let mut in_section = false;
+    let mut in_table = false;
+
+    for (index, raw) in text.lines().enumerate() {
+        let line = raw.trim_start();
+        if line.starts_with("## ") {
+            in_section = line.starts_with(ENFORCEMENT);
+            in_table = false;
+            continue;
+        }
+        if !in_section || !line.starts_with("| ") {
+            in_table = false;
+            continue;
+        }
+        if line.starts_with(CLASSIFICATION_HEADER) {
+            in_table = true;
+            continue;
+        }
+        if !in_table || line.contains(":---") {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('|').collect();
+        if cells.len() < 4 {
+            continue;
+        }
+        rows.push(Classification {
+            clause: cells[1].trim().to_string(),
+            key: fold(cells[1]),
+            level: cells[2].trim().to_string(),
+            line: index + 1,
+        });
+    }
+
+    rows
+}
+
+/// Compares every pillar subsection against the classification table in both directions, then checks
+/// that each row states one of the five levels and that a per-bullet row classifies every bullet it
+/// governs. `Ok` carries how many subsections the contract states.
+fn classify(text: &str) -> Result<usize, String> {
+    let derived = subsections(text);
+    let rows = classifications(text);
+
+    let unclassified: Vec<String> = derived
+        .iter()
+        .filter(|subsection| !rows.iter().any(|row| row.key == subsection.key))
+        .map(ToString::to_string)
+        .collect();
+    if !unclassified.is_empty() {
+        return Err(format!(
+            "every pillar subsection in {DOC} must have exactly one row in `{CLASSIFICATION}`, with its level \
+             and its holder. Unclassified: {unclassified:?}"
+        ));
+    }
+
+    let mut duplicated: Vec<String> = Vec::new();
+    for (position, row) in rows.iter().enumerate() {
+        if rows[..position].iter().any(|earlier| earlier.key == row.key) {
+            duplicated.push(row.to_string());
+        }
+    }
+    if !duplicated.is_empty() {
+        return Err(format!(
+            "a pillar subsection in {DOC} must have exactly one row in `{CLASSIFICATION}`, because two rows \
+             disagreeing about one clause is a classification nobody can trust. Duplicated: {duplicated:?}"
+        ));
+    }
+
+    let invented: Vec<String> = rows
+        .iter()
+        .filter(|row| !derived.iter().any(|subsection| subsection.key == row.key))
+        .map(ToString::to_string)
+        .collect();
+    if !invented.is_empty() {
+        return Err(format!(
+            "the classification table `{CLASSIFICATION}` may only name subsections {DOC} actually carries, \
+             or it drifts into decoration as the contract changes (#353). Invented: {invented:?}"
+        ));
+    }
+
+    for row in &rows {
+        if row.level != PER_BULLET && !CLASSIFICATION_LEVELS.contains(&row.level.as_str()) {
+            return Err(format!(
+                "the classification row {row} must name one of {CLASSIFICATION_LEVELS:?} or the literal \
+                 `{PER_BULLET}`; it says `{}` (#353)",
+                row.level
+            ));
+        }
+    }
+
+    for row in rows.iter().filter(|row| row.level == PER_BULLET) {
+        let Some(subsection) = derived.iter().find(|subsection| subsection.key == row.key) else {
+            continue;
+        };
+        let unnamed: Vec<String> = subsection
+            .bullets
+            .iter()
+            .filter(|bullet| !bullet.names_level)
+            .map(ToString::to_string)
+            .collect();
+        if !unnamed.is_empty() {
+            return Err(format!(
+                "the classification row {row} says `{PER_BULLET}`, so every bold lead in that subsection must \
+                 name its own level inline (#353). Unclassified bullets: {unnamed:?}"
+            ));
+        }
+    }
+
+    Ok(derived.len())
+}
+
+#[test]
+fn every_pillar_subsection_is_classified() {
+    let text = document();
+    let derived = subsections(&text).len();
+    assert!(
+        derived >= MINIMUM_SUBSECTIONS,
+        "the pin must find this contract's pillar subsections before it can prove they are classified; it \
+         found {derived}, so its patterns have stopped matching rather than the contract having gone clean \
+         (#353)"
+    );
+
+    let classified = classify(&text).unwrap_or_else(|report| panic!("{report}"));
+    assert_eq!(
+        classified, derived,
+        "the comparison must account for every subsection it found"
+    );
+}
+
+#[test]
+fn an_unclassified_subsection_is_reported_with_its_line() {
+    let scratch = concat!(
+        "## ⚖️ Enforcement\n",
+        "### Classification of every clause\n",
+        "| Clause | Level | Checked by, or decided by |\n",
+        "| :--- | :--- | :--- |\n",
+        "| Functional Core, Imperative Shell | **Judgement** | Review owns the seam |\n",
+        "## 🏛️ Pillar I: Rules\n",
+        "### 1. Functional Core, Imperative Shell\n",
+        "- **Domain logic is pure.** Something true.\n",
+        "### 2. Two-Phase Mutation & Atomic Rollback\n",
+        "- **Compute in memory first.** Something true.\n",
+    );
+
+    let report = classify(scratch).expect_err("an unclassified subsection must fail the pin");
+    assert!(
+        report.contains("two-phase mutation & atomic rollback") && report.contains("CONTRACT.md:9"),
+        "the report must name the subsection and where it lives: {report}"
+    );
+    assert!(
+        report.contains("Unclassified"),
+        "the report must say what is wrong in the contract's own terms: {report}"
+    );
+}
+
+#[test]
+fn a_classification_naming_an_absent_subsection_is_reported() {
+    let scratch = concat!(
+        "## ⚖️ Enforcement\n",
+        "### Classification of every clause\n",
+        "| Clause | Level | Checked by, or decided by |\n",
+        "| :--- | :--- | :--- |\n",
+        "| Functional Core, Imperative Shell | **Judgement** | Review owns the seam |\n",
+        "| A Ghost Subsection | **Target** | Nobody states when it is missed |\n",
+        "## 🏛️ Pillar I: Rules\n",
+        "### 1. Functional Core, Imperative Shell\n",
+        "- **Domain logic is pure.** Something true.\n",
+    );
+
+    let report = classify(scratch).expect_err("a row naming an absent subsection must fail the pin");
+    assert!(
+        report.to_ascii_lowercase().contains("a ghost subsection") && report.contains("Invented"),
+        "the report must name the invented subsection and say what is wrong: {report}"
+    );
+    assert!(
+        report.contains("CONTRACT.md:6"),
+        "the report must say where the offending row lives: {report}"
+    );
+}
+
+#[test]
+fn a_classification_level_outside_the_vocabulary_is_reported() {
+    let scratch = concat!(
+        "## ⚖️ Enforcement\n",
+        "### Classification of every clause\n",
+        "| Clause | Level | Checked by, or decided by |\n",
+        "| :--- | :--- | :--- |\n",
+        "| Functional Core, Imperative Shell | Judgement | Review owns the seam |\n",
+        "## 🏛️ Pillar I: Rules\n",
+        "### 1. Functional Core, Imperative Shell\n",
+        "- **Domain logic is pure.** Something true.\n",
+    );
+
+    let report = classify(scratch).expect_err("a level outside the five must fail the pin");
+    assert!(
+        report.contains("Functional Core, Imperative Shell") && report.contains("it says `Judgement`"),
+        "the report must name the row and quote what it says: {report}"
+    );
+}
+
+#[test]
+fn a_per_bullet_subsection_reports_the_bullets_that_name_no_level() {
+    let scratch = concat!(
+        "## ⚖️ Enforcement\n",
+        "### Classification of every clause\n",
+        "| Clause | Level | Checked by, or decided by |\n",
+        "| :--- | :--- | :--- |\n",
+        "| Budgets and Atomic Primitives | *per bullet* | Classified inline, one level per bullet |\n",
+        "## 🏛️ Pillar V: Rules\n",
+        "### 4. Budgets and Atomic Primitives\n",
+        "- **Function Budget** — **Judgement**: review owns it.\n",
+        "- **Module Budget** — **Ratchet**: the allowlist only shrinks.\n",
+        "- **Purity and composition**: something true.\n",
+    );
+
+    let report = classify(scratch).expect_err("a bullet naming no level must fail the pin");
+    let lowered = report.to_ascii_lowercase();
+    assert!(
+        lowered.contains("purity and composition") && report.contains("CONTRACT.md:10"),
+        "the report must name the bullet and where it lives: {report}"
+    );
+    assert!(
+        !lowered.contains("function budget") && !lowered.contains("module budget"),
+        "the report must name only the bullets that name no level: {report}"
+    );
 }
 
 #[test]

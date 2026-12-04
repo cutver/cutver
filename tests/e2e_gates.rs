@@ -285,6 +285,31 @@ fn a_required_gate_without_an_attestation_refuses_naming_gate_and_commit() {
     assert_nothing_happened(fixture, &remote, &head, &status_before);
 }
 
+/// `[gates] require` and `--require-gate` are two sources of the same requirement, so a gate the
+/// `cutver.toml` declares is required even when the flag is absent — and the remedy may not present
+/// dropping the flag as the way out, because a configured gate stays required without it.
+#[test]
+fn a_gate_configured_in_the_toml_refuses_and_the_remedy_names_the_configuration() {
+    let (guard, remote) = prepared_repo("gates-configured", "\n[gates]\nrequire = [\"ci\"]\n");
+    let fixture = guard.fixture();
+    let head = prepare(fixture);
+    let status_before = porcelain(fixture);
+
+    let out = publish(fixture, &head, &[]);
+
+    assert_eq!(out.status.code(), Some(1), "stderr:\n{}", stderr_of(&out));
+    let message = stderr_of(&out);
+    assert!(
+        message.contains("gate 'ci'"),
+        "a configured gate is required even without the flag: {message}"
+    );
+    assert!(
+        message.contains("`[gates] require`"),
+        "the remedy names the configuration that also requires the gate: {message}"
+    );
+    assert_nothing_happened(fixture, &remote, &head, &status_before);
+}
+
 /// S9: a `failure` conclusion refuses too, in the same voice.
 #[test]
 fn a_failed_conclusion_refuses_in_the_same_voice() {

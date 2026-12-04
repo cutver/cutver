@@ -98,8 +98,11 @@ fn same_commit(tag: &str, found: &str, expected: &str, actual: String) -> Result
     .with_fix(format!(
         "a tag naming another commit is a different release, so repeating a step over it would rewrite \
          something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then \
-         either point the tag back at {expected} (`git tag -f -a {tag} {expected}`) if this release cut \
-         it, or publish the release {actual} belongs to. Nothing was written, pushed or executed."
+         point the tag back at {expected}: in this repository that is `git tag -f -a {tag} {expected}`. \
+         On a remote, the local retag is not enough, because the resume reads the remote tag too, so the \
+         remote tag has to be moved explicitly (`git push --force origin {tag}`), which rewrites a \
+         published name: do that only if this release must own it. Otherwise publish the release {actual} \
+         belongs to. Nothing was written, pushed or executed."
     ));
     Err(policy::checked(
         &verdict,

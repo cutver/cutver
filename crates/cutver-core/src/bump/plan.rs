@@ -16,12 +16,11 @@
 //! `[hooks]`, no `[preflight]` and no `[publish] commands`, and opens no transaction, so the guards a
 //! real run aborts on become `blockers` instead (#326 S1, S4, S5).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use semver::Version;
-use serde::ser::SerializeSeq;
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 
 use crate::bump::Error;
 use crate::bump::exec::{
@@ -36,6 +35,7 @@ use crate::plugin::PluginManager;
 use crate::preflight;
 use crate::semver_bump::Channel;
 
+mod document;
 mod finish;
 mod guards;
 mod request;
@@ -44,6 +44,8 @@ mod resolve;
 #[cfg(test)]
 mod tests;
 
+pub use self::document::PackagePlan;
+use self::document::{serialize_preflight, serialize_version};
 pub use self::finish::{PlanArtifact, PlanGate};
 use self::guards::{branch_blocker, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility};
 pub(crate) use self::request::{ComputeRequest, PlanMode};
@@ -82,6 +84,11 @@ pub struct ReleasePlan {
     pub notes: String,
     pub changelog: Option<PlanChangelog>,
     pub manifests: Vec<PlanManifest>,
+    /// One entry per package a multi-package release covers. `None` — the key absent from the
+    /// document — for a repository with a single manifest, which is every plan the tool writes today,
+    /// so the bytes of an existing plan and `schemaVersion` both stay as they are (#449 S1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub packages: Option<Vec<PackagePlan>>,
     #[serde(serialize_with = "serialize_preflight")]
     pub preflight: Vec<preflight::Step>,
     pub phases: Vec<PlanPhase>,
@@ -324,6 +331,8 @@ impl ReleasePlan {
             notes: String::new(),
             changelog: None,
             manifests: Vec::new(),
+            // Reserved and inert: nothing computes per-package plans yet (#449 S1).
+            packages: None,
             preflight,
             phases: Vec::new(),
             artifacts: Vec::new(),
@@ -363,38 +372,4 @@ impl ReleasePlan {
     pub(crate) fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
         self.plugin_manager.clone()
     }
-}
-
-/// A path as the document names it: relative to the workspace root with forward slashes, because a
-/// consumer runs inside the checkout and a CI path like `/home/runner/work/…` is not part of the plan.
-/// A path that is already relative names the same file and is left alone.
-pub(super) fn relative(path: &str, root: &Path) -> String {
-    match Path::new(path).strip_prefix(root) {
-        Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
-        Err(_) => path.to_string(),
-    }
-}
-
-fn serialize_version<S: Serializer>(version: &Version, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.collect_str(version)
-}
-
-/// The document's `preflight` entries: the name and command a consumer schedules, and whether the
-/// invocation skipped it. The timeout stays out — it is the host's own budget, not the plan's.
-fn serialize_preflight<S: Serializer>(steps: &[preflight::Step], serializer: S) -> Result<S::Ok, S::Error> {
-    #[derive(Serialize)]
-    struct StepJson<'a> {
-        name: &'a str,
-        command: &'a str,
-        skipped: bool,
-    }
-    let mut seq = serializer.serialize_seq(Some(steps.len()))?;
-    for step in steps {
-        seq.serialize_element(&StepJson {
-            name: &step.name,
-            command: &step.command,
-            skipped: step.skipped,
-        })?;
-    }
-    seq.end()
 }

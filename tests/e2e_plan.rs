@@ -291,6 +291,12 @@ fn the_plan_document_has_the_documented_keys_in_order() {
         ],
         "{raw}"
     );
+    // #449 S1: `packages` is reserved and absent here, so the document `plan --json` prints today
+    // keeps the exact key list and the exact bytes it had before the reservation landed.
+    assert!(
+        !raw.contains("\"packages\":"),
+        "a single-manifest plan emits no `packages` key: {raw}"
+    );
 
     let plan = parse(&output);
     assert_eq!(plan["read_only"], true);

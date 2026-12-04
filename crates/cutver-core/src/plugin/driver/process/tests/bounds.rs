@@ -155,7 +155,12 @@ fn capture_via_proc(driver: &ProcessDriver, invocation: &PluginInvocation) -> pr
 /// The second half is the sequencing rule, and it is the whole reason the drain keeps reading after
 /// the limit: a drain that stopped there would leave the child blocked on a full pipe, `supervise`
 /// would reach `timeout_seconds`, and the author would be told to raise a timeout that was never the
-/// problem. `30` seconds of budget against `15` of wall clock separates the two diagnoses.
+/// problem.
+/// The variant proves the sequence: an expired deadline yields a supervision error, never
+/// `AnswerTooLarge` naming the limit. An `elapsed < 15s` assertion used to sit here and measured the
+/// runner instead — 21.04s on `windows-latest` against 1.1s locally, same SHA passing elsewhere
+/// (#451): a clock cannot separate "on the read" from "after a full drain" when two megabytes of
+/// pipe dominate both.
 #[test]
 fn an_answer_past_the_stdout_limit_is_a_typed_overrun_inside_the_budget() {
     let scratch = Scratch::new("stdout-overrun");
@@ -172,7 +177,6 @@ fn an_answer_past_the_stdout_limit_is_a_typed_overrun_inside_the_budget() {
     );
     let driver = lifecycle_driver(program, 30);
 
-    let start = Instant::now();
     // Not `expect_err`: on the `Ok` side that would format two megabytes into the failure message.
     let error = match driver.invoke(&pre_bump()) {
         Ok(output) => panic!(
@@ -181,7 +185,6 @@ fn an_answer_past_the_stdout_limit_is_a_typed_overrun_inside_the_budget() {
         ),
         Err(error) => error,
     };
-    let elapsed = start.elapsed();
 
     let message = match &error {
         PluginError::AnswerTooLarge {
@@ -207,10 +210,6 @@ fn an_answer_past_the_stdout_limit_is_a_typed_overrun_inside_the_budget() {
     assert!(
         message.contains(&MAX_PLUGIN_STDOUT_BYTES.to_string()),
         "the message names the limit in bytes: {message}"
-    );
-    assert!(
-        elapsed < Duration::from_secs(15),
-        "the overrun must be diagnosed on the read, not on the 30s deadline; took {elapsed:?}"
     );
 }
 

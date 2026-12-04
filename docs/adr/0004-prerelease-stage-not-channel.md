@@ -21,9 +21,9 @@ true. What has changed is the word.
    the `--help` text of the flag that turns it on: `src/cli/args/commands.rs:13` and `:16` say "Turn the
    CI channel on" and "Turn the CI channel off". `docs/reference/cli.md:37` publishes the same sentence
    as the reference row for `--ci` / `--no-ci`.
-2. **The gate channel** — shipped, and it is a store of attestations, not an output. `src/bump/exec/guard.rs:115`
+2. **The gate channel** — shipped, and it is a store of attestations, not an output. `crates/cutver-core/src/bump/exec/guard.rs:115`
    speaks of "what the gate channel does hold"; `required_gates` (`:105-113`) unions the standing
-   `[gates] require` declaration with the invocation's `--require-gate`; `src/bump/plan/finish.rs:207`
+   `[gates] require` declaration with the invocation's `--require-gate`; `crates/cutver-core/src/bump/plan/finish.rs:207`
    reports "the conclusion an attestation records for the commit this plan reports".
 3. **A distribution target** — the contract's own prose. `CONTRACT.md:222`: "GitHub is a channel, never
    an identity"; `CONTRACT.md:213` uses "a channel cost" for artifact size.
@@ -40,8 +40,8 @@ adopted one shared version per repository and deferred independent release caden
 single version.
 
 **What exists to build on.** `is_prerelease` and `prerelease` are already carried, but only as rendering
-facts parsed out of the version string for templates (`src/changelog/context/release.rs:39-40`,
-`:183-189`; `src/changelog/context/types.rs:19-20`). There is no release **behaviour** attached to them:
+facts parsed out of the version string for templates (`crates/cutver-core/src/changelog/context/release.rs:39-40`,
+`:183-189`; `crates/cutver-core/src/changelog/context/types.rs:19-20`). There is no release **behaviour** attached to them:
 a search of non-test `src/` for `draft` or `promote` returns nothing, so the forge draft→published flip
 that CI performs today is `gh release edit --draft=false` in workflow YAML and not a cutver verb.
 
@@ -91,5 +91,5 @@ The null case reopens if a consumer demonstrates that `--stage` duplicates an ex
 - Issue: [#326](https://github.com/cutver/cutver/issues/326), gap 6, and phase 5 of its sequencing.
 - Sibling decision: [ADR-0002](0002-shared-version-with-path-filtered-changelogs.md) — one shared version per repository, which is what makes a release channel a state rather than a train.
 - Roadmap row this decision corrects: [Evolution Roadmap](../internals/design.md#evolution-roadmap) — `docs/internals/design.md:135` was `Pre-release channels (--channel, bump release)` and reads `Pre-release stages (--stage, promotion)` as of this ADR's acceptance.
-- Surfaces that already own the word: `src/cli/ci.rs`, `src/bump/exec/guard.rs:105-115`, `src/bump/plan/finish.rs:207`, `CONTRACT.md:213,222,232`, `docs/reference/cli.md:37`.
+- Surfaces that already own the word: `src/cli/ci.rs`, `crates/cutver-core/src/bump/exec/guard.rs:105-115`, `crates/cutver-core/src/bump/plan/finish.rs:207`, `CONTRACT.md:213,222,232`, `docs/reference/cli.md:37`.
 - No issue or pull request number is recorded for the implementation of this decision, because there is none yet.

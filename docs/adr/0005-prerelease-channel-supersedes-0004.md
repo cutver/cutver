@@ -47,12 +47,12 @@ Two senses of the word coexist, and both carry their qualifier **every time they
   (`src/cli/args/commands.rs:13,16`) and its row in `docs/reference/cli.md:37` adopt that wording in
   the same change as this ADR, so the qualifier is present before the second sense arrives.
 - **Gate channel** — the attestation store, which already qualifies itself
-  (`src/bump/exec/guard.rs:115`, `src/bump/plan/finish.rs:207`).
+  (`crates/cutver-core/src/bump/exec/guard.rs:115`, `crates/cutver-core/src/bump/plan/finish.rs:207`).
 
 - **Stable-only surfaces** — **a prerelease publishes exactly its own version**: the floating major
   tag (`v0`), container `latest`, the Homebrew tap and the Scoop bucket all follow the stable release
   and nothing else. The floating tag is one rule decided in two places — what the plan reports
-  (`src/bump/plan/resolve.rs`) and what `cutver publish` moves (`src/bump/exec/publish.rs`), a separate
+  (`crates/cutver-core/src/bump/plan/resolve.rs`) and what `cutver publish` moves (`crates/cutver-core/src/bump/exec/publish.rs`), a separate
   process that reads no plan — so both answer from the version being released rather than from a flag a
   caller remembered to pass. The other three follow from the same hazard: `uses: cutver/setup@v0`
   resolves to `version: latest` by default, so a surface that follows a prerelease hands an alpha to a
@@ -76,7 +76,7 @@ The bare word "channel", with no qualifier, means the prerelease ladder from now
 ## Consequences
 
 - Easier: the flag name is the one a user from `rustup` or the container world already guesses, and nothing new collides with `phases[]`.
-- Easier: `docs/internals/design.md:135` reads `Pre-release channels (--channel, promotion)` as `Implemented`, citing the code that decides both cases (`src/semver_bump.rs:77`) and the decision that named it.
+- Easier: `docs/internals/design.md:135` reads `Pre-release channels (--channel, promotion)` as `Implemented`, citing the code that decides both cases (`crates/cutver-core/src/semver_bump.rs:77`) and the decision that named it.
 - Harder: every page that mentions the CI surface must keep its qualifier, forever. A test pins the two help strings so the qualifier cannot erode silently.
 - Downside: "channel" is overloaded even when qualified. Three qualified senses is better than five unqualified ones, but it is not zero.
 - Kept honestly: this ADR reverses one made hours earlier, and it records *why* — the earlier cost estimate was wrong, not the earlier evidence. The evidence ADR-0004 gathered about where the word appears is still accurate and still the reason the qualifier is required.

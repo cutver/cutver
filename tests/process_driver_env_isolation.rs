@@ -2,7 +2,7 @@
 //! outside that baseline, and not granted, never reaches it — and that assertion has to be able to
 //! fail.
 //!
-//! `src/plugin/driver/process/tests.rs` proves a granted key arrives and an invented one does not.
+//! `crates/cutver-core/src/plugin/driver/process/tests.rs` proves a granted key arrives and an invented one does not.
 //! An invented key is absent from the parent environment too, so that half would stay green if the
 //! driver stopped clearing: it says what the map contains, not what the child inherited. This suite
 //! is the other half — it names keys that really are in the parent environment and asserts they are

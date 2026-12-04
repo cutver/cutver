@@ -13,3 +13,6 @@ pub mod tree;
 
 pub use args::*;
 pub use runner::run;
+
+#[cfg(test)]
+mod tests_support;

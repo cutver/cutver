@@ -32,30 +32,30 @@ crates.io and GitHub on the day of creation.
    are adapters and everything the pipeline needs lives in the repository's
    `cutver.toml`. Two deliberate exceptions carry ecosystem knowledge in the
    binary: `init`'s discovery knows the common manifests (`Cargo.toml`,
-   `package.json`, `pyproject.toml` in `src/init/discovery.rs:137-161`), and
+   `package.json`, `pyproject.toml` in `crates/cutver-core/src/init/discovery.rs:137-161`), and
    staging knows the standard lockfile names (`KNOWN_LOCKFILES` in
-   `src/bump/exec/command.rs:18`).
+   `crates/cutver-core/src/bump/exec/command.rs:18`).
 2. **Type-driven, panic-free Rust.** [Implemented] Edition 2024+, `thiserror`
    for the error hierarchy, the `semver` crate for version math. The
    "no `.unwrap()`/`.expect()` in production paths" rule is scoped to
    production paths: `#[cfg(test)]` modules and test-only constructors are
    exempt (for example the test-gated `GradleEditor::new`,
-   `src/manifest/gradle.rs:28-31`).
+   `crates/cutver-core/src/manifest/gradle.rs:28-31`).
 3. **Declarative, deterministic, organic.** [Implemented] *Declarative*:
-   configuration lives in `cutver.toml` (`src/config/types.rs`) and the CLI
+   configuration lives in `cutver.toml` (`crates/cutver-core/src/config/types.rs`) and the CLI
    stays terse. *Deterministic*: identical Git states yield identical SemVer
-   bumps (`src/conventional/deduce.rs`) and manifest diffs
-   (`src/manifest.rs`); the changelog entry is stamped with the date it was
+   bumps (`crates/cutver-core/src/conventional/deduce.rs`) and manifest diffs
+   (`crates/cutver-core/src/manifest.rs`); the changelog entry is stamped with the date it was
    cut, so that part also depends on the day. *Organic*: the tool scales from a
    single-file crate to a polyglot repository through the same manifest
    adapters.
 4. **Safe Git by default.** [Implemented] Requires a clean working tree and
    stages selectively the files `cutver` itself modified, plus recognized
    lockfiles the `post_bump` hook regenerated — not `git add .`
-   (`src/git/ops.rs:7`, `src/bump/exec/command.rs:33`).
+   (`crates/cutver-core/src/git/ops.rs:7`, `crates/cutver-core/src/bump/exec/command.rs:33`).
 5. **Fail-fast preflight.** [Implemented] Runs the project's declared
    verification commands and aborts before any manifest mutation when a step
-   fails (`src/preflight.rs`).
+   fails (`crates/cutver-core/src/preflight.rs`).
 6. **Dry-run first.** [Implemented] `bump` is simulated end to end with
    `--dry-run`; `plugin add --dry-run` prints the plan and returns before
    `apply_add`, so it also skips the install-time digest gate
@@ -64,11 +64,14 @@ crates.io and GitHub on the day of creation.
 7. **Microkernel with a plugin extension surface.** [Implemented] The core
    release pipeline is small and capability-driven; optional integrations —
    manifest formats, changelog rendering, version computation, lifecycle
-   events — are extensions behind the plugin engine (`src/lib.rs:1-12`).
+   events — are extensions behind the plugin engine (`crates/cutver-core/src/lib.rs`).
 
 ## Module Layout
 
-[Implemented] Crate responsibilities divide cleanly across isolated functional domains: `bump` orchestrates the two-phase pipeline, `manifest` houses AST and byte editors, `changelog` handles rendering and extraction, `plugin` encapsulates the WASM microkernel, `git` enforces safety guards, and `config` discovers declarative settings. The full directory layout is specified in [Pipeline Execution & Atomic Guarantees](pipeline.md#source-module-layout).
+[Implemented] The engine is its own package, `crates/cutver-core` (ADR-0007): `cutver` is the CLI that
+drives it, and every engine module is re-exported at the binary's root under the path it had before
+the move, so `cutver::bump` and `cutver_core::bump` are the same code. Crate responsibilities divide
+cleanly across isolated functional domains: `bump` orchestrates the two-phase pipeline, `manifest` houses AST and byte editors, `changelog` handles rendering and extraction, `plugin` encapsulates the WASM microkernel, `git` enforces safety guards, and `config` discovers declarative settings. The full directory layout is specified in [Pipeline Execution & Atomic Guarantees](pipeline.md#source-module-layout).
 
 ## Plugin Engine
 
@@ -81,27 +84,27 @@ and the user-facing surface in
   `manifest.v1`, `lifecycle.v1`, `changelog.v1`, `versioning.v1`
   (`crates/cutver-pdk/src/types.rs:9-15`). Capability and operation are coupled
   at the host in one `PluginCall`, so an impossible pairing cannot be expressed
-  (`src/plugin/types.rs:101-109`).
+  (`crates/cutver-core/src/plugin/types.rs:101-109`).
 - **Drivers and feature gate.** [Implemented] `PluginDriver` is one trait with
-  a WASM driver and a process driver (`src/plugin/driver.rs:1-20`). The process
+  a WASM driver and a process driver (`crates/cutver-core/src/plugin/driver.rs:1-20`). The process
   driver always compiles; the WASM driver and the `install`/`manage`/`registry`
   modules are gated behind the `plugins` Cargo feature, which is off in the
-  default build (`src/plugin.rs:5-13`, `Cargo.toml:40`). The `plugin`
+  default build (`crates/cutver-core/src/plugin.rs:5-13`, `Cargo.toml:40`). The `plugin`
   subcommand is declared in every build but hidden without the feature and
   fails closed with an actionable message (`src/cli/runner/plugin.rs:1-6`).
 - **Registry index and entry validation.** [Implemented] The index is an HTTPS
   base of `<name>.toml` entries; parsing validates every field and fails closed
   when the declared `name` disagrees with the requested file stem
-  (`src/plugin/registry/entry.rs:77-97`, `src/plugin/registry.rs:36-49`).
+  (`crates/cutver-core/src/plugin/registry/entry.rs:77-97`, `crates/cutver-core/src/plugin/registry.rs:36-49`).
 - **Two digest gates.** [Implemented] *Install time*: `apply_add` verifies the
   downloaded bytes against the registry `sha256` before the artifact is renamed
-  into the cache (`src/plugin/install/apply.rs:52-60`). *Load time*: the loader
+  into the cache (`crates/cutver-core/src/plugin/install/apply.rs:52-60`). *Load time*: the loader
   re-verifies the cached file against the `hash` in `cutver.toml`
-  (`src/plugin/driver/wasm.rs:171-183`). Each gate is skipped under exactly two
+  (`crates/cutver-core/src/plugin/driver/wasm.rs:171-183`). Each gate is skipped under exactly two
   conditions: the install-time gate is skipped whenever `apply_add` is not
   reached, which includes `plugin add --dry-run`; the load-time gate is skipped
   when the entry has no `hash` (`verify_sha256` returns `Ok(())` for `None`,
-  `src/plugin/driver/wasm.rs:93-96`).
+  `crates/cutver-core/src/plugin/driver/wasm.rs:93-96`).
 
 ## CLI Surface
 
@@ -109,7 +112,7 @@ and the user-facing surface in
 
 ## Declarative Surface & Manifests
 
-[Implemented] Configuration walks upward to find `cutver.toml` or accepts `-c <path>` (`src/config/discovery.rs`). Manifest editing dispatches across `cargo-package`, `json`, `pyproject`, `gradle`, `regex`, and `plugin` via `manifest::editor_for` (`src/manifest/dispatch.rs:11-73`). Specification keys, surgical-diff limits, and lockfile allowlists are owned by the [Configuration Reference](../reference/configuration.md) and [Manifest Editors](../reference/manifests.md).
+[Implemented] Configuration walks upward to find `cutver.toml` or accepts `-c <path>` (`crates/cutver-core/src/config/discovery.rs`). Manifest editing dispatches across `cargo-package`, `json`, `pyproject`, `gradle`, `regex`, and `plugin` via `manifest::editor_for` (`crates/cutver-core/src/manifest/dispatch.rs:11-73`). Specification keys, surgical-diff limits, and lockfile allowlists are owned by the [Configuration Reference](../reference/configuration.md) and [Manifest Editors](../reference/manifests.md).
 
 ## Evolution Roadmap
 
@@ -120,19 +123,19 @@ names what was searched for and not found.
 
 | Capability | Status | Evidence |
 | :--- | :--- | :--- |
-| Canonical `cutver.toml` | Implemented | `src/config/discovery.rs` |
-| Primary manifest (`primary = true`, `current_source`) | Implemented | `src/config/types.rs:71-77` |
-| Conventional Commits and `bump auto` | Implemented | `src/conventional/deduce.rs:51` |
-| Structured changelog categorization | Implemented | `src/changelog/render/body.rs:155-200` |
-| `post_bump` hook and `[publish]` hooks | Implemented | `src/bump/exec/hooks.rs:39`, `src/bump/exec/publish.rs:283` |
-| `cutver init` | Implemented | `src/init/scaffold/runner.rs:84` |
-| `cutver doctor` version and changelog checks | Implemented | `src/bump/exec/doctor.rs:15,39` |
+| Canonical `cutver.toml` | Implemented | `crates/cutver-core/src/config/discovery.rs` |
+| Primary manifest (`primary = true`, `current_source`) | Implemented | `crates/cutver-core/src/config/types.rs:71-77` |
+| Conventional Commits and `bump auto` | Implemented | `crates/cutver-core/src/conventional/deduce.rs:51` |
+| Structured changelog categorization | Implemented | `crates/cutver-core/src/changelog/render/body.rs:155-200` |
+| `post_bump` hook and `[publish]` hooks | Implemented | `crates/cutver-core/src/bump/exec/hooks.rs:39`, `crates/cutver-core/src/bump/exec/publish.rs:283` |
+| `cutver init` | Implemented | `crates/cutver-core/src/init/scaffold/runner.rs:84` |
+| `cutver doctor` version and changelog checks | Implemented | `crates/cutver-core/src/bump/exec/doctor.rs:15,39` |
 | `cutver doctor --fix` | Planned | No `--fix` flag exists; `doctor` runs version and changelog checks (`src/cli/args/commands.rs:50-54`). |
 | `glob` in `[[manifest]]` | Planned | No glob for manifest paths; the only glob is the plugin `manifest_match` (`src/cli/args/plugin.rs:45`). |
-| Cargo `[workspace.package]` / `version.workspace = true` | Planned | Unsupported; the editor reads and writes `package.version` only (`src/manifest/cargo_toml.rs:15,28`). |
+| Cargo `[workspace.package]` / `version.workspace = true` | Planned | Unsupported; the editor reads and writes `package.version` only (`crates/cutver-core/src/manifest/cargo_toml.rs:15,28`). |
 | Independent workspace mode (`--package`, path filtering) | Deferred | No `--package` flag and no independent release unit. The changelog does group commits per declared `package` identity ([configuration reference](../reference/configuration.md)), which reports history per package without changing what ships; the independent mode itself stays deferred, with reasons and a reopen condition in [ADR-0002](../adr/0002-shared-version-with-path-filtered-changelogs.md). |
 | Internal workspace dependency cascade | Planned | No code updates inter-manifest dependency constraints. |
-| Pre-release channels (`--channel`, promotion) | Implemented | `--channel <alpha\|beta\|rc\|stable>` on `bump` and `plan` (`src/cli/args/commands.rs:50,77`), where a version that already carries a prerelease is promoted by the same flag: one function decides both cases (`src/semver_bump.rs:77`), and a request that settles on the version the workspace already carries is reported as a no-op instead of a release (`src/bump/plan/resolve.rs:30`, `src/bump/exec/pipeline.rs:90`). The tree names the channel the run leaves and the one it lands on (`src/cli/tree.rs:48`). The name is decided in [ADR-0005](../adr/0005-prerelease-channel-supersedes-0004.md), which supersedes ADR-0004: the bare word "channel" is this ladder's, and the CI output channel keeps its qualifier. |
+| Pre-release channels (`--channel`, promotion) | Implemented | `--channel <alpha\|beta\|rc\|stable>` on `bump` and `plan` (`src/cli/args/commands.rs:50,77`), where a version that already carries a prerelease is promoted by the same flag: one function decides both cases (`crates/cutver-core/src/semver_bump.rs:77`), and a request that settles on the version the workspace already carries is reported as a no-op instead of a release (`crates/cutver-core/src/bump/plan/resolve.rs:30`, `crates/cutver-core/src/bump/exec/pipeline.rs:90`). The tree names the channel the run leaves and the one it lands on (`src/cli/tree.rs:48`). The name is decided in [ADR-0005](../adr/0005-prerelease-channel-supersedes-0004.md), which supersedes ADR-0004: the bare word "channel" is this ladder's, and the CI output channel keeps its qualifier. |
 | Pi release skill | Implemented | Shipped as `cutver-release` (planned as `release-creator`): drives `cutver bump` with a mandatory dry-run simulation and health checks (`.pi/skills/cutver-release/SKILL.md`). |
 
 No `[Planned]` row appears as a configuration key or an example above; those

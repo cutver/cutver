@@ -55,8 +55,8 @@ fn read_raw_commits(
     to_ref: &str,
     on_failure: GitHistoryFailure,
 ) -> Result<Vec<crate::git::RawCommit>, i32> {
-    let args = crate::git::log::range_args(from_tag, to_ref);
-    match crate::git::log::run_log_checked(root_dir, &args) {
+    let args = crate::git::range_args(from_tag, to_ref);
+    match crate::git::run_log_checked(root_dir, &args) {
         Ok(commits) => Ok(commits),
         Err(_) if on_failure == GitHistoryFailure::Degrade => Ok(Vec::new()),
         Err(err) => {

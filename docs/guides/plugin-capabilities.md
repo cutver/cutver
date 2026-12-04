@@ -18,7 +18,7 @@ author in any language can build the decoder from this page instead of from the 
 | `lifecycle.v1` | `on_post_release` | `PostReleasePayload` | any JSON value, discarded |
 
 The capability and the operation travel together in the envelope and are coupled by the host
-(`src/plugin/types.rs:90-123`); the payload and answer types are declared in `cutver-pdk`, one module per
+(`crates/cutver-core/src/plugin/types.rs:90-123`); the payload and answer types are declared in `cutver-pdk`, one module per
 capability. The envelope itself carries no permission channel and no field a plugin can use to name another
 capability.
 
@@ -115,9 +115,9 @@ to `write` is the whole new file content, not a diff.
 `commits` holds commit **messages**, not entries: this capability runs before the changelog context exists
 and receives no sha, type or author (`crates/cutver-pdk/src/versioning.rs:5-30`). `rationale` is carried
 into the bump description, but the string itself is not printed: the plugin path pins the level to `patch`
-with every count at zero (`src/bump/plan/resolve.rs:89-98`), and `BumpRationale::summary` only quotes its
+with every count at zero (`crates/cutver-core/src/bump/plan/resolve.rs:89-98`), and `BumpRationale::summary` only quotes its
 sample at `major` level, so what the tree shows is `patch (default - no breaking changes or features)`
-(`src/conventional/types.rs:63-77`).
+(`crates/cutver-core/src/conventional/types.rs:63-77`).
 
 ## `lifecycle.v1`
 
@@ -149,7 +149,7 @@ because the entry does not exist and inventing one is the failure mode the field
 (`crates/cutver-pdk/src/lifecycle.rs:50-70`).
 
 The two `on_post_*` answers are decoded as `serde_json::Value` and bound to nothing
-(`src/plugin/manager/core.rs:207-217`): any JSON value is accepted, including `null`, and none of it reaches
+(`crates/cutver-core/src/plugin/manager/core.rs:207-217`): any JSON value is accepted, including `null`, and none of it reaches
 the release. The `protocol` key is still checked in those answers like in any other.
 
 ## What this page does not cover

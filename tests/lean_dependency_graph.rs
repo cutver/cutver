@@ -27,6 +27,10 @@
 use std::path::PathBuf;
 
 const MANIFEST: &str = "Cargo.toml";
+/// The engine became its own package in ADR-0007, so the runtime gate and its `optional = true`
+/// declaration live here now. The root manifest is still read, but for the other half of the rule:
+/// the binary must forward the one switch instead of growing a second one.
+const ENGINE_MANIFEST: &str = "crates/cutver-core/Cargo.toml";
 const GATE: &str = "scripts/check.sh";
 const CI: &str = ".github/workflows/ci.yml";
 const RELEASE: &str = ".github/workflows/release.yml";
@@ -66,7 +70,7 @@ fn table<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
 
 #[test]
 fn no_feature_but_plugins_reaches_a_wasm_runtime() {
-    let manifest = repo_text(MANIFEST);
+    let manifest = repo_text(ENGINE_MANIFEST);
     let features = table(&manifest, "features");
     assert!(
         features.contains(&"default = []"),
@@ -100,9 +104,34 @@ fn no_feature_but_plugins_reaches_a_wasm_runtime() {
     );
 }
 
+/// One switch, two packages: the CLI owns the flag and the engine owns the dependency. A root
+/// `plugins` that stops forwarding, or that grows its own runtime, splits the gate in two and the
+/// lean build is only as lean as the weaker half.
+#[test]
+fn the_binary_forwards_the_engine_gate_instead_of_duplicating_it() {
+    let root = repo_text(MANIFEST);
+    let features = table(&root, "features");
+    let plugins = features
+        .iter()
+        .find_map(|line| line.strip_prefix("plugins ="))
+        .expect("the root must still declare `plugins`; the binary builds with --features plugins");
+    assert!(
+        plugins.contains("cutver-core/plugins"),
+        "the root `plugins` feature must forward to the engine, or `--features plugins` builds a CLI \
+         whose engine half is lean and inert; it reads {plugins:?}"
+    );
+    for forbidden in FORBIDDEN {
+        assert!(
+            !plugins.contains(forbidden),
+            "the root must not declare {forbidden} itself any more: the dependency lives in \
+             {ENGINE_MANIFEST} and a second declaration is a second gate; it reads {plugins:?}"
+        );
+    }
+}
+
 #[test]
 fn every_runtime_this_manifest_declares_is_optional() {
-    let manifest = repo_text(MANIFEST);
+    let manifest = repo_text(ENGINE_MANIFEST);
     let dependencies = table(&manifest, "dependencies");
     for declared in DECLARED {
         let declaration = dependencies

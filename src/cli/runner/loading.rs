@@ -1,7 +1,7 @@
 //! How the CLI loads a configuration, and where the warnings that load produces are rendered (#272,
 //! #438 S7).
 //!
-//! The engine's half is `src/warnings.rs`: it produces the sentence and owns the "report each one once"
+//! The engine's half is `crates/cutver-core/src/warnings.rs`: it produces the sentence and owns the "report each one once"
 //! rule, and it renders nothing. This module is the other half — one [`WarningSink`] per invocation,
 //! built here because the channels belong to the CLI layer, and one place where every load reports
 //! what the document it read still carries. The dependency arrow is `cli → warnings`, never back.

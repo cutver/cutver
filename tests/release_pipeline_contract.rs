@@ -959,7 +959,7 @@ fn the_release_carries_the_gate_verdicts_it_enforced() {
     );
 
     // A missing file is refused here rather than uploaded as nothing: `cutver publish` already fails
-    // closed on a declared gate it holds no verdict for (`src/bump/exec/guard.rs`), so an empty
+    // closed on a declared gate it holds no verdict for (`crates/cutver-core/src/bump/exec/guard.rs`), so an empty
     // directory at this point means the artifact download lost the files.
     let guard = script
         .find("if [ ! -e ")

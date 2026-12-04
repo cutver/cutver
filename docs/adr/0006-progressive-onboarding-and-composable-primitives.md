@@ -66,16 +66,16 @@ to be declared there too or `cargo test` fails as the bump preflight and no rele
 Neither is something a user can be expected to know.
 
 **Drift is real, and it lands late.** `guard::verify_gates` has one caller, `run_publish`
-(`src/bump/exec/publish.rs:179`). `bump --defer-publish` never consults it, so a `[gates] require`
+(`crates/cutver-core/src/bump/exec/publish.rs:179`). `bump --defer-publish` never consults it, so a `[gates] require`
 without the matching `cutver attest` step is not noticed during the bump: the refusal arrives in the
 publish job, after the bump branch was pushed.
 
 **The surface also teaches keys that do nothing.** `[project] name` is parsed and never read —
-`project_name` comes from the repository name (`src/changelog/context/assemble.rs:195`).
-`[version] strategy` is read only when it equals `"plugin"` (`src/bump/plan/resolve.rs:134`).
+`project_name` comes from the repository name (`crates/cutver-core/src/changelog/context/assemble.rs:195`).
+`[version] strategy` is read only when it equals `"plugin"` (`crates/cutver-core/src/bump/plan/resolve.rs:134`).
 `[plugins.<name>.config]` is parsed and the host does not deliver it
 ([#317](https://github.com/cutver/cutver/issues/317)). Under a full changelog template, four more keys
-are inert (`src/changelog/render/body.rs:105-139`). A smaller surface that still lists these teaches
+are inert (`crates/cutver-core/src/changelog/render/body.rs:105-139`). A smaller surface that still lists these teaches
 the wrong lesson.
 
 **The commands a composable onboarding would build on have no machine surface** (met after this record
@@ -103,7 +103,7 @@ Progressive disclosure is adopted, and it is split along the boundary above. Fou
    release guards. Nothing else is emitted until asked for, and that includes `[project]`: its only
    key is `name`, which rule 4 marked accepted-and-ignored, so a scaffold that emitted it would teach
    the very key the honesty pass just named. An existing `cutver.toml` is refused rather
-   than overwritten (`src/init/scaffold/runner.rs:16,137` already names `--update` and `--force`), and
+   than overwritten (`crates/cutver-core/src/init/scaffold/runner.rs:16,137` already names `--update` and `--force`), and
    the command gains `--dry-run` and `--json` — the machine surface landed in #404, the rehearsal after
    it — so the plan is readable before a
    file is written and the result is readable after. This resolves the direction that

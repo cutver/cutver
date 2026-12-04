@@ -63,7 +63,7 @@ fn feature_commit(fixture: &Fixture) {
 /// Run the real binary with the project as its working directory.
 ///
 /// `kind = "template"` resolves a relative `template` path against the process CWD
-/// (`src/manifest/dispatch.rs:72` hands the raw config string to `TemplateEditor`). Driving the
+/// (`crates/cutver-core/src/manifest/dispatch.rs:72` hands the raw config string to `TemplateEditor`). Driving the
 /// binary puts that CWD on the project, which is what a user has — and keeps these tests from
 /// mutating the test process's own CWD to fake it.
 fn run_cutver(fixture: &Fixture, args: &[&str]) -> std::process::Output {
@@ -325,7 +325,7 @@ fn an_absent_sink_is_removed_by_rollback_instead_of_recreated_empty() {
     let fixture = guard.fixture();
     write_fixture(fixture);
     // The lock makes `git stage` fail after the sink was written, so the drop guard rolls back.
-    // It is named by absolute path: the step's directory comes from `src/proc.rs::spawn_group` since
+    // It is named by absolute path: the step's directory comes from `crates/cutver-core/src/proc.rs::spawn_group` since
     // #295, so a relative `.git/index.lock` would resolve into the fixture rather than the caller's
     // directory — and naming it absolutely is what keeps this test independent of that, including in
     // a linked worktree, where `.git` is a file and `touch` fails instead of locking anything.

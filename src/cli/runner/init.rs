@@ -193,7 +193,7 @@ fn render_next_steps(out: &mut String) {
 
 /// The machine-readable result of `cutver init` (#404 S4).
 ///
-/// Field order is part of the contract, so the shape is a struct rather than a map; `src/contract.rs`
+/// Field order is part of the contract, so the shape is a struct rather than a map; `crates/cutver-core/src/contract.rs`
 /// owns the `schemaVersion` this object opens with. Both lists are ordered lists rather than maps: the
 /// configuration declares the manifests in the order reported, and the first is the source of truth a
 /// wrapper would otherwise have to guess.

@@ -1,10 +1,11 @@
-# `.github/` is deliberately NOT excluded here. `src/init/scaffold/templates.rs` embeds
-# `.github/templates/cutver/RELEASE.md` with `include_str!`, so that file is a compile-time input of
-# the builder stage. Excluding the whole directory broke three consecutive releases (#258).
-# The `!` line below is belt and braces, not the mechanism: a negation nested under an excluded
-# parent directory is not something to rely on.
+# Patterns here match the whole relative path and `*` does not cross a `/`, so `*.md` below only
+# removes the markdown at the repository root. `crates/cutver-core/src/init/scaffold/templates.rs`
+# embeds `crates/cutver-core/templates/RELEASE.md` with `include_str!`, and that file has to reach
+# the builder stage. The `!` line is belt and braces, not the mechanism: a negation nested under an
+# excluded parent directory is not something to rely on, which is the shape #258 paid for. When the
+# template lived under `.github/`, the same reasoning applied to `.github/templates/cutver/`.
 *.md
-!.github/templates/cutver/RELEASE.md
+!crates/cutver-core/templates/RELEASE.md
 target/
 .git/
 odd/

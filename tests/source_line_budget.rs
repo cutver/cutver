@@ -30,19 +30,19 @@ const CEILING: usize = 400;
 /// on that commit. Sorted by path, so a reviewer diffing this table sees one insertion or one deletion
 /// per file.
 const ALLOWLIST: [(&str, usize); 13] = [
-    ("src/changelog/context/tests.rs", 1308),
-    ("src/changelog/extract/tests.rs", 563),
-    ("src/changelog/render/tests.rs", 755),
+    ("crates/cutver-core/src/changelog/context/tests.rs", 1308),
+    ("crates/cutver-core/src/changelog/extract/tests.rs", 563),
+    ("crates/cutver-core/src/changelog/render/tests.rs", 755),
     ("src/cli/args/tests.rs", 738),
     ("src/cli/runner/tests.rs", 950),
-    ("src/config/discovery.rs", 467),
-    ("src/config/path.rs", 464),
-    ("src/config/types.rs", 661),
-    ("src/config/validation.rs", 636),
-    ("src/git/tests.rs", 1267),
-    ("src/plugin/manage/restore.rs", 408),
-    ("src/plugin/manage/update.rs", 405),
-    ("src/plugin/manager/tests.rs", 719),
+    ("crates/cutver-core/src/config/discovery.rs", 467),
+    ("crates/cutver-core/src/config/path.rs", 464),
+    ("crates/cutver-core/src/config/types.rs", 661),
+    ("crates/cutver-core/src/config/validation.rs", 636),
+    ("crates/cutver-core/src/git/tests.rs", 1267),
+    ("crates/cutver-core/src/plugin/manage/restore.rs", 408),
+    ("crates/cutver-core/src/plugin/manage/update.rs", 405),
+    ("crates/cutver-core/src/plugin/manager/tests.rs", 719),
 ];
 
 fn repo_root() -> PathBuf {

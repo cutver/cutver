@@ -24,8 +24,8 @@ contract, without turning `cutver` into an interpreter host that runs untrusted
 code with the user's full authority.
 
 - **Per-ecosystem drift.** Manifest editing is a `match` over kinds
-  (`src/manifest/dispatch.rs:11`); every new format is another core arm.
-- **Ordering.** `on_pre_bump` runs at `src/bump/exec/pipeline.rs:66`, before the
+  (`crates/cutver-core/src/manifest/dispatch.rs:11`); every new format is another core arm.
+- **Ordering.** `on_pre_bump` runs at `crates/cutver-core/src/bump/exec/pipeline.rs:66`, before the
   `MutationTransaction` is created at `:81`; `on_post_bump` at `:85` and
   `on_post_release` at `:100` must observe, not mutate, the release.
 - **Trust.** Third-party binary code must not inherit ambient filesystem,
@@ -52,8 +52,8 @@ Researched before choosing alternatives. Versions are the ones observed on
 | Option | Delivers / cannot express | Cost | Verdict |
 | :--- | :--- | :--- | :--- |
 | **Null case** — ship no plugin system; keep `[hooks]` and external subcommands only | Untyped shell hooks. Cannot express a manifest format, a version scheme, or a typed changelog renderer | No new module, no dependency | **rejected** — cannot make per-ecosystem formats adapters; reopen if every integration is expressible as a shell command with no structured result |
-| **WASM sandbox via Extism** (chosen) | Untrusted code behind host-controlled network, filesystem and env allowlists (`src/plugin/driver/wasm.rs:116-134`); one JSON envelope | Extism/Wasmtime dependency behind the `plugins` feature; WASI surface to reason about | **accepted** |
-| **Native process driver** | Scripts and `$PATH` binaries over the same envelope and closed capabilities (`src/plugin/driver/process.rs:91-110`) | Not sandboxed: runs with the caller's authority; timeout-bounded only | **accepted** — co-shipped second driver, not a rival |
+| **WASM sandbox via Extism** (chosen) | Untrusted code behind host-controlled network, filesystem and env allowlists (`crates/cutver-core/src/plugin/driver/wasm.rs:116-134`); one JSON envelope | Extism/Wasmtime dependency behind the `plugins` feature; WASI surface to reason about | **accepted** |
+| **Native process driver** | Scripts and `$PATH` binaries over the same envelope and closed capabilities (`crates/cutver-core/src/plugin/driver/process.rs:91-110`) | Not sandboxed: runs with the caller's authority; timeout-bounded only | **accepted** — co-shipped second driver, not a rival |
 | **Embedded scripting (Lua/Rhai)** | In-process scripting with no subprocess | New interpreter dependency in every build; host-embedding safety burden; no language-agnostic contract | **rejected** — cuts generality and adds a runtime; reopen if a built-in scripting surface is required |
 | **Out-of-process subcommands only** | Process isolation without a worker library | No capability/operation contract; no sandbox for untrusted code; no digest gate | **rejected** — cannot host untrusted plugins; reopen if plugins are trusted by construction |
 | **WASM Component Model** | Typed WIT interfaces instead of a JSON envelope | Wire-format migration under a pinned Extism 1.30 host; no current capability it unblocks | **dropped** — revisit if a second consumer needs typed interfaces or the host adopts components |
@@ -65,7 +65,7 @@ sandboxed WASM driver and a process driver — rather than a single runtime or a
 embedded interpreter. Cost: two drivers to maintain, a feature-gated host
 dependency, and a process driver that is *not* sandboxed; the sandbox guarantee
 is WASM-only. Residual risk: the registry index is an external HTTPS base
-(`src/plugin/registry/fetch.rs:18`) whose published content this RFC does not
+(`crates/cutver-core/src/plugin/registry/fetch.rs:18`) whose published content this RFC does not
 verify; the process driver runs arbitrary host binaries with the user's
 privileges.
 
@@ -74,10 +74,10 @@ privileges.
 The wire contract keeps the shape it was proposed with: one envelope carrying a
 coupled `(capability, operation)` pair and a capability-specific payload
 (`crates/cutver-pdk/src/invocation.rs:14-24`), constructed so an impossible
-pairing cannot be expressed (`src/plugin/types.rs:91-124`). One field was added
+pairing cannot be expressed (`crates/cutver-core/src/plugin/types.rs:91-124`). One field was added
 later, ahead of the pair: `protocol`, the envelope generation the host speaks
 (#369), which a plugin may echo in its answer. The domains are
-closed (`src/plugin/manager.rs:62,81,108,131,169`):
+closed (`crates/cutver-core/src/plugin/manager.rs:62,81,108,131,169`):
 
 | `capability` | `operation` |
 | :--- | :--- |
@@ -89,27 +89,27 @@ closed (`src/plugin/manager.rs:62,81,108,131,169`):
 Implementations, all present in this tree:
 
 - **One driver trait, two drivers.** `PluginDriver` with `name`/`invoke`
-  (`src/plugin/driver.rs:14-19`); `WasmDriver` exports a stable `invoke`
-  (`src/plugin/driver/wasm.rs:16`) and `ProcessDriver` speaks JSON over
-  stdin/stdout with a fail-closed timeout (`src/plugin/driver/process.rs:91-110`).
+  (`crates/cutver-core/src/plugin/driver.rs:14-19`); `WasmDriver` exports a stable `invoke`
+  (`crates/cutver-core/src/plugin/driver/wasm.rs:16`) and `ProcessDriver` speaks JSON over
+  stdin/stdout with a fail-closed timeout (`crates/cutver-core/src/plugin/driver/process.rs:91-110`).
 - **Feature gate.** `plugins` enables `dep:extism`, `dep:ureq`, `dep:sha2`
   (`Cargo.toml:40`); the WASM driver, install, manage and registry modules are
-  gated (`src/plugin.rs:5-11`). The `plugin` subcommand is declared in every
+  gated (`crates/cutver-core/src/plugin.rs:5-11`). The `plugin` subcommand is declared in every
   build but fails closed when the feature is off
   (`src/cli/runner/plugin.rs:41-52`); its flags live in
   `src/cli/args/plugin.rs:10-34`.
 - **Two digest gates.** Install time verifies downloaded bytes against the
-  registry `sha256` before the rename (`src/plugin/install/apply.rs:57`); load
+  registry `sha256` before the rename (`crates/cutver-core/src/plugin/install/apply.rs:57`); load
   time re-verifies the cached file against `hash`
-  (`src/plugin/driver/wasm.rs:93-96`), skipped only when `hash` is absent.
+  (`crates/cutver-core/src/plugin/driver/wasm.rs:93-96`), skipped only when `hash` is absent.
 - **Registry index.** HTTPS `<name>.toml` entries, fully validated, failing
   closed when the declared name disagrees with the file stem
-  (`src/plugin/registry/entry.rs:70,90-97`).
+  (`crates/cutver-core/src/plugin/registry/entry.rs:70,90-97`).
 - **Manifest dispatch.** `PluginManifestEditor` routes `read`/`write` through
-  the manager (`src/manifest/plugin.rs:25-56`), reachable from the kind dispatch
-  at `src/manifest/dispatch.rs:11`.
+  the manager (`crates/cutver-core/src/manifest/plugin.rs:25-56`), reachable from the kind dispatch
+  at `crates/cutver-core/src/manifest/dispatch.rs:11`.
 - **Lifecycle dispatch order.** `on_pre_bump` may reject and abort before any
-  write (`src/bump/exec/pipeline.rs:66`); `on_post_bump` fires after mutation,
+  write (`crates/cutver-core/src/bump/exec/pipeline.rs:66`); `on_post_bump` fires after mutation,
   before staging (`:85`); `on_post_release` fires after the tag (`:100`).
 
 ## 7. Incremental slices
@@ -119,17 +119,17 @@ Slices are ordered and independently verifiable; each names its own check.
 1. **Wire contract** — `cutver-pdk` types and the envelope; verified by the PDK
    round-trip tests (`crates/cutver-pdk/src/invocation.rs`).
 2. **Driver trait and process driver** — verified by the focused driver tests
-   (`src/plugin/driver/process.rs`).
+   (`crates/cutver-core/src/plugin/driver/process.rs`).
 3. **WASM driver and feature gate** — verified by the hermetic WAT fixture that
    proves the `invoke` export and an envelope round-trip end to end
    (`tests/wasm_plugin.rs:1-30`).
 4. **Manager and capability resolution** — verified by manager resolution tests
-   (`src/plugin/manager.rs:62-167`).
+   (`crates/cutver-core/src/plugin/manager.rs:62-167`).
 5. **Manifest, lifecycle, changelog and versioning adapters** — verified at the
-   pipeline dispatch sites (`src/bump/exec/pipeline.rs:66,85,100`).
+   pipeline dispatch sites (`crates/cutver-core/src/bump/exec/pipeline.rs:66,85,100`).
 6. **Install, registry and digest gates** — verified by the install and registry
-   integration tests (`src/plugin/install/apply.rs:57`;
-   `src/plugin/registry/entry.rs:70`).
+   integration tests (`crates/cutver-core/src/plugin/install/apply.rs:57`;
+   `crates/cutver-core/src/plugin/registry/entry.rs:70`).
 
 ## 8. Non-goals and residual
 

@@ -306,7 +306,7 @@ pub fn is_iso_date(date: &str) -> bool {
 
 /// The keys the release context carries on `cutver changelog latest|show --json`.
 ///
-/// Source of truth: `ReleaseContext`'s hand-written `Serialize` (`src/changelog/context/release.rs`),
+/// Source of truth: `ReleaseContext`'s hand-written `Serialize` (`crates/cutver-core/src/changelog/context/release.rs`),
 /// which registers every key, and the page that enumerates them,
 /// `docs/internals/machine-contract-surfaces.md` § `changelog latest --json`
 /// (`tests/changelog_context_docs.rs` keeps the two in step, in both directions).

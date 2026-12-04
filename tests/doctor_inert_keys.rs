@@ -181,7 +181,7 @@ fn two_inert_spellings_and_a_rename_are_three_warnings_naming_their_own_key() {
     );
 }
 
-/// No false warning: `"plugin"` is the one value any code reads (`src/bump/plan/resolve.rs:134`),
+/// No false warning: `"plugin"` is the one value any code reads (`crates/cutver-core/src/bump/plan/resolve.rs:134`),
 /// and a document with no `[project]` table has no `name` to warn about.
 #[test]
 fn a_strategy_the_host_honours_and_an_absent_project_table_warn_about_neither() {

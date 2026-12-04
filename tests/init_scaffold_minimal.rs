@@ -10,7 +10,7 @@
 //! `[version] current_source` to point at one.
 //!
 //! Cross-platform on purpose. The shape of the generated file used to be pinned only in
-//! `src/init/scaffold/tests.rs` and `tests/e2e_init.rs`, and the second is `#![cfg(unix)]`: nothing
+//! `crates/cutver-core/src/init/scaffold/tests.rs` and `tests/e2e_init.rs`, and the second is `#![cfg(unix)]`: nothing
 //! executed the contract on a Windows host. This file spawns the real binary, so it runs everywhere.
 
 mod common;

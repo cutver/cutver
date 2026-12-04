@@ -7,7 +7,7 @@
 //!
 //! The `regex` manifest is the one that rots silently. `RegexEditor::read_version` parses capture
 //! group 1 and falls back to the whole match only when the pattern has no group at all
-//! (`src/manifest/regex.rs:20-27`), so a pattern without a group hands `VERSION="1.4.2"` to the SemVer
+//! (`crates/cutver-core/src/manifest/regex.rs:20-27`), so a pattern without a group hands `VERSION="1.4.2"` to the SemVer
 //! parser and fails with `invalid version string` — the old documentation example did exactly that.
 //! These tests read the version through the same editor the release pipeline builds, so the documented
 //! contract is executed rather than described.

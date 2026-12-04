@@ -7,7 +7,7 @@
 //! stream of the real binary; this file proves which bytes they are.
 //!
 //! The last test is the freshness rule for the first-run advice, which used to live in
-//! `src/init/scaffold/tests.rs`: the sentences are the channel's business now, so the check moved
+//! `crates/cutver-core/src/init/scaffold/tests.rs`: the sentences are the channel's business now, so the check moved
 //! with them.
 
 use std::path::PathBuf;

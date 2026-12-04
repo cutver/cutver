@@ -152,7 +152,7 @@ fn doctor_json_carries_the_state_of_every_declared_grant() {
 #[test]
 fn no_construction_path_resolves_the_declared_grants() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let manager = root.join("src/plugin/manager");
+    let manager = root.join("crates/cutver-core/src/plugin/manager");
 
     let mut scanned = 0;
     for entry in std::fs::read_dir(&manager).expect("the manager module is readable") {
@@ -177,12 +177,13 @@ fn no_construction_path_resolves_the_declared_grants() {
         manager.display()
     );
 
-    let process = std::fs::read_to_string(root.join("src/plugin/driver/process.rs")).expect("readable");
+    let process =
+        std::fs::read_to_string(root.join("crates/cutver-core/src/plugin/driver/process.rs")).expect("readable");
     assert!(
         process.contains(".grants.resolve("),
         "the process driver resolves the declared grants when it builds the child command"
     );
-    let wasm = std::fs::read_to_string(root.join("src/plugin/driver/wasm.rs")).expect("readable");
+    let wasm = std::fs::read_to_string(root.join("crates/cutver-core/src/plugin/driver/wasm.rs")).expect("readable");
     assert!(
         wasm.contains("grants.resolve("),
         "the WASM driver resolves them at instantiation, which is its invocation boundary"

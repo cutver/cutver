@@ -16,7 +16,7 @@ release for the tag `cutver` just created. It declares two slots (`cutver.toml:7
 | Slot | When it runs here | What it does |
 | :--- | :--- | :--- |
 | `on_pre_bump` | After preflight, before any manifest or changelog byte is written ([plugin overview](plugin-overview.md):46). | Checks the token and looks for a tag collision against the API; the `--dry-run` rehearsal exercises it. |
-| `on_post_release` | Last step of `cutver publish`, after the tag exists and `[publish].commands` ran ([plugin overview](plugin-overview.md):48; `src/bump/exec/publish.rs:253`). | Creates the release **as a draft** from the notes and title it was handed (`cutver.toml:84-89`). |
+| `on_post_release` | Last step of `cutver publish`, after the tag exists and `[publish].commands` ran ([plugin overview](plugin-overview.md):48; `crates/cutver-core/src/bump/exec/publish.rs:253`). | Creates the release **as a draft** from the notes and title it was handed (`cutver.toml:84-89`). |
 
 Two consequences everything else depends on:
 
@@ -49,7 +49,7 @@ Every key above, and what depends on it (`cutver.toml:66-91`):
 
 | Key | Value here | What depends on it |
 | :--- | :--- | :--- |
-| `runtime` | `wasm` | The load-time digest gate is the WASM path: a declared `hash` is re-verified on every load (`src/plugin/driver/wasm.rs`, `verify_sha256`). |
+| `runtime` | `wasm` | The load-time digest gate is the WASM path: a declared `hash` is re-verified on every load (`crates/cutver-core/src/plugin/driver/wasm.rs`, `verify_sha256`). |
 | `source` + `hash` | `github-publish-0.2.1.wasm` and its SHA-256 | One pin, in one file. The workflow hydrates it with `cutver plugin restore` and never names a version of its own (`tests/release_pipeline_contract.rs`, `workflow_restores_the_declared_plugins_instead_of_pinning_them_again`). |
 | `capabilities` | `["lifecycle.v1"]` | Lifecycle events only reach a plugin that declares this capability (`tests/release_pipeline_contract.rs`, `declared_capability_events_and_permissions_are_the_ones_the_host_uses`). |
 | `events` | both slots | A non-empty `events` list is exactly the set of slots dispatched to the plugin ([plugin overview](plugin-overview.md):52). |
@@ -110,10 +110,10 @@ Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_
 
 | What is wrong | What you see | What is left behind |
 | :--- | :--- | :--- |
-| The build has no plugin runtime | `this build of cutver was compiled without the 'plugins' feature, so it cannot load WASM plugin 'github-publish'` (`src/plugin/error.rs:25`, raised at `src/plugin/manager/factory.rs`) | Nothing: `bump` fails closed on the declaration (`cutver.toml:67-69`). Both releasing jobs build with `--features plugins` for this reason (`Build the CLI from this commit` and `Build the CLI from the release commit` in `release.yml`). |
-| The artifact is not in the cache | `failed to read WASM artifact 'github-publish-0.2.1.wasm': …` (`src/plugin/driver/wasm.rs:285`) | Nothing: the driver is created before any slot runs. The step that prevents it is `Restore the declared plugin artifacts` in `release.yml`. |
-| The cached bytes are not the pinned build | `failed integrity check: expected hash … got …` (`src/plugin/driver/wasm.rs`, `verify_sha256`; `src/plugin/error.rs:109`) | Nothing. The pin is one file: moving it is a release-configuration change, not a retry. |
-| A declared `permissions.env` key is unset | `plugin 'github-publish' declares the environment grant 'GITHUB_TOKEN', but cutver cannot read …` (`src/plugin/error.rs:134`) | Nothing: it fails when the slot invokes the plugin, before the plugin runs, and no release is created. Both releasing steps (`Release (bump only)` and `Publish the release` in `release.yml`) export both keys. Commands that never invoke the plugin — `cutver doctor`, `cutver plugin restore` — run without them (#300). |
+| The build has no plugin runtime | `this build of cutver was compiled without the 'plugins' feature, so it cannot load WASM plugin 'github-publish'` (`crates/cutver-core/src/plugin/error.rs:25`, raised at `crates/cutver-core/src/plugin/manager/factory.rs`) | Nothing: `bump` fails closed on the declaration (`cutver.toml:67-69`). Both releasing jobs build with `--features plugins` for this reason (`Build the CLI from this commit` and `Build the CLI from the release commit` in `release.yml`). |
+| The artifact is not in the cache | `failed to read WASM artifact 'github-publish-0.2.1.wasm': …` (`crates/cutver-core/src/plugin/driver/wasm.rs:285`) | Nothing: the driver is created before any slot runs. The step that prevents it is `Restore the declared plugin artifacts` in `release.yml`. |
+| The cached bytes are not the pinned build | `failed integrity check: expected hash … got …` (`crates/cutver-core/src/plugin/driver/wasm.rs`, `verify_sha256`; `crates/cutver-core/src/plugin/error.rs:109`) | Nothing. The pin is one file: moving it is a release-configuration change, not a retry. |
+| A declared `permissions.env` key is unset | `plugin 'github-publish' declares the environment grant 'GITHUB_TOKEN', but cutver cannot read …` (`crates/cutver-core/src/plugin/error.rs:134`) | Nothing: it fails when the slot invokes the plugin, before the plugin runs, and no release is created. Both releasing steps (`Release (bump only)` and `Publish the release` in `release.yml`) export both keys. Commands that never invoke the plugin — `cutver doctor`, `cutver plugin restore` — run without them (#300). |
 | No notes reached the plugin | `cutver publish` refuses an empty stream before creating the tag (`Publish the release` in `release.yml`), and the plugin itself fails closed when the host sends none | The tag is not created, so nothing needs undoing. |
 | The plugin never created its draft | The upload guard in `Upload binaries into the draft release` stops the job and says to check that `cutver publish` ran on the plugin-enabled build and that `on_post_release` succeeded | The tag and the crate exist; the release does not. The guard never creates a release to cover for the plugin. |
 
@@ -125,8 +125,8 @@ Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_
   is not observable from here, so this page does not name one.
 - **Where the plugin lives.** It is not built in this repository: `crates/` holds the guest SDK
   (`cutver-pdk`) and `src/plugin` is the host. The artifact arrives from the Cutver registry index
-  (`src/plugin/registry/fetch.rs:18`), and `cutver plugin info github-publish` prints that entry's
-  repository, tier, capabilities and releases (`src/plugin/registry/info.rs:18-20,38-40`). That entry
+  (`crates/cutver-core/src/plugin/registry/fetch.rs:18`), and `cutver plugin info github-publish` prints that entry's
+  repository, tier, capabilities and releases (`crates/cutver-core/src/plugin/registry/info.rs:18-20,38-40`). That entry
   is where the plugin's source and its own documentation live.
 - **Whether the plugin's behaviour matches this page.** Every claim above is about this repository's
   declaration and workflow, pinned by contract tests that read those two files.

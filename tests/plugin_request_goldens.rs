@@ -22,8 +22,10 @@
 //!   supervisor's write — does not, and that is the gap only a real child closes.
 //! - **Pinned here, by digest**: the sha256 of each request, so the `cutver/plugins`
 //!   repository can reconcile its decoder with one `sha256sum` instead of a byte
-//!   diff. It runs only under `--features plugins`, because `sha2` enters the
-//!   build with that feature; the byte assertions above run everywhere.
+//!   diff. It runs only under `--features plugins`, because the digest half has
+//!   nothing to pin without the wire format that feature compiles; the byte
+//!   assertions above run everywhere. `sha2` is a dev-dependency of this package
+//!   since the engine moved (ADR-0007), so the digest costs no shipped dependency.
 //! - **Not pinned here**: the byte count a child actually receives — the fixture
 //!   suite that spawns a plugin and parses a real request covers that half — and
 //!   the *values* production computes (a real commit list, a real `CHANGELOG.md`),
@@ -126,8 +128,8 @@ fn goldens() -> Vec<Golden> {
 /// The values obey the invariants production keeps, because a golden that says
 /// `"is_prerelease": true` beside `"version": "1.2.0"` teaches the wrong thing
 /// even though it pins the shape: the host derives the flag from the version
-/// (`src/changelog/context/assemble.rs`), and it sends the full 40-character sha
-/// (`src/git/log/range.rs`), not a short one.
+/// (`crates/cutver-core/src/changelog/context/assemble.rs`), and it sends the full 40-character sha
+/// (`crates/cutver-core/src/git/log/range.rs`), not a short one.
 fn changelog_render(call: PluginCall) -> PluginInvocation {
     let request = ChangelogRenderRequest {
         root_dir: "/workspace".to_string(),

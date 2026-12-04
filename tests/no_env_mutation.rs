@@ -8,7 +8,7 @@
 //! of the same commit (#344) — the value was dropped, not stale, and a suite that fails one run in
 //! N teaches re-running instead of reading.
 //!
-//! The scope is the whole crate (#352), not `src/plugin/**` (#344): the writers #344 left behind
+//! The scope is the whole crate (#352), not `crates/cutver-core/src/plugin/**` (#344): the writers #344 left behind
 //! lived in `src/cli` and `src/changelog`, and a pin that only watches the module a bug was found
 //! in watches the bug, not the class. Every reader is still a boundary and keeps reading the real
 //! environment; what moved is the value a test controls: `env_grants_from_lookup`,
@@ -104,14 +104,20 @@ fn scan(root: &Path) -> (usize, Vec<Finding>) {
 
 #[test]
 fn no_source_mutates_the_process_environment() {
-    let root = repo_root().join("src");
-    let (scanned, findings) = scan(&root);
+    let roots = source_roots();
+    let mut scanned = 0;
+    let mut findings = Vec::new();
+    for root in &roots {
+        let (count, found) = scan(root);
+        scanned += count;
+        findings.extend(found);
+    }
 
+    let walked: Vec<String> = roots.iter().map(|root| root.display().to_string()).collect();
     assert!(
         scanned >= MINIMUM_SCANNED,
-        "the walk must reach the crate sources; it scanned {scanned} files under {}, so it proves \
-         nothing (#352)",
-        root.display()
+        "the walk must reach `src/` and every crate's `src`; it scanned {scanned} files under 
+         {walked:?}, so it proves nothing (#352)"
     );
     let found: Vec<String> = findings.iter().map(ToString::to_string).collect();
     assert!(
@@ -157,4 +163,21 @@ fn the_scan_catches_a_planted_occurrence() {
         found[0].ends_with("planted.rs:3 contains `set_var`"),
         "the finding must name the file and the line: {found:?}"
     );
+}
+
+/// `src/` and every `crates/*/src`, sorted: the engine lives in `crates/cutver-core` now (ADR-0007),
+/// so a walk that stops at `src/` scans the CLI layer and calls it the crate.
+fn source_roots() -> Vec<PathBuf> {
+    let mut roots = vec![repo_root().join("src")];
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
+        return roots;
+    };
+    let mut members: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("src"))
+        .filter(|root| root.is_dir())
+        .collect();
+    members.sort();
+    roots.extend(members);
+    roots
 }

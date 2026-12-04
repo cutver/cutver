@@ -4,7 +4,7 @@
 > whether it reads the schema it was written for instead of silently misreading a field. Human output
 > is unaffected: this page is the contract for `--json`, `--report` and their exit codes.
 
-The rule is one key, in one place (`src/contract.rs`):
+The rule is one key, in one place (`crates/cutver-core/src/contract.rs`):
 
 ```json
 {"schemaVersion": 1, "…": "the surface's own keys, in their documented order"}

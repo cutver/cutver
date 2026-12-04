@@ -29,12 +29,32 @@ fn repo_relative(path: &Path) -> String {
         .join("/")
 }
 
-/// Every `src/**/*.rs` file, sorted by path, with its text normalised to `\n`.
+/// Every `src/**/*.rs` and `crates/*/src/**/*.rs` file, sorted by path, with its text normalised to
+/// `\n`. The crate roots are walked for the same reason the ceiling walks them: the engine lives in
+/// `crates/cutver-core` now, and a ratchet that stops at `src/` would keep passing while never
+/// reading the code it is about.
 fn source_files() -> Vec<(String, String)> {
     let mut found = Vec::new();
     collect_sources(&repo_root().join("src"), &mut found);
+    for root in crate_source_roots() {
+        collect_sources(&root, &mut found);
+    }
     found.sort_by(|left, right| left.0.cmp(&right.0));
     found
+}
+
+/// `crates/*/src`, sorted.
+fn crate_source_roots() -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
+        return Vec::new();
+    };
+    let mut roots: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("src"))
+        .filter(|root| root.is_dir())
+        .collect();
+    roots.sort();
+    roots
 }
 
 fn collect_sources(dir: &Path, found: &mut Vec<(String, String)>) {
@@ -59,7 +79,7 @@ fn is_cli_layer(name: &str) -> bool {
 }
 
 /// Code lines only. A doc comment that *names* the CLI layer is documentation, not a dependency:
-/// `src/plugin/diag.rs` and `src/changelog/render/body.rs` both explain a boundary in prose, and
+/// `crates/cutver-core/src/plugin/diag.rs` and `crates/cutver-core/src/changelog/render/body.rs` both explain a boundary in prose, and
 /// counting prose as coupling would push the next author to delete the explanation.
 fn code_lines(text: &str) -> impl Iterator<Item = &str> {
     text.lines().filter(|line| {
@@ -106,7 +126,7 @@ fn recorded_edge(name: &str) -> Option<usize> {
 /// S5: a new edge from the engine into the CLI layer is a design regression, not a style question.
 /// The list tightens in both directions: a new file fails, a file that grows fails, and a file that
 /// no longer needs its entry fails until the entry is deleted. There is nothing left to grow from:
-/// every former edge now takes a value the CLI passes in, and `src/warnings.rs` takes a sink.
+/// every former edge now takes a value the CLI passes in, and `crates/cutver-core/src/warnings.rs` takes a sink.
 #[test]
 fn the_domain_layers_reach_into_the_cli_only_where_recorded() {
     let mut crept: Vec<String> = Vec::new();
@@ -157,15 +177,15 @@ fn the_domain_layers_reach_into_the_cli_only_where_recorded() {
 /// `docs/internals/machine-contract.md` promises cannot happen.
 #[test]
 fn the_machine_contract_has_one_home() {
-    let contract = repo_root().join("src/contract.rs");
+    let contract = repo_root().join("crates/cutver-core/src/contract.rs");
     assert!(
         contract.is_file(),
-        "`src/contract.rs` must own `SCHEMA_VERSION` and `Versioned`: the engine, not the CLI layer, \
+        "`crates/cutver-core/src/contract.rs` must own `SCHEMA_VERSION` and `Versioned`: the engine, not the CLI layer, \
          is what every JSON surface shares"
     );
     // The legacy path survives as a *forward*, because a published crate may not delete a public
     // path without an additive alternative (Pillar IV.2). A forward is not a second authority: the
-    // number is declared once, in `src/contract.rs`, and this file only re-exports it.
+    // number is declared once, in `crates/cutver-core/src/contract.rs`, and this file only re-exports it.
     let forward = std::fs::read_to_string(repo_root().join("src/cli/json.rs")).unwrap_or_default();
     assert!(
         forward.contains("pub use crate::contract::"),

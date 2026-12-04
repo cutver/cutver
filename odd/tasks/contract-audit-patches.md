@@ -39,3 +39,25 @@ contract must end with every clause classified, and no new check may be born red
 - **L12** (verification, A5): `cargo test` → **exit 0, 86 test binaries, 619 passed, 0 failed**. `tests/freeze_scope_list.rs` grew from 4 to 9 tests, `tests/source_line_budget.rs` from 4 to 8, and every new check was observed RED before it was green. `CONTRACT.md` is 338 lines, still exempt by name from its own 200-line ceiling with the reason recorded in `EXEMPT`. Nothing in `src/` or `crates/` was touched.
 - **L13** (review slices): the branch is **691 authored lines across 4 commits** past `origin/main`, above the ~400-line target, so the boundary is recorded here as the contract asks. **Slice 1** (`c089524`) — the classification machinery: `CONTRACT.md`'s limits rows and classification table plus `tests/freeze_scope_list.rs`. **Slice 2** (`99eb9f9`) — budgets made real: `tests/source_line_budget.rs` and the four stale `CONTRACT.md:<line>` citations replaced by clause names in `ci_workflow_contract.rs`, `gate_mutators.rs` and `plugin_process_cwd.rs`. **Slice 3** (`ceae24c`) — the two task records. **Slice 4** (`e7820f8`) — the suite-ceiling scope defect from L14. Slices 1 and 2 build in either order; 3 and 4 depend on 1. Chaining is available if the reviewer wants smaller units, and the maintainer chose one pull request, #460.
 - **L14** (defect in the delivered row, found by a second session and verified here): the 500-line row promised a ceiling over "integration suites" while the walk matched only the `e2e_` prefix, and `tests/freeze_scope_list.rs` is 687 lines — an integration file outside it. Fixed by naming the object rather than by widening the walk: the row and the bullet now say `tests/e2e_*` **domain** suites, the test is renamed `no_domain_suite_climbs_over_the_ceiling`, and the exemption is written where the check reads it, with its reason (it pins this document instead of exercising a domain through the CLI). Widening the walk to every file under `tests/` remains the maintainer's decision about what the rule is for, and the contract now says so instead of implying it.
+- **L15** (process defect, corrected in `98ce7c5`): the first CI run on this branch failed at the `Format` step, which lives *inside* the `Test (ubuntu-latest)` job, so the gate reported `test=failure` with no test failing. An unformatted `.then(|| …)` closure in `tests/source_line_budget.rs` was the whole cause. The lesson is recorded because it will repeat otherwise: running `cargo test` locally is not "the suite is green" — the contract's own gates include `cargo fmt --all -- --check` and `clippy -D warnings`, and both belong in the local pass.
+
+## Handover
+
+State at close: branch `docs/contract-classification`, head `98ce7c5`, working tree clean, pull request
+#460 open against `origin/main` (`1b555cf`). CI run **47297356069** was still in progress; run
+**47296110037** is the previous failure and its log is the record of L15.
+
+To resume, in this order:
+
+1. `gh run view 47297356069 --log-failed` if the CI watch reports red — the only diagnosed cause is
+   already fixed, so a new failure is new information.
+2. **A6, blocked**: the seven `expect()` sites and the five functions over 100 lines in `cutver-core`
+   are the debt behind III.2's `Target`. It waits for the in-flight edits to
+   `crates/cutver-core/src/bump/exec/publish.rs` and `publish/resume.rs`; when they land, take the count
+   to zero, add `clippy.toml` with `allow-unwrap-in-tests`, add the `[lints.clippy]` denials, and flip
+   III.2 to `Enforced` in that same change.
+3. **One decision left open**, deliberately: whether the 500-line ceiling should reach every file under
+   `tests/` instead of the `e2e_*` domain suites. That changes what the rule is for and needs an
+   allowance for `tests/freeze_scope_list.rs` (687 lines) if the answer is yes.
+4. Local pass before any new commit on this branch: `cargo fmt --all -- --check`, `cargo clippy
+   --all-targets -- -D warnings`, `cargo test`.

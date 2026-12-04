@@ -4,6 +4,12 @@
 //! compiling `clap`. Every module is re-exported here, under the path it had before the move, so
 //! `cutver::bump::plan` keeps resolving and no published path disappears. The re-export is the whole
 //! content of this file on purpose: anything that grows here belongs in the engine or in `cli`.
+//!
+//! A module the engine *adds* after `cutver-core 0.1.0` is not forwarded here yet, and that is the
+//! publication order, not an oversight: `cargo publish` resolves the engine from the registry, so
+//! forwarding a symbol the published engine does not have makes the binary's own tarball
+//! uncompilable (`Publish dry-run` says so by name). `cutver_core::policy` is such a module — it
+//! joins these lines in the slice that publishes the engine version carrying it.
 
 pub use cutver_core::atomic;
 pub use cutver_core::bump;

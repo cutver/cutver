@@ -1,9 +1,10 @@
 name: Contract debt
 description: A rule the contract declares that nothing enforces, a number nobody checks, or a documented fact that stopped being true.
 title: "[contract-debt]: "
-# The closest existing label: a declaration nothing executes is something not working. The four cases
-# below were all found by reading, which is the habit this form exists to make cheap.
-labels: ["bug"]
+# A label of its own: under `bug` a declaration nothing checks was indistinguishable from a functional
+# defect in the issue list, and the two are triaged differently — this one ends in a check, not a fix.
+# The four cases below were all found by reading, which is the habit this form exists to make cheap.
+labels: ["contract-debt"]
 body:
   - type: markdown
     attributes:
@@ -36,6 +37,14 @@ body:
     attributes:
       label: What you observed instead
       description: The command you ran and what it printed, the file you read and what it showed, or how you established that nothing runs the rule. "I could not find a check" is a finding — say where you looked, so the next reader does not repeat the search.
+    validations:
+      required: true
+
+  - type: textarea
+    id: keep
+    attributes:
+      label: Why the clause should stay
+      description: What breaks, or what becomes silently permitted, when the sentence is deleted instead of gaining a check. Deleting the rule is the cheapest answer to contract debt and the one answer this form exists to make expensive — two of the four cases above would have passed by removing the promise they broke.
     validations:
       required: true
 

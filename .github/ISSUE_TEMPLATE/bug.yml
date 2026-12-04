@@ -19,6 +19,12 @@ body:
         Paste the whole report below, including the parts that look fine. What the command checks is
         [documented with the rest of the diagnostics](https://github.com/cutver/cutver/blob/main/docs/reference/cli-tools.md).
 
+        **Not for a vulnerability.** If the defect lets cutver write the wrong tag, push a release that
+        should not exist, or read a file it was not granted, that report goes to
+        [the private advisory form](https://github.com/cutver/cutver/security/advisories/new) instead of
+        this one. A public issue is the disclosure that form exists to prevent, and a reporter who lands
+        here first is the one case where the wrong link costs more than the round trip.
+
   - type: textarea
     id: happened
     attributes:
@@ -49,6 +55,33 @@ body:
         1. git init, one commit, a Cargo.toml at 0.1.0
         2. cutver bump auto --dry-run
         3. prints ... instead of ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: blamed
+    attributes:
+      label: Why you think this is cutver and not the repository's configuration
+      description: The reasoning that moved the suspicion to the tool — a config that works in another repository, a second checkout where it does not reproduce, a page that promises the behaviour. "I am not sure, these are the two candidates" is a useful answer; it is a lead, and fixing the wrong side of this line costs more than asking.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: workflow
+    attributes:
+      label: The command this belongs to
+      description: The command you ran, not the one whose code looks closest. Triage splits by entry point, and a report filed under the wrong one waits for the wrong reader.
+      options:
+        - init
+        - bump
+        - plan
+        - publish
+        - attest
+        - doctor
+        - changelog
+        - open
+        - plugin
+        - cross-cutting (more than one of those)
     validations:
       required: true
 

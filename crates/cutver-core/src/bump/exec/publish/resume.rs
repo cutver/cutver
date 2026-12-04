@@ -18,6 +18,7 @@ use crate::bump::exec::guard;
 use crate::config::Config;
 use crate::config::gates::{self, GateName};
 use crate::git;
+use crate::policy::{self, Policy, PolicyVerdict};
 
 use super::PublishRequest;
 
@@ -26,6 +27,33 @@ const REMOTE: &str = "origin";
 
 /// The gate name that attests `[publish] commands` entry `index`, which is 1-based (D4).
 const COMMAND_GATE_PREFIX: &str = "publish-";
+
+/// The `Where:` clause the tag and the command preconditions share.
+const RESUME_SITE: &str = "`cutver publish --resume` preconditions, before the tag, the pushes and the \
+                          publish commands";
+
+/// The refusal for `cutver publish --resume` without `--commit` (D5).
+///
+/// Pure, and answered before anything is read: `--commit` is what names the release a resume
+/// continues, so without it the invocation could only be a plain publish wearing the opposite flag.
+pub(super) fn require_commit() -> Error {
+    let verdict = PolicyVerdict::refused(
+        Policy::ResumeNeedsCommit,
+        "`cutver publish --resume` requires `--commit`: a resume cannot re-identify the release it \
+         continues",
+    )
+    .with_site(
+        "`cutver publish --resume` preconditions, before the clean-tree check and before the tag, the \
+         pushes and the publish commands",
+    )
+    .with_fix(
+        "pass the release commit an earlier run left behind (`--commit $(git rev-parse HEAD)`). Nothing \
+         persists a run record, so `--commit` is the only thing a resume can compare HEAD, the tag and \
+         the attestations against; without it the invocation would be a plain publish, which is `cutver \
+         publish --tag <tag>` with no `--resume`. Nothing was written, tagged, pushed or executed.",
+    );
+    policy::checked(&verdict, Error::ResumeNeedsCommit)
+}
 
 /// Everything a resume needs the repository to agree with before it repeats a single step.
 pub(super) fn require_evidence(config: &Config, request: &PublishRequest, commit: &str) -> Result<(), Error> {
@@ -59,12 +87,29 @@ fn same_commit(tag: &str, found: &str, expected: &str, actual: String) -> Result
     if actual.eq_ignore_ascii_case(expected) {
         return Ok(());
     }
-    Err(Error::ResumeTagElsewhere {
-        tag: tag.to_string(),
-        found: found.to_string(),
-        expected: expected.to_string(),
-        actual,
-    })
+    let verdict = PolicyVerdict::refused(
+        Policy::ResumeTag,
+        format!(
+            "`cutver publish --resume` cannot continue release '{tag}': the tag points at {actual} \
+             {found}, not at the release commit {expected}"
+        ),
+    )
+    .with_site(RESUME_SITE)
+    .with_fix(format!(
+        "a tag naming another commit is a different release, so repeating a step over it would rewrite \
+         something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then \
+         either point the tag back at {expected} (`git tag -f -a {tag} {expected}`) if this release cut \
+         it, or publish the release {actual} belongs to. Nothing was written, pushed or executed."
+    ));
+    Err(policy::checked(
+        &verdict,
+        Error::ResumeTagElsewhere {
+            tag: tag.to_string(),
+            found: found.to_string(),
+            expected: expected.to_string(),
+            actual,
+        },
+    ))
 }
 
 /// One `publish-<i>` attestation per `[publish] commands` entry, in declaration order (D4).
@@ -78,13 +123,34 @@ fn require_publish_commands(config: &Config, commit: &str) -> Result<(), Error> 
         if attested.is_some_and(|attested| attested.conclusion.passed()) {
             continue;
         }
-        return Err(Error::ResumePublishCommandUnattested {
-            index,
-            command: config.publish.commands[index - 1].clone(),
-            gate: gate.to_string(),
-            commit: commit.to_string(),
-            path: gates::relative(config, &gates::path_of(config, &gate)),
-        });
+        let command = config.publish.commands[index - 1].clone();
+        let path = gates::relative(config, &gates::path_of(config, &gate));
+        let verdict = PolicyVerdict::refused(
+            Policy::ResumeCommand,
+            format!(
+                "`cutver publish --resume` will not repeat `[publish] commands` entry {index} \
+                 ('{command}'): the gate channel holds no '{gate}' attestation with conclusion \
+                 'success' for release commit {commit} (looked for '{path}')"
+            ),
+        )
+        .with_site(RESUME_SITE)
+        .with_fix(format!(
+            "a `[publish] commands` entry is an arbitrary command, so a resume repeats it only when the \
+             gate channel already records it as done for this commit, and '{gate}' names the entry's \
+             1-based position in the declaration. Once that step really succeeded, record the verdict \
+             (`cutver attest {gate} --commit {commit} --conclusion success`) and re-run the resume. \
+             Nothing was written, pushed or executed."
+        ));
+        return Err(policy::checked(
+            &verdict,
+            Error::ResumePublishCommandUnattested {
+                index,
+                command,
+                gate: gate.to_string(),
+                commit: commit.to_string(),
+                path,
+            },
+        ));
     }
     Ok(())
 }

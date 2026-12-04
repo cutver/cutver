@@ -1469,6 +1469,13 @@ fn a_resume_refuses_a_tag_that_points_at_another_commit() {
 
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "a tag pointing elsewhere must refuse the resume");
+    // #449 S3: the message is assembled from the verdict's `reason`, `site` and `fix`, one clause each.
+    assert_eq!(stderr.matches("  Where: ").count(), 1, "one Where clause:\n{stderr}");
+    assert_eq!(stderr.matches("  Fix: ").count(), 1, "one Fix clause:\n{stderr}");
+    assert!(
+        stderr.contains("`cutver publish --resume` preconditions"),
+        "the Where clause names the resume preconditions:\n{stderr}"
+    );
     for expected in ["v1.3.0", "points at", &earlier, &head, "--resume"] {
         assert!(
             stderr.contains(expected),

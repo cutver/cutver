@@ -1,5 +1,5 @@
 //! S1 (#367): a process plugin's child runs in the resolved workspace root, never in the directory
-//! the caller happens to be in (`CONTRACT.md:154-155`, "Every subprocess names its working directory
+//! the caller happens to be in (`CONTRACT.md`, Pillar IV.7, "Every subprocess names its working directory
 //! explicitly and never inherits the caller's").
 //!
 //! `ProcessDriver::child_command` set no `current_dir`, so the child inherited `cutver`'s directory: a

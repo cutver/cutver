@@ -57,6 +57,14 @@ body:
       required: true
 
   - type: textarea
+    id: alternative
+    attributes:
+      label: The approach you expect, and the one you would rather not get
+      description: The shape you imagined, and the shape that would solve your workflow by growing the tool's scope instead. A request that names the alternative it rejects is a scope decision the maintainer can weigh; one that lists only a wish is a decision they discover in review.
+    validations:
+      required: true
+
+  - type: textarea
     id: done
     attributes:
       label: What you would accept as done

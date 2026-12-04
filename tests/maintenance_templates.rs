@@ -58,6 +58,46 @@ const FORMS: [&str; 3] = [
     ".github/ISSUE_TEMPLATE/contract-debt.yml",
 ];
 
+/// The questions a pull request answers before a reviewer has to ask them, in the order a reader
+/// moves through them: what changed, where the request came from, why this way, where it lives, what
+/// breaks if it ships wrong, and how to see it. The checklist below them is the evidence behind them.
+const SECTIONS: [&str; 6] = [
+    "## What changed",
+    "## The issue",
+    "## Why this way",
+    "## Where it lives",
+    "## What breaks if this ships wrong",
+    "## How a reviewer reproduces it",
+];
+
+/// The fields each form may not open without, by their `id:`. A question deleted from a form is a
+/// question the maintainer asks by hand, one round trip at a time — so the ids are pinned here rather
+/// than trusted to survive the next edit that tidies a form.
+const ASKED: [(&str, &[&str]); 3] = [
+    (
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        &[
+            "happened",
+            "expected",
+            "blamed",
+            "reproduction",
+            "workflow",
+            "version",
+            "environment",
+            "doctor",
+            "config",
+        ],
+    ),
+    (
+        ".github/ISSUE_TEMPLATE/feature.yml",
+        &["outcome", "workflow", "boundary", "alternative", "done"],
+    ),
+    (
+        ".github/ISSUE_TEMPLATE/contract-debt.yml",
+        &["clause", "observed", "keep", "check"],
+    ),
+];
+
 /// The `type:` values GitHub renders. An unknown one degrades the form to raw YAML the reporter
 /// cannot fill in, with no error shown to anybody.
 const FIELD_TYPES: [&str; 5] = ["markdown", "input", "textarea", "dropdown", "checkboxes"];
@@ -136,6 +176,58 @@ fn the_pull_request_template_keeps_the_five_checklists_in_order() {
         "{PR_TEMPLATE} ships a ticked box: a box ticked in the template is ticked on every pull \
          request, so it says nothing about this one, and evidence is the only thing a box may mean"
     );
+}
+
+#[test]
+fn the_pull_request_template_asks_what_why_and_where_in_that_order() {
+    let template = repo_text(PR_TEMPLATE);
+    let lines: Vec<&str> = template.lines().collect();
+    let mut cursor = 0;
+    for section in SECTIONS {
+        let found = lines[cursor..]
+            .iter()
+            .position(|line| line.trim_end() == section)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{PR_TEMPLATE} must carry `{section}` after the previous section, in the order a \
+                     reviewer reads it: what changed, where the request came from, why this way, \
+                     where it lives, what breaks if it ships wrong, and how to see it. A question \
+                     that is missing is one the reviewer asks in a comment, and the answer then \
+                     lives in a thread instead of in the pull request"
+                )
+            });
+        cursor += found + 1;
+    }
+}
+
+#[test]
+fn every_issue_form_requires_the_questions_a_reviewer_would_otherwise_ask() {
+    for (form, ids) in ASKED {
+        let text = repo_text(form);
+        let lines: Vec<&str> = text.lines().collect();
+        for id in ids {
+            let marker = format!("    id: {id}");
+            let start = lines
+                .iter()
+                .position(|line| line.trim_end() == marker)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{form} must carry a field with `{marker}`: each field is a question the \
+                     maintainer would otherwise ask by hand, and a form missing one sends the \
+                     reporter to a blank page with extra steps"
+                    )
+                });
+            let required = lines[start + 1..]
+                .iter()
+                .take_while(|line| !line.starts_with("  - type: "))
+                .any(|line| line.trim_end() == "      required: true");
+            assert!(
+                required,
+                "{form} asks `{id}:` as an optional field: an optional answer is the one a report \
+                 leaves empty, and an empty box is indistinguishable from a question nobody asked"
+            );
+        }
+    }
 }
 
 #[test]

@@ -58,6 +58,33 @@ body:
     validations:
       required: true
 
+  - type: textarea
+    id: blamed
+    attributes:
+      label: Why you think this is cutver and not the repository's configuration
+      description: The reasoning that moved the suspicion to the tool — a config that works in another repository, a second checkout where it does not reproduce, a page that promises the behaviour. "I am not sure, these are the two candidates" is a useful answer; it is a lead, and fixing the wrong side of this line costs more than asking.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: workflow
+    attributes:
+      label: The command this belongs to
+      description: The command you ran, not the one whose code looks closest. Triage splits by entry point, and a report filed under the wrong one waits for the wrong reader.
+      options:
+        - init
+        - bump
+        - plan
+        - publish
+        - attest
+        - doctor
+        - changelog
+        - open
+        - plugin
+        - cross-cutting (more than one of those)
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:

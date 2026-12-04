@@ -321,9 +321,8 @@ fn the_suite_allowlist_may_only_shrink() {
                 return Some(format!("{name} no longer exists and is still allowlisted for {cap}"));
             }
             let lines = line_count(&path);
-            (lines <= SUITE_CEILING).then(|| {
-                format!("{name} is {lines}, inside the {SUITE_CEILING}-line ceiling, still allowlisted")
-            })
+            (lines <= SUITE_CEILING)
+                .then(|| format!("{name} is {lines}, inside the {SUITE_CEILING}-line ceiling, still allowlisted"))
         })
         .collect();
     assert!(

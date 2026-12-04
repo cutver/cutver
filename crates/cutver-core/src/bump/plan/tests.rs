@@ -27,6 +27,7 @@ fn document() -> ReleasePlan {
             from: "0.19.0".into(),
             to: "0.20.0".into(),
         }],
+        packages: None,
         preflight: vec![
             preflight::Step {
                 name: "test".into(),

@@ -11,7 +11,9 @@
 mod common;
 
 use common::{FixtureGuard, load_config, write_fixture};
-use cutver::bump::plan::{PlanArtifact, PlanChangelog, PlanGate, PlanManifest, PlanPhase, ReleasePlan, read_only};
+use cutver::bump::plan::{
+    PackagePlan, PlanArtifact, PlanChangelog, PlanGate, PlanManifest, PlanPhase, ReleasePlan, read_only,
+};
 use cutver::bump::{BumpLevel, Change, ChangelogDrift, Drift, Touched};
 use cutver::contract::Versioned;
 use semver::Version;
@@ -81,6 +83,44 @@ fn an_out_of_tree_consumer_reads_the_plan_as_data() {
     assert_eq!(document["current_version"], "1.2.3");
     assert_eq!(document["next_version"], "1.2.4");
     assert_eq!(document["tag"], "v1.2.4");
+}
+
+/// #449 S1: `packages` is reserved, and reserved means **absent** for a repository with one manifest.
+///
+/// The proof is the document's bytes, not the field: a present-but-empty array would add a key to
+/// every plan the tool writes today, and that is the break the reservation exists to avoid.
+#[test]
+fn a_single_manifest_plan_reports_no_packages() {
+    let plan = fixture_plan("plan-surface-packages");
+
+    assert!(
+        plan.packages.is_none(),
+        "a single-manifest repository has no per-package breakdown: {:?}",
+        plan.packages
+    );
+    let document: serde_json::Value =
+        serde_json::to_value(Versioned::new(&plan)).expect("the plan serializes as one object");
+    assert!(
+        document.get("packages").is_none(),
+        "the key is absent, not present and empty: {document}"
+    );
+}
+
+/// #449 S1: the reserved shape a multi-package release will carry, one entry per package.
+#[test]
+fn the_reserved_package_entry_serializes_as_data() {
+    let package = PackagePlan {
+        name: "cutver-core".to_string(),
+        manifest: "crates/cutver-core/Cargo.toml".to_string(),
+        from: "0.1.0".to_string(),
+        to: "0.2.0".to_string(),
+        tag: "cutver-core-v0.2.0".to_string(),
+    };
+
+    assert_eq!(
+        serde_json::to_string(&package).unwrap(),
+        r#"{"name":"cutver-core","manifest":"crates/cutver-core/Cargo.toml","from":"0.1.0","to":"0.2.0","tag":"cutver-core-v0.2.0"}"#
+    );
 }
 
 #[test]

@@ -12,8 +12,9 @@ use crate::config::Config;
 use crate::config::artifact::matched_counts;
 use crate::config::gates;
 
+use super::document::relative;
 use super::guards::NAMED_NOTHING;
-use super::{ComputeRequest, PlanChangelog, PlanManifest, PlanPhase, ReleasePlan, relative};
+use super::{ComputeRequest, PlanChangelog, PlanManifest, PlanPhase, ReleasePlan};
 
 use serde::Serialize;
 

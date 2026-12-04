@@ -15,6 +15,15 @@ the order the surface documents. Version `1` only grows additively: a new key is
 because a consumer that ignores unknown keys keeps reading the same values. It changes only when an
 existing key changes meaning or disappears.
 
+## Keys held in reserve
+
+An optional key is part of the contract even where its *presence* is not: it may appear, it may be
+absent, and a consumer that ignores unknown keys reads both the same. `cutver plan --json` reserves
+`packages` that way (#449) — the per-package breakdown of a multi-package release, absent rather than
+present and empty for a repository with one manifest, so every plan the tool writes today keeps its
+bytes and `schemaVersion` stays `1`. The number itself is owned by the
+[command surfaces page](machine-contract-surfaces.md), and the plan's own keys are specified there.
+
 ## Surfaces
 
 | Command | Shape | Versioned since |

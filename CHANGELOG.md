@@ -3,6 +3,43 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v0.23.0 — 2026-12-04
+
+### ✨ Features
+- **policy**: answer the gate and resume guards through the verdict too in [#456](https://github.com/cutver/cutver/pull/456) ([83b83ee](https://github.com/cutver/cutver/commit/83b83ee989542e52236c4f8df505a9d5ff21eaf8)) by @Row0902
+- **policy**: make a release guard's decision one serializable verdict in [#455](https://github.com/cutver/cutver/pull/455) ([4812bdb](https://github.com/cutver/cutver/commit/4812bdbf18508529747145a14eadb163e16adf1c)) by @Row0902
+- **attest**: reserve timestamp, artifacts and signature on an attestation in [#454](https://github.com/cutver/cutver/pull/454) ([33613ba](https://github.com/cutver/cutver/commit/33613ba4a45b8b0185b5370505d0beeec4a545c8)) by @Row0902
+- **plan**: reserve the optional packages key in plan --json in [#453](https://github.com/cutver/cutver/pull/453) ([d6e6040](https://github.com/cutver/cutver/commit/d6e6040f581da64087b965e14a2c87f2d8fb5789)) by @Row0902
+
+### 🐛 Fixes
+- **release**: pin the winget license URL to the release's raw file in [#435](https://github.com/cutver/cutver/pull/435) ([8960e62](https://github.com/cutver/cutver/commit/8960e6281957e1e8bfd199c0615fb8555e4160a5)) by @Row0902
+
+### 🔄 Refactoring
+- **engine**: move the release engine into crates/cutver-core ([7008376](https://github.com/cutver/cutver/commit/700837628137c96b27eb644dbf3b3bc9b3a7bc98)) by @Row0902
+- **engine**: derive Serialize on every result a consumer reads in [#445](https://github.com/cutver/cutver/pull/445) ([cfd77ba](https://github.com/cutver/cutver/commit/cfd77ba865ff68db30b895da137a63145df2cbc8)) by @Row0902
+- **init**: return an InitOutcome instead of printing from the engine in [#444](https://github.com/cutver/cutver/pull/444) ([8b82dfa](https://github.com/cutver/cutver/commit/8b82dfa0dba766063b4b2e56d52bb3d0b5a5b105)) by @Row0902
+- **warnings**: give each invocation its own warning sink in [#443](https://github.com/cutver/cutver/pull/443) ([5e25ef7](https://github.com/cutver/cutver/commit/5e25ef7b1e156a80e97ea324845b4f2b6adfbdb7)) by @Row0902
+- **bump**: publish the release plan as a library surface in [#442](https://github.com/cutver/cutver/pull/442) ([e4c86c1](https://github.com/cutver/cutver/commit/e4c86c1c2cf8d0775e92dac527d278b79e0ab7c2)) by @Row0902
+- **contract**: move the machine contract out of the CLI layer in [#439](https://github.com/cutver/cutver/pull/439) ([93aba65](https://github.com/cutver/cutver/commit/93aba653f2ded3f37739443cfdda01b3257fe1a9)) by @Row0902
+- **release**: generate and submit the winget manifest from scripts in [#436](https://github.com/cutver/cutver/pull/436) ([dcf1d6e](https://github.com/cutver/cutver/commit/dcf1d6ec0a96c68f8da378cb89c7a9499c3f6afb)) by @Row0902
+
+### 📚 Documentation
+- **release**: write the 0.23.0 notes before the tag exists in [#459](https://github.com/cutver/cutver/pull/459) ([b61923a](https://github.com/cutver/cutver/commit/b61923a92684a1d395a1596e64aa39b4c3a5887c)) by @Row0902
+- **odd**: record T3's two slices, its evidence and the two incidents in [#457](https://github.com/cutver/cutver/pull/457) ([f0315de](https://github.com/cutver/cutver/commit/f0315de4c2090871cb5ce26cdae2e3d25529f0d9)) by @Row0902
+- **odd**: write the Fase 1 feature document before the first source write ([f721e0a](https://github.com/cutver/cutver/commit/f721e0a539dda48f8f7e4d03f8279efce577f2d5)) by @Row0902
+- **adr**: publish the engine as cutver-core, on its own schedule in [#441](https://github.com/cutver/cutver/pull/441) ([db8bbc8](https://github.com/cutver/cutver/commit/db8bbc8284aad0c13b50457a205862f7a90acfbb)) by @Row0902
+
+### 🛠️ Maintenance
+- **engine**: cut cutver-core 0.2.0 and forward it from the binary again in [#458](https://github.com/cutver/cutver/pull/458) ([ba67912](https://github.com/cutver/cutver/commit/ba67912b3c49e54c4a243eb399ee9674142845d2)) by @Row0902
+- **plugin**: let the variant prove the overrun sequence, not a wall clock ([f4cfa89](https://github.com/cutver/cutver/commit/f4cfa89ec6a4c1a0291057a9f36f3ba6b3006d72)) by @Row0902
+- **engine**: pin the engine declaration and the publication order ([5df7ac1](https://github.com/cutver/cutver/commit/5df7ac1d1808c5366e4524c02b7236460214ef0e)) by @Row0902
+- **engine**: measure every crate against the 400-line ceiling ([32068a5](https://github.com/cutver/cutver/commit/32068a5518d3bcc4564bea19c8a505a647c6aef8)) by @Row0902
+- **release**: retire 0.22 shims, the notes-preflight probe, and stale docs in [#437](https://github.com/cutver/cutver/pull/437) ([39d6428](https://github.com/cutver/cutver/commit/39d64287c4dc852ce0944a6b559a0416a7dc967b)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.22.1...v0.23.0](https://github.com/cutver/cutver/compare/v0.22.1...v0.23.0)
 ## v0.22.1 — 2026-11-30
 
 ### 🐛 Fixes

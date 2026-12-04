@@ -89,7 +89,7 @@ pub enum Error {
     )]
     ResumeNeedsCommit,
     #[error(
-        "`cutver publish --resume` cannot continue release '{tag}': the tag points at {actual} {found}, not at the release commit {expected}\n  Where: `cutver publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a tag naming another commit is a different release, so repeating a step over it would rewrite something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then either point the tag back at {expected} (`git tag -f -a {tag} {expected}`) if this release cut it, or publish the release {actual} belongs to. Nothing was written, pushed or executed."
+        "`cutver publish --resume` cannot continue release '{tag}': the tag points at {actual} {found}, not at the release commit {expected}\n  Where: `cutver publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a tag naming another commit is a different release, so repeating a step over it would rewrite something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then point the tag back at {expected}: in this repository that is `git tag -f -a {tag} {expected}`. On a remote, the local retag is not enough, because the resume reads the remote tag too, so the remote tag has to be moved explicitly (`git push --force origin {tag}`), which rewrites a published name: do that only if this release must own it. Otherwise publish the release {actual} belongs to. Nothing was written, pushed or executed."
     )]
     ResumeTagElsewhere {
         tag: String,
@@ -117,7 +117,7 @@ pub enum Error {
         required: usize,
     },
     #[error(
-        "required gate '{gate}' has no attestation for commit {commit} in '{dir}'\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  {note}\n  Fix: record the verdict for this commit on the machine that verified it (`cutver attest {gate} --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does not depend on that gate. Attestations are data, not trust: cutver reads the file, it cannot verify the gate ran. Nothing was tagged, pushed or executed."
+        "required gate '{gate}' has no attestation for commit {commit} in '{dir}'\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  {note}\n  Fix: record the verdict for this commit on the machine that verified it (`cutver attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Attestations are data, not trust: cutver reads the file, it cannot verify the gate ran. Nothing was tagged, pushed or executed."
     )]
     GateMissing {
         gate: String,
@@ -126,7 +126,7 @@ pub enum Error {
         note: String,
     },
     #[error(
-        "required gate '{gate}' recorded a failure for commit {commit} ({recorded})\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  Fix: the gate itself recorded a failure, so publishing would ship a release that did not pass it. Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does not depend on that gate. Nothing was tagged, pushed or executed."
+        "required gate '{gate}' recorded a failure for commit {commit} ({recorded})\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  Fix: the gate itself recorded a failure, so publishing would ship a release that did not pass it. Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Nothing was tagged, pushed or executed."
     )]
     GateFailed {
         gate: String,

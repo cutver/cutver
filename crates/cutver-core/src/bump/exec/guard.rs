@@ -106,9 +106,11 @@ fn missing_gate(config: &Config, gate: &GateName, commit: &str, recorded: Option
     .with_site(format!("{GATE_SITE}\n  {note}"))
     .with_fix(format!(
         "record the verdict for this commit on the machine that verified it (`cutver attest {gate} \
-         --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does \
-         not depend on that gate. Attestations are data, not trust: cutver reads the file, it cannot \
-         verify the gate ran. Nothing was tagged, pushed or executed."
+         --commit {commit} --conclusion success`), or, if this release does not depend on that gate, \
+         drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and \
+         the configuration are two sources, and dropping only the flag leaves a configured gate \
+         required. Attestations are data, not trust: cutver reads the file, it cannot verify the gate \
+         ran. Nothing was tagged, pushed or executed."
     ));
     policy::checked(
         &verdict,
@@ -132,8 +134,10 @@ fn failed_gate(config: &Config, gate: &GateName, commit: &str, attested: &Attest
     .with_fix(format!(
         "the gate itself recorded a failure, so publishing would ship a release that did not pass it. \
          Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} \
-         --commit {commit} --conclusion success`), or drop `--require-gate {gate}` if this release does \
-         not depend on that gate. Nothing was tagged, pushed or executed."
+         --commit {commit} --conclusion success`), or, if this release does not depend on that gate, \
+         drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and \
+         the configuration are two sources, and dropping only the flag leaves a configured gate \
+         required. Nothing was tagged, pushed or executed."
     ));
     policy::checked(
         &verdict,

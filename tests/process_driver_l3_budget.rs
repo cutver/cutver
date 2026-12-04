@@ -1,6 +1,6 @@
 //! The invocation budget covers the whole exchange, including the drain (#316, L3).
 //!
-//! Why this lives here and not in `src/plugin/driver/process/tests.rs`: that file sits at 399 of the
+//! Why this lives here and not in `crates/cutver-core/src/plugin/driver/process/tests.rs`: that file sits at 399 of the
 //! 400-line ceiling `tests/source_line_budget.rs` enforces, and its ratchet table "can shrink but
 //! never grow". A test this important does not get to be the reason a ceiling breaks.
 //!

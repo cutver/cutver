@@ -106,7 +106,7 @@ kind = "cargo-package"
 #[test]
 fn doctor_with_check_changelog_consistent() {
     let dir = temp_dir("cutver-doc-cl-main-ok");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.0.0"}"#);
     write(
         &dir,
@@ -142,7 +142,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_drift_missing_in_changelog() {
     let dir = temp_dir("cutver-doc-cl-main-missing");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.1.0"}"#);
     write(
         &dir,
@@ -181,7 +181,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_honours_a_custom_tag_prefix() {
     let dir = temp_dir("cutver-doc-cl-prefix-ok");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.2.0"}"#);
     write(
         &dir,
@@ -226,7 +226,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_reports_a_missing_version_under_a_custom_prefix() {
     let dir = temp_dir("cutver-doc-cl-prefix-missing");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.2.0"}"#);
     write(
         &dir,
@@ -272,7 +272,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_default_prefix_output_is_unchanged() {
     let dir = temp_dir("cutver-doc-cl-default-prefix");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.1.0"}"#);
     write(
         &dir,
@@ -327,7 +327,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_orphan_section() {
     let dir = temp_dir("cutver-doc-cl-main-orphan");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.0.0"}"#);
     write(
         &dir,
@@ -363,7 +363,7 @@ field = "version"
 #[test]
 fn doctor_with_check_changelog_error() {
     let dir = temp_dir("cutver-doc-cl-main-err");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.0.0"}"#);
     write(
         &dir,
@@ -393,7 +393,7 @@ field = "version"
 #[test]
 fn bump_dry_run_does_not_mutate() {
     let dir = temp_dir("cutver-bump-stub");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.2.3"}"#);
     write(&dir, "Cargo.toml", "[package]\nversion = \"1.2.3\"\n");
     write(
@@ -434,7 +434,7 @@ tests = "cargo test"
 #[test]
 fn bump_auto_dry_run_with_feat() {
     let dir = temp_dir("cutver-bump-auto-main");
-    crate::git::init_test_repo(&dir);
+    crate::cli::tests_support::init_test_repo(&dir);
     write(&dir, "package.json", r#"{"version": "1.2.3"}"#);
     write(&dir, "Cargo.toml", "[package]\nversion = \"1.2.3\"\n");
     write(

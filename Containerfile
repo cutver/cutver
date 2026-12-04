@@ -24,20 +24,23 @@ WORKDIR /app
 # error that only a release event would have surfaced.
 COPY Cargo.toml Cargo.lock ./
 COPY crates/cutver-pdk/Cargo.toml ./crates/cutver-pdk/Cargo.toml
-RUN mkdir -p src crates/cutver-pdk/src && \
+COPY crates/cutver-core/Cargo.toml ./crates/cutver-core/Cargo.toml
+RUN mkdir -p src crates/cutver-pdk/src crates/cutver-core/src && \
     echo "fn main() {}" > src/main.rs && \
-    touch crates/cutver-pdk/src/lib.rs && \
+    touch crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs && \
     cargo build --release $CUTVER_FEATURES && \
-    rm -rf src crates/cutver-pdk/src
+    rm -rf src crates/cutver-pdk/src crates/cutver-core/src
 
 # The release template is a compile-time input of this stage, exactly like `src/`:
-# `src/init/scaffold/templates.rs` embeds it with `include_str!` so the file this project renders
-# and the file `cutver init` hands to users cannot drift apart.
+# `crates/cutver-core/src/init/scaffold/templates.rs` embeds it with `include_str!` so the file this
+# project renders and the file `cutver init` hands to users cannot drift apart. It lives inside the
+# crate because `cargo package` only ships what is under the package directory — a template reached
+# through `../../..` compiles here and publishes as a crate that cannot build.
 #
 # This COPY is load-bearing on its own: every image build from v0.17.0 through v0.18.1 failed at
 # compile time for the want of it, and nothing noticed across three releases because the image was
 # only ever built on `release: published`. `container.yml` now builds it on pull requests too.
-COPY .github/templates/cutver/RELEASE.md ./.github/templates/cutver/RELEASE.md
+COPY crates/cutver-core/templates/RELEASE.md ./crates/cutver-core/templates/RELEASE.md
 
 # Compile application source code.
 #
@@ -49,7 +52,9 @@ COPY .github/templates/cutver/RELEASE.md ./.github/templates/cutver/RELEASE.md
 # member's sources have to be touched now.
 COPY src ./src
 COPY crates/cutver-pdk/src ./crates/cutver-pdk/src
-RUN touch src/main.rs crates/cutver-pdk/src/*.rs && \
+COPY crates/cutver-core/src ./crates/cutver-core/src
+COPY crates/cutver-core/templates ./crates/cutver-core/templates
+RUN touch src/main.rs src/lib.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs && \
     cargo build --release --locked $CUTVER_FEATURES && \
     strip target/release/cutver
 

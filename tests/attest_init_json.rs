@@ -147,7 +147,7 @@ fn assert_surface(document: &str, surface: &str, keys: &[&str]) -> Value {
 /// The Windows verbatim prefix `fs::canonicalize` returns is stripped, because `\\?\` is a
 /// difference of form and not of file: every surface prints the ordinary `C:\...` spelling, and this
 /// is the same strip the binary itself applies to the root it canonicalizes
-/// (`src/config/discovery.rs`, `strip_verbatim_prefix`), so both sides are held in the product's own
+/// (`crates/cutver-core/src/config/discovery.rs`, `strip_verbatim_prefix`), so both sides are held in the product's own
 /// spelling instead of in the API's.
 fn resolved(path: impl AsRef<Path>) -> PathBuf {
     let path = path.as_ref();

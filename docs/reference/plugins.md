@@ -118,7 +118,7 @@ capabilities = ["changelog.v1"]
 | `events` | Lifecycle events this plugin handles. Empty means **all** of them. |
 | `manifest_match` | Manifest globs this plugin is offered. Empty means **none**. |
 | `permissions` | `network`, `env` and `filesystem` grants. For `wasm`, denied unless granted ([Runtime Sandbox](#runtime-sandbox)); for `process`, only `env` applies and nothing is sandboxed. |
-| `timeout_seconds` | `integer`, seconds. `30` when unset for `runtime = "process"` (`src/plugin/manager/factory.rs:12,102`); passed to the WASM sandbox when set, and with no value the sandbox gets no timeout configured (`src/plugin/driver/wasm.rs:139-143`). It bounds one call, not the whole release. |
+| `timeout_seconds` | `integer`, seconds. `30` when unset for `runtime = "process"` (`crates/cutver-core/src/plugin/manager/factory.rs:12,102`); passed to the WASM sandbox when set, and with no value the sandbox gets no timeout configured (`crates/cutver-core/src/plugin/driver/wasm.rs:139-143`). It bounds one call, not the whole release. |
 | `command` | Executable for a `runtime = "process"` plugin; required and non-empty there, and always run with an empty argument list. Unused by `wasm`. See [the process runtime](../guides/plugin-process-runtime.md). |
 | `config` | A free-form TOML table ([details](configuration.md)). `cutver` parses it, preserves it across `plugin update`, and reads nothing out of it: the keys are the plugin's own, and the host fills nothing from them — a plugin that wants them reads `cutver.toml` itself through its `filesystem` grant, which is what `github-publish` does with `config.draft`. `github-publish` is the worked case ([the reference plugin](../guides/plugin-github-publish.md); `cutver.toml:84-94`). |
 
@@ -148,16 +148,16 @@ link here instead of restating it.
 
 - A WASM plugin gets no filesystem, no network and no environment access unless the entry grants it
   under `[plugins.<name>.permissions]`, which accepts `network`, `env` and `filesystem`
-  (`src/plugin/driver/wasm.rs:118-137`). Only the granted hosts, directories and keys are added; a
+  (`crates/cutver-core/src/plugin/driver/wasm.rs:118-137`). Only the granted hosts, directories and keys are added; a
   `filesystem` entry that resolves outside the workspace is refused at load
-  (`src/config/discovery.rs:59-75`).
+  (`crates/cutver-core/src/config/discovery.rs:59-75`).
 - A plugin is also denied every capability it did not declare: declaring is what makes a call possible,
-  and there is no flag that widens it (`src/plugin/manager/core.rs:249-262`).
+  and there is no flag that widens it (`crates/cutver-core/src/plugin/manager/core.rs:249-262`).
 - There is no `--insecure` bypass for the digest gates either ([above](#trust-model-two-gates-one-digest)).
 - **The process runtime is not sandboxed.** Only `permissions.env` applies; `network` and `filesystem`
   do nothing. The child's environment is cleared, then filled with a named system baseline —
   `PATH`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL`, `SystemRoot`,
-  `SYSTEMDRIVE`, `APPDATA`, `LOCALAPPDATA` (`src/plugin/driver/baseline.rs`) plus the declared keys,
+  `SYSTEMDRIVE`, `APPDATA`, `LOCALAPPDATA` (`crates/cutver-core/src/plugin/driver/baseline.rs`) plus the declared keys,
   which replace it key by key. `cutver doctor` prints one row per `filesystem` entry and marks it inert
   (`"effect": "ignored"` under `doctor --json`). See the
   [process runtime](../guides/plugin-process-runtime.md) and the [authoring guide](../guides/plugin-authoring.md).

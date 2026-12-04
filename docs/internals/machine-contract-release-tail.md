@@ -41,7 +41,7 @@ The shape is `PublishJson` (`src/cli/runner/publish.rs:204`); the keys, in order
   (1-based in the declaration, and the `publish-<n>` gate name a resume looks for), `command` (the
   template after interpolation) and `exit_code` (the code the child exited with — `null` for a command
   that did not run, which is a `--dry-run`, and for a child a signal ended, which has no code,
-  `src/bump/exec/command.rs:71`). A consumer reads each code here instead of scraping the logs.
+  `crates/cutver-core/src/bump/exec/command.rs:71`). A consumer reads each code here instead of scraping the logs.
 - `post_release` — the `on_post_release` outcome, as `dispatched` and `left_alone`. `dispatched` names
   the plugins the phase dispatched, and a `--dry-run` dispatches them with `dry_run: true` in the
   payload, so the list is what a real run names; the manager holds them in a map, so a consumer sorts
@@ -78,7 +78,7 @@ The shape is `AttestJson` (`src/cli/runner/dispatch.rs:245`); the keys, in order
   an adapter parses one shape. A consumer links a human back to the job that verified the commit.
 - `path` — the attestation file, spelled **relative to the workspace root** with forward slashes. It is
   the file `publish --require-gate` reads: `[gates] dir`, `.cutver/attestations` by default
-  (`src/config/gates/table.rs:11`), joined with `<gate>.json`. A consumer resolves it against the
+  (`crates/cutver-core/src/config/gates/table.rs:11`), joined with `<gate>.json`. A consumer resolves it against the
   workspace root it already knows — to archive or upload the file — instead of re-deriving the
   directory from the configuration.
 
@@ -98,8 +98,8 @@ follow keep the order above, with two differences that come from what the file i
 
 A file with no `schemaVersion` predates the key, or came from another tool. It is the legacy shape and
 it still reads as the attestation it holds. The reader is total on purpose
-(`src/config/gates/store.rs`): a file that does not parse counts as no attestation, and
-`publish --require-gate` refuses a gate it has no attestation for (`src/bump/exec/guard.rs`). Refusing
+(`crates/cutver-core/src/config/gates/store.rs`): a file that does not parse counts as no attestation, and
+`publish --require-gate` refuses a gate it has no attestation for (`crates/cutver-core/src/bump/exec/guard.rs`). Refusing
 a file only because the key is missing would accordingly disable a gate that had vouched for the
 commit, which is why the absence of the key is not an error.
 
@@ -118,7 +118,7 @@ adapter parses one shape for both, and `--dry-run` answers with those keys and w
 {"schemaVersion":1,"manifests":[{"path":"package.json","is_root":true,"kind":"json"},{"path":"android/build.gradle.kts","is_root":false,"kind":"gradle"}],"primary":"package.json","files_written":["cutver.toml","CHANGELOG.md",".github/templates/cutver/RELEASE.md"],"dry_run":false}
 ```
 
-The shape is `InitJson` and its `ManifestJson` entries (`src/init/scaffold/runner.rs:322`, `:332`); the
+The shape is `InitJson` and its `ManifestJson` entries (`crates/cutver-core/src/init/scaffold/runner.rs:322`, `:332`); the
 keys, in order:
 
 - `manifests` — one entry per manifest discovery found, in the order the configuration declares them,
@@ -132,13 +132,13 @@ keys, in order:
   `[version] current_source` (or its deprecated alias `source`), then the manifest flagged
   `primary = true`, then the first declared manifest that is not a template sink — a manifest of
   `kind = "template"` generates its target from a template instead of holding a version, so it can
-  never be the source. It is the order the configuration loader applies (`src/config/validation.rs`),
+  never be the source. It is the order the configuration loader applies (`crates/cutver-core/src/config/validation.rs`),
   and a test proves the document reading and the loader name the same manifest
-  (`src/init/scaffold/tests.rs`). It is `null` when nothing was detected. A consumer reads the version
+  (`crates/cutver-core/src/init/scaffold/tests.rs`). It is `null` when nothing was detected. A consumer reads the version
   from one file instead of guessing which one the release uses.
 - `files_written` — the files this run wrote, relative to the target directory with forward slashes:
   the configuration, plus `CHANGELOG.md` when it did not exist, and the release template
-  (`.github/templates/cutver/RELEASE.md`, `src/init/scaffold/templates.rs:17`) when it is missing or
+  (`.github/templates/cutver/RELEASE.md`, `crates/cutver-core/src/init/scaffold/templates.rs:17`) when it is missing or
   `--force` rewrites it. An `--update` writes no scaffold, so the list is the configuration when it
   appended something and `[]` when it had nothing to append: the object never claims a file the run did
   not write. A consumer reads it as the set to review or revert, and an empty list as "already

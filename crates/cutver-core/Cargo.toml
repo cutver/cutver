@@ -1,0 +1,39 @@
+[package]
+name = "cutver-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.0"
+authors = ["Row0902"]
+description = "The Cutver release engine: plan, bump, changelog, publish, without the CLI"
+license = "MIT"
+repository = "https://github.com/cutver/cutver"
+keywords = ["release", "semver", "version", "changelog"]
+categories = ["development-tools"]
+
+[dependencies]
+cutver-pdk = { version = "0.2.0", path = "../cutver-pdk" }
+semver = { version = "1", features = ["serde"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+toml_edit = "0.23"
+serde_json = "1"
+regex = "1"
+minijinja = { version = "2", features = ["builtins"] }
+rayon = "1"
+extism = { version = "1.30", optional = true }
+# ureq 3.x is the blocking HTTP client behind the plugin install surface. It is
+# optional and only reachable through the `plugins` feature (decision A/B). Both
+# `ureq 3.4.2` and `rustls` are already direct dependencies of `extism 1.30`, so
+# enabling ureq's default (rustls) features adds NO new crates to Cargo.lock.
+ureq = { version = "3", optional = true }
+sha2 = { version = "0.10", optional = true }
+
+[features]
+default = []
+plugins = ["dep:extism", "dep:ureq", "dep:sha2"]
+
+[dev-dependencies]
+# Unit tests inside the engine build temporary repositories and manifests. `tempfile` is already in
+# Cargo.lock as a transitive dependency, so declaring it here adds no crate to the graph.
+tempfile = "3"

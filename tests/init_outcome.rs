@@ -1,7 +1,7 @@
 //! `cutver init` as a computation instead of a renderer (#438, S8).
 //!
 //! `cutver init` used to be a domain function that printed: about fifteen `println!` calls, the
-//! `--json` envelope and the next-step advice all lived under `src/init/`, so a library consumer
+//! `--json` envelope and the next-step advice all lived under `crates/cutver-core/src/init/`, so a library consumer
 //! driving `init` inherited stdout and could read nothing the run found or wrote. This file states
 //! the claim from outside the crate: the entry point **returns** the run — the manifests discovery
 //! found, the primary source of truth, the files it wrote and whether it wrote them — and renders
@@ -10,7 +10,7 @@
 //! An integration test is the honest proof, as in `tests/plan_surface.rs`: it links `cutver` as an
 //! outside crate, so a field left `pub(crate)` is a compile error instead of a passing assertion.
 //! The "renders nothing" half is a property of the source rather than of a captured stream — nothing
-//! can be captured from a function that never opens one — so the last test holds `src/init/**` to
+//! can be captured from a function that never opens one — so the last test holds `crates/cutver-core/src/init/**` to
 //! carrying no print macro at all, which is what keeps the two claims from drifting apart later.
 
 mod common;
@@ -259,7 +259,7 @@ fn a_refusal_returns_an_error_and_writes_nothing() {
 }
 
 /// S8: the entry point returns instead of printing, and the way that stays true is that no file under
-/// `src/init/` carries a print macro at all. A test can capture nothing from a function that never
+/// `crates/cutver-core/src/init/` carries a print macro at all. A test can capture nothing from a function that never
 /// opens a stream, so this is the property itself: rendering lives in the CLI layer, where a channel
 /// is chosen, and the engine has none.
 #[test]
@@ -269,7 +269,7 @@ fn the_init_engine_carries_no_print_macro() {
     collect_printers(&root, &mut offenders);
     assert!(
         offenders.is_empty(),
-        "`src/init/**` computes a run and renders nothing (#438, S8): the summary belongs to the CLI \
+        "`crates/cutver-core/src/init/**` computes a run and renders nothing (#438, S8): the summary belongs to the CLI \
          layer, which is the only layer that knows which channel the invocation asked for. These \
          lines still print: {offenders:?}"
     );

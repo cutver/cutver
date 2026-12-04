@@ -1019,7 +1019,7 @@ fn post_release_payload_carries_the_rendered_entry() {
     let fixture = guard.fixture();
 
     let script = fixture.dir.join("capture.sh");
-    // The capture file is named by absolute path. `src/plugin/driver/process.rs` gives the plugin
+    // The capture file is named by absolute path. `crates/cutver-core/src/plugin/driver/process.rs` gives the plugin
     // process no `current_dir`, so it inherits the process CWD, and no test switches that CWD into
     // a fixture any more (#270). A relative `> post-release.json` therefore landed in the directory
     // `cargo test` was launched from, and the read below found nothing. The product assumption is

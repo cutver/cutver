@@ -349,7 +349,7 @@ field = "version"
 }
 
 /// The two spellings next to the inert ones stay silent: `"plugin"` is the one `strategy` value the
-/// host honours (`src/bump/plan/resolve.rs:134`), and a document with no `[project]` table declares
+/// host honours (`crates/cutver-core/src/bump/plan/resolve.rs:134`), and a document with no `[project]` table declares
 /// no `name`. A warning for either would teach a reader to distrust the channel.
 #[test]
 fn a_honoured_strategy_and_an_absent_project_table_carry_no_deprecation() {

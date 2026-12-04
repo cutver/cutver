@@ -33,7 +33,7 @@ kind = "cargo-package"
 primary = true
 ```
 
-> **Gotcha**: only `[package] version` is read and written (`src/manifest/cargo_toml.rs:11,27`). A Cargo workspace that inherits its version — `[workspace.package] version` or `version.workspace = true` — fails with `FieldNotFound("package.version")`. Workspace awareness is planned, not implemented (see [the roadmap](../internals/design.md)).
+> **Gotcha**: only `[package] version` is read and written (`crates/cutver-core/src/manifest/cargo_toml.rs:11,27`). A Cargo workspace that inherits its version — `[workspace.package] version` or `version.workspace = true` — fails with `FieldNotFound("package.version")`. Workspace awareness is planned, not implemented (see [the roadmap](../internals/design.md)).
 
 Updates `[package] version = "..."`, preserving comments and structure via `toml_edit`. Produces a single-line diff:
 ```diff
@@ -87,7 +87,7 @@ replacement = 'release/v{{version}}'
 ```
 
 The pattern **must capture the version in group 1**: `read_version` parses that group, and falls back
-to the whole match only when the pattern has no group at all (`src/manifest/regex.rs:20-27`). The
+to the whole match only when the pattern has no group at all (`crates/cutver-core/src/manifest/regex.rs:20-27`). The
 whole match is what `write_version` replaces, so `replacement` has to rebuild the text around the
 version, and `{{version}}` is the only substitution it performs (`:30-38`). Every match in the file is
 replaced, not just the first.

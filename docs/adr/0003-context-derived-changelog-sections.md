@@ -9,7 +9,7 @@
 
 ## Context
 
-`ReleaseContext` computes repository-level metadata that cannot be derived from any individual commit alone, including `first_time_contributors` (`src/git/log.rs:311-318`). While custom MiniJinja templates and plugins consume this field, the built-in conventional renderer (`src/changelog/render/body.rs`) historically ignored it across both flat and package-grouped layouts.
+`ReleaseContext` computes repository-level metadata that cannot be derived from any individual commit alone, including `first_time_contributors` (`crates/cutver-core/src/git/log.rs:311-318`). While custom MiniJinja templates and plugins consume this field, the built-in conventional renderer (`crates/cutver-core/src/changelog/render/body.rs`) historically ignored it across both flat and package-grouped layouts.
 
 During workspace package development (issue #201, `odd/tasks/workspace-package-changelog.md:L17-L18`), emitting a `### New Contributors` section by default was identified as a breaking changelog output change for existing repositories. The open question is how context-derived sections are admitted to the standard conventional changelog while preserving byte-for-byte output stability.
 
@@ -40,9 +40,9 @@ We will render context-derived sections through an opt-in configuration setting:
 
 ## Implementation
 
-- Configuration schema: `src/config/types.rs` (`Changelog::new_contributors`), allowlisted in `src/config/validation.rs`.
-- Shared renderer: `src/changelog/render/body.rs` (`render_new_contributors`).
-- Integration: Passed through `render_conventional` and `render_body_with_packages` (`src/changelog/sections.rs`).
+- Configuration schema: `crates/cutver-core/src/config/types.rs` (`Changelog::new_contributors`), allowlisted in `crates/cutver-core/src/config/validation.rs`.
+- Shared renderer: `crates/cutver-core/src/changelog/render/body.rs` (`render_new_contributors`).
+- Integration: Passed through `render_conventional` and `render_body_with_packages` (`crates/cutver-core/src/changelog/sections.rs`).
 - Specification: Documented in [Configuration Reference](../reference/configuration.md).
 
 ## Traceability

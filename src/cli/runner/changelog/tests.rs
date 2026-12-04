@@ -92,7 +92,7 @@ fn latest_json_fails_closed_when_git_history_is_unreadable() {
         None,
     );
     // A repository with no commit to answer `v1.1.0..HEAD`.
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     assert_eq!(
         run_changelog_latest(
             &quiet(),
@@ -111,7 +111,7 @@ fn show_json_fails_closed_when_the_git_range_is_unreadable() {
         "## [1.2.0]\n- new work\n\n## [1.1.0]\n- older work\n\n## [1.0.0]\n- first work\n",
         None,
     );
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     git(&fixture.dir, &["add", "."]);
     commit(&fixture.dir, "chore: initial");
     // The tags the range names do not exist, so git cannot answer `v1.0.0..v1.1.0`.
@@ -135,7 +135,7 @@ fn latest_json_succeeds_when_the_git_range_reads() {
         "## [1.2.0]\n- new work\n\n## [1.1.0]\n- older work\n",
         None,
     );
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     git(&fixture.dir, &["add", "."]);
     commit(&fixture.dir, "chore: initial");
     git(&fixture.dir, &["tag", "v1.1.0"]);
@@ -178,7 +178,7 @@ fn latest_template_keeps_its_degradation_when_git_is_unreadable() {
 #[test]
 fn open_targets_the_tag_of_a_configured_prefix() {
     let fixture = Fixture::new("open-prefix", RELEASE_PREFIXED, Some("release-"));
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     git(
         &fixture.dir,
         &["remote", "add", "origin", "https://github.com/acme/widget"],
@@ -218,7 +218,7 @@ fn latest_markdown_does_not_need_a_repository() {
 #[test]
 fn show_json_reports_a_missing_version_as_exit_1() {
     let fixture = Fixture::new("show-json-missing", "## [1.2.0] - 2026-03-01\n- new work\n", None);
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     git(&fixture.dir, &["add", "."]);
     commit(&fixture.dir, "chore: initial");
     assert_eq!(
@@ -269,7 +269,7 @@ fn a_legacy_v_heading_is_found_under_another_prefix() {
 #[test]
 fn show_does_not_accept_a_padded_version() {
     let fixture = Fixture::new("show-padded", "## [1.2.0] - 2026-03-01\n- new work\n", None);
-    crate::git::init_test_repo(&fixture.dir);
+    crate::cli::tests_support::init_test_repo(&fixture.dir);
     git(&fixture.dir, &["add", "."]);
     commit(&fixture.dir, "chore: initial");
     // The single release entry reads `git log v1.2.0`, so the tag has to exist for exit `0` to

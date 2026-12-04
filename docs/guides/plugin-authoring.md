@@ -37,7 +37,7 @@ declare `permissions.network` should not link it.
 The host calls one symbol. Its name is a constant, not a convention:
 
 ```text
-src/plugin/driver/wasm.rs:16   pub const INVOKE_EXPORT: &str = "invoke";
+crates/cutver-core/src/plugin/driver/wasm.rs:16   pub const INVOKE_EXPORT: &str = "invoke";
 ```
 
 ```rust
@@ -119,7 +119,7 @@ permissions.env = ["MY_TOKEN"]
 
 `runtime` is `wasm` or `process` ([the process runtime](plugin-process-runtime.md)). `permissions`
 accepts `network`, `env` and `filesystem`, mapped by the host to the sandbox's allowed hosts, config
-keys and allowed paths (`src/plugin/driver/wasm.rs:118-137`).
+keys and allowed paths (`crates/cutver-core/src/plugin/driver/wasm.rs:118-137`).
 
 ### Which path a guest sees
 
@@ -144,7 +144,7 @@ let config = std::fs::read(format!("{}/cutver.toml", payload.root_dir))?;
 ## 6. Publish, then register
 
 The install-time gate compares the bytes it downloaded with the digest in the registry, before the
-artifact is renamed into the cache (`src/plugin/install/apply.rs:57`). So publish first and take the
+artifact is renamed into the cache (`crates/cutver-core/src/plugin/install/apply.rs:57`). So publish first and take the
 digest from the published asset:
 
 ```bash

@@ -10,12 +10,12 @@ a release can delegate to a script in any language without a `wasm32-wasip1` bui
 
 A process plugin is an ordinary child process. It runs as the same user, in the resolved workspace
 root, with the same file permissions and the same network reach as `cutver` itself
-(`src/plugin/driver/process.rs` sets no isolation: only the directory and the environment). Nothing
+(`crates/cutver-core/src/plugin/driver/process.rs` sets no isolation: only the directory and the environment). Nothing
 in the plugin entry restricts where it reads, writes or connects:
 
 - `permissions.network` and `permissions.filesystem` have **no effect** here: the driver is built from
   `command`, `timeout_seconds`, `capabilities` and `permissions.env` only
-  (`src/plugin/manager/factory.rs:57-84`).
+  (`crates/cutver-core/src/plugin/manager/factory.rs:57-84`).
 - `source` and `hash` are unused, so there is no digest gate either (same function).
 - `permissions.env` adds to the child's environment, and that is the only containment there is.
 
@@ -46,17 +46,17 @@ env = ["HELM_CACHE"]
 ```
 
 `command` is required and must not be empty or whitespace; without it the load fails with
-`'command' is required for process runtime and cannot be empty` (`src/plugin/manager/factory.rs:58-66`).
+`'command' is required for process runtime and cannot be empty` (`crates/cutver-core/src/plugin/manager/factory.rs:58-66`).
 `capabilities` is enforced on every call: invoking a capability the entry did not declare is
-`UnsupportedCapability`, and no call reaches your code (`src/plugin/driver/process.rs`, `invoke`).
+`UnsupportedCapability`, and no call reaches your code (`crates/cutver-core/src/plugin/driver/process.rs`, `invoke`).
 
 ## How `command` is resolved
 
 - **One string, no arguments.** The whole of `command` is the program, and the driver passes an empty
-  argument list (`src/plugin/manager/factory.rs:75-77`, used at `src/plugin/driver/process.rs`,
+  argument list (`crates/cutver-core/src/plugin/manager/factory.rs:75-77`, used at `crates/cutver-core/src/plugin/driver/process.rs`,
   `child_command`). A wrapper script is how you get arguments; there is no `args` key.
 - **No shell.** Unlike `[preflight]` steps, `[hooks]` and `[publish] commands`, which go to `sh -c` or
-  `cmd /C` (`src/preflight.rs`, `run_supervised`), a process plugin is spawned directly. Shell syntax,
+  `cmd /C` (`crates/cutver-core/src/preflight.rs`, `run_supervised`), a process plugin is spawned directly. Shell syntax,
   globs and `&&` are not interpreted; `command = "./script.sh && echo done"` fails to spawn.
 - **Resolution is the operating system's, and a relative path does not mean the same thing on both
   platforms.** A bare name is looked up like any `exec` of that name. A relative path resolves against
@@ -66,7 +66,7 @@ env = ["HELM_CACHE"]
   everywhere (#367).
 - **The working directory is the workspace root.** The driver names it explicitly, so the child runs
   where the release is being cut and never in the directory the user happened to run `cutver` from
-  (`src/plugin/driver/process.rs`, `child_command`; #367). `payload.root_dir` still carries the same
+  (`crates/cutver-core/src/plugin/driver/process.rs`, `child_command`; #367). `payload.root_dir` still carries the same
   directory, forward-slashed, for a plugin that would rather be told
   (`crates/cutver-pdk/src/lifecycle.rs:6-19`). `[preflight]` steps, `[hooks]` and `[publish] commands`
   agree with it (#295).
@@ -79,18 +79,18 @@ One invocation is one process, start to finish:
 
 1. `cutver` spawns `command` with piped stdin, stdout and stderr.
 2. It serializes the envelope to JSON and writes all of it to stdin, then closes it
-   (`src/proc.rs`, `run_capture`). Read until EOF: there is no framing and no
+   (`crates/cutver-core/src/proc.rs`, `run_capture`). Read until EOF: there is no framing and no
    trailing newline. The first field is `protocol`, the shape the host speaks.
 3. The plugin writes exactly one JSON value to stdout and exits 0.
 4. `cutver` reads stdout to EOF and decodes it as the capability's response DTO
-   (`src/plugin/dto.rs`, `decode_answer`). Trailing text after the JSON value makes the answer
+   (`crates/cutver-core/src/plugin/dto.rs`, `decode_answer`). Trailing text after the JSON value makes the answer
    undecodable, so log to stderr, never to stdout. Declaring a different `protocol` in the answer is a
    `ProtocolMismatch` naming both versions, not a decode error. What stderr is worth on a call that
    succeeds, and how to write bytes in a language with no Rust types, is on
    [writing a process plugin in another language](plugin-process-authoring.md).
 5. The slots whose answer is discarded (`on_post_bump`, `on_post_release`) still need one JSON value,
    `{}` being enough: the host decodes what arrives before dropping it
-   (`src/plugin/manager/core.rs:179-188`).
+   (`crates/cutver-core/src/plugin/manager/core.rs:179-188`).
 
 A minimal `lifecycle.v1` plugin:
 
@@ -103,12 +103,12 @@ printf '{"allow": true}'
 ```
 
 The exit status outranks stdout: a non-zero exit is `ExecutionFailed` carrying the trimmed stderr, even
-when stdout held a valid answer (`src/plugin/driver/process.rs`, `finish_outcome`). A zero exit with an empty or
+when stdout held a valid answer (`crates/cutver-core/src/plugin/driver/process.rs`, `finish_outcome`). A zero exit with an empty or
 malformed stdout is `InvalidPayload` instead.
 
 A plugin that answers and exits `0` **before** reading its envelope to EOF loses its own answer. The
 host's write then lands on a closed pipe, and the run fails with `failed to write the invocation
-envelope ... to stdin` even though a valid response was produced (`src/proc.rs`, `recv_written`).
+envelope ... to stdin` even though a valid response was produced (`crates/cutver-core/src/proc.rs`, `recv_written`).
 Read stdin to EOF first and answer afterwards, the way the `cat` in the example above does. Skipping it
 does not only risk the error: it makes the outcome depend on which side finishes first, which is a race
 in the plugin, not in `cutver`.
@@ -119,11 +119,11 @@ Environment is the only grant this runtime applies, and it applies it in both di
 
 | Rule | Effect |
 | :--- | :--- |
-| The child starts with a **cleared** environment (`src/plugin/driver/process.rs`, `child_command`). | No ambient *authority*: CI tokens and every other variable of the `cutver` process are absent unless granted. |
-| A **named system baseline** is set after the clear (`src/plugin/driver/baseline.rs`). | `PATH`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL`, `SystemRoot`, `SYSTEMDRIVE`, `APPDATA`, `LOCALAPPDATA` — whichever of them the host actually sets. An unset key is omitted, never handed over empty, and the list carries no secret shape (no `*_TOKEN`, no `*_KEY`) (#369). |
+| The child starts with a **cleared** environment (`crates/cutver-core/src/plugin/driver/process.rs`, `child_command`). | No ambient *authority*: CI tokens and every other variable of the `cutver` process are absent unless granted. |
+| A **named system baseline** is set after the clear (`crates/cutver-core/src/plugin/driver/baseline.rs`). | `PATH`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `LANG`, `LC_ALL`, `SystemRoot`, `SYSTEMDRIVE`, `APPDATA`, `LOCALAPPDATA` — whichever of them the host actually sets. An unset key is omitted, never handed over empty, and the list carries no secret shape (no `*_TOKEN`, no `*_KEY`) (#369). |
 | Exactly the granted keys are set, on top of the baseline. | `env = ["GITHUB_TOKEN"]` adds `GITHUB_TOKEN` and nothing else — the baseline keys are still there — and a granted key replaces the baseline value for that key. |
-| A declared key that is **unset** is an error, not an empty string. | Invoking the plugin fails with `plugin '<name>' declares the environment grant '<key>', but cutver cannot read '<key>' from its own environment` (`src/plugin/error.rs:138`). The value must also be valid UTF-8. |
-| Grants are resolved at each invocation, when the child environment is built. | Building the plugin manager and inspecting the configuration never needs them (#300), so `cutver doctor` and `cutver plugin restore` run on a host that exports none of the declared keys. The failure lands when the plugin is first invoked, before the child starts, through the resolver the WASM runtime shares (`src/plugin/driver.rs`, `DeclaredEnvGrants::resolve`). |
+| A declared key that is **unset** is an error, not an empty string. | Invoking the plugin fails with `plugin '<name>' declares the environment grant '<key>', but cutver cannot read '<key>' from its own environment` (`crates/cutver-core/src/plugin/error.rs:138`). The value must also be valid UTF-8. |
+| Grants are resolved at each invocation, when the child environment is built. | Building the plugin manager and inspecting the configuration never needs them (#300), so `cutver doctor` and `cutver plugin restore` run on a host that exports none of the declared keys. The failure lands when the plugin is first invoked, before the child starts, through the resolver the WASM runtime shares (`crates/cutver-core/src/plugin/driver.rs`, `DeclaredEnvGrants::resolve`). |
 
 A `#!/usr/bin/env python3` shebang resolves because `PATH` is in the baseline. Declaring a key that is
 also in the baseline is how you *pin* it: `env = ["PATH"]` fails the invocation on a host without
@@ -133,16 +133,16 @@ also in the baseline is how you *pin* it: `env = ["PATH"]` fails the invocation 
 
 | | |
 | :--- | :--- |
-| Type | `integer`, seconds (`src/plugin/types.rs:184`) |
-| Default | `30` when unset (`src/plugin/manager/factory.rs:12,102`) |
-| Bounds | The whole exchange is one budget: the stdin write, the wait for exit, and draining the answer (`src/proc.rs`, `run_capture`) |
-| On expiry | `plugin '<name>' timed out after <n>s during capability '<cap>'` (`src/plugin/error.rs:55`) |
+| Type | `integer`, seconds (`crates/cutver-core/src/plugin/types.rs:184`) |
+| Default | `30` when unset (`crates/cutver-core/src/plugin/manager/factory.rs:12,102`) |
+| Bounds | The whole exchange is one budget: the stdin write, the wait for exit, and draining the answer (`crates/cutver-core/src/proc.rs`, `run_capture`) |
+| On expiry | `plugin '<name>' timed out after <n>s during capability '<cap>'` (`crates/cutver-core/src/plugin/error.rs:55`) |
 | Reaches | The whole process tree: the plugin and every process it started |
 
 That last row is the one that matters as soon as your plugin starts helpers. The plugin is spawned in
 a container of its own and the deadline ends that container rather than walking it — `killpg` on
 unix, a job object ended by `TerminateJobObject` on Windows — so a descendant that inherited the
-pipes is killed with the plugin and cannot extend the invocation past the limit (`src/proc.rs`,
+pipes is killed with the plugin and cannot extend the invocation past the limit (`crates/cutver-core/src/proc.rs`,
 `spawn_group` and `Grouped::kill_tree`). Your helpers are reachable by that kill: nothing of your own
 is left running after a timeout. How much that is worth is what #384 measured: ending the container
 is a single kernel call of about 1 ms, where `taskkill /F /T` was a walk that took 89–397 ms per kill
@@ -164,19 +164,19 @@ budget — draining its answer is bounded by what is left of `timeout_seconds`, 
 error above instead of a caller waiting on a process it did not start.
 
 `[preflight]` steps, `[hooks]` and `[publish] commands` reach the same supervision through
-`run_supervised` (`src/preflight.rs`), so a timed-out step, hook or command is also killed with its
+`run_supervised` (`crates/cutver-core/src/preflight.rs`), so a timed-out step, hook or command is also killed with its
 whole tree.
 
 ## How it fails
 
 | Symptom | Cause |
 | :--- | :--- |
-| `failed to spawn plugin '<name>' process: ...` | `command` does not exist, is not executable, or a shell expression was used instead of a program (`src/plugin/error.rs:43`). |
-| `invocation failed with exit status <n>: <stderr>` | The plugin exited non-zero; the message carries its stderr (`src/plugin/error.rs:66`). |
-| `returned invalid IPC JSON payload` | stdout was empty, not one JSON value, or not the DTO the capability expects (`src/plugin/error.rs:90`). |
-| `wrote more than <n> bytes to stdout ...` | The answer ran past `MAX_PLUGIN_STDOUT_BYTES` — 1 MiB — so what arrived is not one document, usually a `print` in a loop. The excess is read and dropped, never handed on, and no budget ran out: this is not a timeout, and a longer `timeout_seconds` would change nothing (`src/plugin/error.rs:145`). Move diagnostics to stderr, which is truncated rather than fatal and, with `--verbose`, forwarded to cutver's own stderr even when the call succeeds (`docs/guides/plugin-process-authoring.md`). |
+| `failed to spawn plugin '<name>' process: ...` | `command` does not exist, is not executable, or a shell expression was used instead of a program (`crates/cutver-core/src/plugin/error.rs:43`). |
+| `invocation failed with exit status <n>: <stderr>` | The plugin exited non-zero; the message carries its stderr (`crates/cutver-core/src/plugin/error.rs:66`). |
+| `returned invalid IPC JSON payload` | stdout was empty, not one JSON value, or not the DTO the capability expects (`crates/cutver-core/src/plugin/error.rs:90`). |
+| `wrote more than <n> bytes to stdout ...` | The answer ran past `MAX_PLUGIN_STDOUT_BYTES` — 1 MiB — so what arrived is not one document, usually a `print` in a loop. The excess is read and dropped, never handed on, and no budget ran out: this is not a timeout, and a longer `timeout_seconds` would change nothing (`crates/cutver-core/src/plugin/error.rs:145`). Move diagnostics to stderr, which is truncated rather than fatal and, with `--verbose`, forwarded to cutver's own stderr even when the call succeeds (`docs/guides/plugin-process-authoring.md`). |
 | `timed out after <n>s` | The exchange outlived `timeout_seconds`; the plugin's process tree was killed. |
-| `failed to write the invocation envelope ... to stdin` | The plugin, or something it started, stopped reading stdin before the envelope ended (`src/plugin/error.rs:78`). |
+| `failed to write the invocation envelope ... to stdin` | The plugin, or something it started, stopped reading stdin before the envelope ended (`crates/cutver-core/src/plugin/error.rs:78`). |
 | `declares the environment grant '<key>', but ...` | A granted key is unset in the environment running `cutver`, and the plugin was invoked. Resolving it is the invocation's job, so a configuration check never reports this (#300). |
 
 ## What this page does not cover yet

@@ -143,7 +143,9 @@ run_step() {
 		# Pillar VI.4 became a shape invariant when the ~4 MB budget was dropped: without
 		# `--features plugins` the resolved graph must reach no WebAssembly runtime. It runs
 		# before `build` because a shape defect is cheaper to see than a compile failure.
-		graph=$(cargo tree --locked --no-default-features -e normal --prefix none) || return 1
+		# `--workspace` is not decoration: the engine is its own package (ADR-0007), so a tree of
+		# the root alone would measure the CLI and never look at the crate that owns the runtime.
+		graph=$(cargo tree --locked --workspace --no-default-features -e normal --prefix none) || return 1
 		names=$(printf '%s\n' "$graph" | awk '{print $1}' | sort -u)
 		runtimes=$(printf '%s\n' "$names" | grep -E '^(extism|wasmtime)' || true)
 		if [ -n "$runtimes" ]; then

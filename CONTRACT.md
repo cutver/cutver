@@ -122,7 +122,7 @@ Every error surfaced to the user must answer three questions:
 
 ### 2. Configuration Backward Compatibility
 - Configuration syntax in `cutver.toml` must maintain backwards compatibility.
-- Deprecated syntax must remain functional with clear migration warnings emitted in `cutver doctor` and `cutver init --update`, both of which read one table of deprecated spellings (`src/config/deprecations.rs`, enforced by `tests/config_deprecations.rs`).
+- Deprecated syntax must remain functional with clear migration warnings emitted in `cutver doctor` and `cutver init --update`, both of which read one table of deprecated spellings (`crates/cutver-core/src/config/deprecations.rs`, enforced by `tests/config_deprecations.rs`).
 - Breaking schema changes require a major version bump and automated migration tooling.
 - Machine surfaces — JSON output, exit codes, the plan and attestation files — carry a separate policy: **Pillar VII.2**.
 
@@ -196,7 +196,7 @@ Every error surfaced to the user must answer three questions:
 
 ### 1. Dual-Runtime Parity & Single Protocol
 - The plugin engine must enforce a unified IPC contract across both execution runtimes: sandboxed WebAssembly (WASM via Extism/Wasmtime) and native process executables/scripts.
-- Communication across the host-guest boundary must rely exclusively on referentially transparent, schema-versioned JSON DTOs (`src/plugin/dto/`). Plugins must never access shared ambient memory or process pointers.
+- Communication across the host-guest boundary must rely exclusively on referentially transparent, schema-versioned JSON DTOs (`crates/cutver-core/src/plugin/dto/`). Plugins must never access shared ambient memory or process pointers.
 
 ### 2. Zero Ambient Authority (Explicit Capability Grants)
 - Plugins run with zero default authority.
@@ -230,7 +230,7 @@ Crossing this boundary is a **judgement** call for the maintainer, stated in the
 
 - **Additive within a schema version.** New fields may appear; existing fields keep their name, type, meaning and position, because field order is part of the contract.
 - **The stored documents carry the same key.** Every attestation file `cutver attest` writes opens with `schemaVersion` as the first key, carrying the same integer the printed surfaces carry, so a consumer reading the channel can tell a shape it knows from one it does not. The report file `bump --report` writes follows the same rule. A file written before the key existed is the earlier shape and still reads: a missing `schemaVersion` means "no version", not "no record", so no recorded verdict becomes absent. The [release tail page](docs/internals/machine-contract-release-tail.md) states the file's shape key by key.
-- **A break is a major bump with a deprecation cycle**, not a release: the old surface keeps working and warns, and the removal happens in a later release than the rename. The channel is live (#272): one table of deprecated spellings in `src/config/deprecations.rs`, a `warning: …` line on stderr always, the same sentence as a `::warning::` annotation under CI, and the sentence as data in `doctor --json`.
+- **A break is a major bump with a deprecation cycle**, not a release: the old surface keeps working and warns, and the removal happens in a later release than the rename. The channel is live (#272): one table of deprecated spellings in `crates/cutver-core/src/config/deprecations.rs`, a `warning: …` line on stderr always, the same sentence as a `::warning::` annotation under CI, and the sentence as data in `doctor --json`.
 - **A surface is never removed in the release that renames it.** Renames take two releases at minimum.
 - Configuration compatibility is a separate promise, stated for `cutver.toml` in **Pillar IV.2**.
 

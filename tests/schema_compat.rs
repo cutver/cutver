@@ -32,7 +32,7 @@ const PRETTY_PREFIX: &str = "{\n  \"schemaVersion\": 1,";
 /// The keys `cutver plan --json` must carry, in the order it documents them.
 ///
 /// Source of truth: `docs/internals/machine-contract-surfaces.md` § `cutver plan --json` (every key
-/// is spelled there, in that order), owned by `ReleasePlan` (`src/bump/plan.rs:77`), whose own doc
+/// is spelled there, in that order), owned by `ReleasePlan` (`crates/cutver-core/src/bump/plan.rs:77`), whose own doc
 /// comment says the keys and their order are the contract. This is the richest surface: it carries
 /// `read_only`, the version pair, the phases, the artifacts and the gates.
 const PLAN_KEYS: [&str; 17] = [
@@ -102,7 +102,7 @@ const ATTEST_KEYS: [&str; 6] = ["gate", "commit", "conclusion", "verified_at", "
 
 /// The keys `cutver init --json` must carry.
 ///
-/// Source of truth: `InitJson` (`src/init/scaffold/runner.rs:260`), field order included: the
+/// Source of truth: `InitJson` (`crates/cutver-core/src/init/scaffold/runner.rs:260`), field order included: the
 /// manifests detected (each one a `path`, `is_root` and `kind`), the primary source of truth chosen
 /// and the files the run wrote. A wrapper that loses `primary` has to guess which manifest is the
 /// version's source of truth, and one that loses `files_written` cannot tell what it may now commit.

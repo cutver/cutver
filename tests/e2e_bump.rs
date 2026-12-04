@@ -298,7 +298,7 @@ fn bump_rolls_back_manifests_when_stage_fails() {
     // The lock has to be named by absolute path. A preflight step runs in the repository root since
     // #295, so a relative `.git/index.lock` would now resolve into the fixture — but naming it
     // absolutely keeps this test about the rollback instead of about the step's directory, which
-    // `tests/preflight_root.rs` owns. The directory comes from `src/proc.rs::spawn_group`, the one
+    // `tests/preflight_root.rs` owns. The directory comes from `crates/cutver-core/src/proc.rs::spawn_group`, the one
     // place where the preflight shell, the hooks and the publish commands all get theirs.
     let index_lock = fixture.dir.join(".git/index.lock");
     write_fixture(

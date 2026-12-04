@@ -4,7 +4,7 @@
 //! declared anything gets no `PATH`, no `HOME`, no `TMPDIR` and, on Windows, no `SystemRoot` — the
 //! last one stops a managed engine from starting at all. `tests/process_driver_env_isolation.rs`
 //! pins the other half (a key outside the baseline still never crosses), and
-//! `src/plugin/driver/process/tests.rs` pins that a declared grant arrives. This suite pins the
+//! `crates/cutver-core/src/plugin/driver/process/tests.rs` pins that a declared grant arrives. This suite pins the
 //! baseline itself: which keys it covers, that an unset key is omitted rather than emptied, and that
 //! a declared grant still wins over it.
 

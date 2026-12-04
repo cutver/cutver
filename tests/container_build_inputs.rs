@@ -1,6 +1,6 @@
 //! Contract tests binding the container image build to every file it compiles in.
 //!
-//! #258: `src/init/scaffold/templates.rs` embeds `.github/templates/cutver/RELEASE.md` with
+//! #258: `crates/cutver-core/src/init/scaffold/templates.rs` embeds `.github/templates/cutver/RELEASE.md` with
 //! `include_str!`, but the `Containerfile` never copied `.github/` into the builder stage and
 //! `.dockerignore` excluded the directory outright. Every image build from v0.17.0 through v0.18.1
 //! failed at compile time, and nothing noticed for three releases, because the image was only ever
@@ -59,10 +59,12 @@ fn walk(dir: &Path, extension: &str, found: &mut Vec<PathBuf>) {
 /// and the whole point of #258 is that such an input breaks a release silently.
 fn embedded_files() -> Vec<(String, String)> {
     let mut sources = Vec::new();
-    walk(&repo_root().join("src"), "rs", &mut sources);
+    for root in source_roots() {
+        walk(&root, "rs", &mut sources);
+    }
     assert!(
         !sources.is_empty(),
-        "src/ must contain the sources this test derives its input set from"
+        "`src/` and every crate's `src` must contain the sources this test derives its input set from"
     );
 
     let mut embedded = Vec::new();
@@ -481,4 +483,21 @@ fn the_root_dockerfile_is_gone_and_nothing_points_at_it() {
             );
         }
     }
+}
+
+/// `src/` and every `crates/*/src`, sorted: the engine lives in `crates/cutver-core` now (ADR-0007),
+/// so a walk that stops at `src/` scans the CLI layer and calls it the crate.
+fn source_roots() -> Vec<PathBuf> {
+    let mut roots = vec![repo_root().join("src")];
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
+        return roots;
+    };
+    let mut members: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("src"))
+        .filter(|root| root.is_dir())
+        .collect();
+    members.sort();
+    roots.extend(members);
+    roots
 }

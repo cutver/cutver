@@ -1,0 +1,23 @@
+//! The Cutver release engine: everything the CLI drives, with no argument parser.
+//!
+//! `cutver` re-exports these modules at its own root, so `cutver::bump` and `cutver_core::bump` are
+//! the same code. The split exists so a consumer that is not the CLI — an MCP server, a distribution
+//! sink, a sibling binary — can cut a release without compiling `clap` or the command tree.
+//!
+//! Published on its own schedule (see `docs/adr/0007-publish-the-engine-as-cutver-core.md`): the
+//! binary's version says nothing about this crate's API, so this version moves by hand.
+
+pub mod atomic;
+pub mod bump;
+pub mod changelog;
+pub mod config;
+pub mod contract;
+pub mod conventional;
+pub mod git;
+pub mod init;
+pub mod manifest;
+pub mod plugin;
+pub mod preflight;
+pub mod proc;
+pub mod semver_bump;
+pub mod warnings;

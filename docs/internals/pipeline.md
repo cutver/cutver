@@ -120,7 +120,7 @@ Steps 2 to 6 are the code the single-process pipeline runs inline, in that order
 3. `git push origin +refs/tags/<floating major tag>`, only when `[git] floating_major_tag = true` and the release is stable
 
 No push carries `--tags`, and the floating-major-tag refspec is the only forced ref
-(`branch_push_args`, `tag_push_args` and `tag_force_push_args` in `src/git/ops.rs`). A batched
+(`branch_push_args`, `tag_push_args` and `tag_force_push_args` in `crates/cutver-core/src/git/ops.rs`). A batched
 `push --tags` put the branch and every local tag in one receive-pack transaction, so one rejected
 tag rolled the branch update back with it: issue #263 left `main` unmoved, the release tag
 uncreated and the floating `v0` tag orphaned on a commit that never reached `main`.

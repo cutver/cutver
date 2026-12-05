@@ -24,7 +24,7 @@ use serde::Serialize;
 
 use crate::bump::Error;
 use crate::bump::exec::{
-    ChangelogPlan, build_context, bump_level_name, current_source, find_tag_collision, validate_tag_name,
+    ChangelogPlan, build_context, bump_level_name, current_source, find_tag_collision, needs, validate_tag_name,
 };
 use crate::bump::types::{BumpLevel, Change};
 use crate::changelog::{self, InterpolationContext};
@@ -179,6 +179,8 @@ pub fn read_only(
         skip_preflight,
         first_release,
         channel,
+        // A plan describes the whole release, so it reports the needs of every phase it covers.
+        defer_publish: false,
         mode: PlanMode::Preview,
     };
     let plan = ReleasePlan::prepare(config, request)?;
@@ -270,6 +272,17 @@ impl ReleasePlan {
             (_, level) => bump_level_name(level).to_string(),
         };
         let tag = git::tag_name(&config.git.tag_prefix, &next.to_string());
+        // #326 gap 8: the needs of the phases this invocation will run, answered before the first
+        // irreversible step of any of them — which for a `cutver bump` is the commit below. A no-op
+        // releases nothing and a dry run performs none of those steps, so neither owes a declaration
+        // anything (S7, S8).
+        if !no_op && request.mode != PlanMode::DryRun {
+            match needs::unmet(config, &needs::phases(config, request.defer_publish)) {
+                None => {}
+                Some(refusal) if read_only => blockers.push(refusal.blocker()),
+                Some(refusal) => return Err(refusal.into_error()),
+            }
+        }
         // #307: a non-patch release declares what it does about compatibility before anything is
         // written — a breaking change, or the reviewed-none footer.
         match undeclared_compatibility(repo, &level, prev_tag.as_deref(), auto_commits.as_deref()) {

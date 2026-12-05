@@ -143,10 +143,20 @@ A hook runs in its own container — a process group on unix, a job object on Wi
 
 Declares what a release phase needs. The phase set is closed — `bump`, `push` and `publish` — and so
 is each table's key set, because a declaration nothing reads is worse than no declaration at all.
+
+**An unmet need is enforced.** The phase refuses before its first irreversible step — `bump` before the
+release commit, `push` before the branch or the release tag reaches the remote, `publish` before the
+tag — in one verdict naming the phase, the kind, the spelling the document wrote, `cutver.toml` and the
+remedy (`crates/cutver-core/src/bump/exec/needs.rs`). Each command refuses only for the phases it really
+runs: `cutver bump` answers `bump` and, when `[publish] push = true`, `push`; `bump --defer-publish`
+does not answer for the `publish` phase it leaves to `cutver publish`, which answers `push` and
+`publish` itself. A `--dry-run` commits, tags and pushes nothing, so it refuses nothing new, and
+`cutver plan` reports an unmet need as a blocker while still exiting `0`.
+
 `cutver doctor` prints one row per need and `doctor --json` carries them under `needs`. The
 `plan --json` document advertises the same array, so a CI job preflights a phase without running it,
-and omits the key entirely when nothing is declared. A document with no `[needs]` table reports and
-changes nothing it did before this table existed.
+and omits the key entirely when nothing is declared. A document with no `[needs]` table — or one whose
+declarations this host meets — keeps every command's output, refusal and exit code byte for byte.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |

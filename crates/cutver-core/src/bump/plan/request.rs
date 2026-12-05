@@ -39,5 +39,9 @@ pub(crate) struct ComputeRequest<'a> {
     /// The prerelease channel the caller asked for, if any (#326 gap 6). `None` is a caller that named
     /// no channel, and the version keeps whatever the level and the manifests already say.
     pub(crate) channel: Option<Channel>,
+    /// Whether this run stops before the tag and leaves the closing phase to `cutver publish` (#259).
+    /// `prepare` reads it to know which phases the invocation really runs, so an unmet
+    /// `[needs.publish]` is not refused by a rehearsal that will never publish (#326 gap 8).
+    pub(crate) defer_publish: bool,
     pub(crate) mode: PlanMode,
 }

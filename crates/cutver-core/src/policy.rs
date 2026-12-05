@@ -2,10 +2,10 @@
 //!
 //! A [`PolicyVerdict`] is what a guard decided, as data: which [`Policy`] was asked, whether it was
 //! [`Outcome::Satisfied`] or refused, and — when it refused — the reason, the site the check ran at
-//! and the fix that resolves it. The four scattered questions a release run asks (`require_clean_tree`,
-//! `--require-gate` with `[gates] require`, and the three `--resume` preconditions) each build one of
-//! these and then derive the text they already printed from it, so the decision has a single author
-//! instead of one per call site.
+//! and the fix that resolves it. The five scattered questions a release run asks (`require_clean_tree`,
+//! `--require-gate` with `[gates] require`, the three `--resume` preconditions, and
+//! `[needs.<phase>]`) each build one of these and then derive the text they already printed from it,
+//! so the decision has a single author instead of one per call site.
 //!
 //! **This is a library surface, not a machine surface.** Nothing serializes a verdict onto a command's
 //! output: `cutver plan --json`, `cutver publish --json` and every other document keep exactly the
@@ -14,9 +14,10 @@
 //! can carry the same decision without re-deriving it from prose.
 //!
 //! The variants are the decisions the code actually has, not one per flag: `--require-gate` and
-//! `[gates] require` are **one** decision with two sources ([`Policy::RequiredGates`]), and
+//! `[gates] require` are **one** decision with two sources ([`Policy::RequiredGates`]),
 //! `--resume` asks three ([`Policy::ResumeNeedsCommit`], [`Policy::ResumeTag`],
-//! [`Policy::ResumeCommand`]).
+//! [`Policy::ResumeCommand`]), and the three phases of `[needs.<phase>]` are **one** decision with
+//! three boundaries ([`Policy::Needs`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +44,8 @@ pub enum Policy {
     CleanTree,
     /// Every gate this release requires attests the commit being published.
     RequiredGates,
+    /// Every need `[needs.<phase>]` declared for a phase this invocation will run is met (#326 gap 8).
+    Needs,
     /// `cutver publish --resume` was given the `--commit` it cannot re-identify a release without.
     ResumeNeedsCommit,
     /// The release tag a resume continues either does not exist or names the release commit.

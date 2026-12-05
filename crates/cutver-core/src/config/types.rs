@@ -125,7 +125,7 @@ pub struct Config {
     #[serde(default)]
     pub gates: Gates,
     /// What each phase needs before its first irreversible step (#326 gap 8): `doctor` and `plan`
-    /// report it, and nothing else reads it yet.
+    /// report it, and `bump/exec/needs.rs` refuses the phase for an unmet one.
     #[serde(default)]
     pub needs: Needs,
     #[serde(skip)]

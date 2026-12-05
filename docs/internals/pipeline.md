@@ -21,7 +21,7 @@ When invoked without an explicit `-c / --config` flag, `cutver` locates its conf
 
 The release engine partitions work into four discrete execution phases:
 
-1. **Guard Phase**: Validates repository state before modifying disk. Confirms a clean working tree (`require_clean_tree = true`) and target branch (`require_branch`), then verifies the target Git tag does not already exist locally or remotely.
+1. **Guard Phase**: Validates repository state before modifying disk. Confirms a clean working tree (`require_clean_tree = true`), target branch (`require_branch`) and, before anything irreversible, that every need `[needs.<phase>]` declared for a phase the invocation really runs is met (`env` present and non-empty, `path` readable). It then verifies the target Git tag does not already exist locally or remotely.
 2. **Preflight Phase**: Executes configured verification commands in strict declaration order. Aborts execution immediately upon any command failure or timeout.
 3. **Compute Phase (In-Memory)**: Evaluates all version increments, manifest modifications, and changelog bodies entirely in memory. Zero file mutation occurs during this phase.
 4. **Apply Phase (Atomic Swap)**: Writes staged changes to unique temporary files in the same directory (`.{name}.cutver-tmp-{pid}-{seq}`), forces buffers to disk via `fsync` (`sync_all()`), and renames temporary files over targets using atomic filesystem replace operations.
@@ -50,6 +50,26 @@ If a filesystem write, hook execution, or Git staging command fails **prior to t
 
 > [!WARNING]
 > **Boundary Limitation**: Transaction safety ends at `transaction.commit()`. Once the release commit is recorded in Git, subsequent tag creation and remote publication cannot be rolled back atomically. Failures past this point are reported as actionable errors rather than rolled back.
+
+---
+
+## Declared Needs at the Boundary
+
+`[needs.<phase>]` is the one guard that answers a question about the host rather than the repository,
+and it is enforced where the reference page says: `bump` before the release commit, `push` before the
+branch and the release tag reach the remote, `publish` before the tag. The primary answer is
+`ReleasePlan::prepare`, which knows which phases a `cutver bump` will run — so an unmet `[needs.push]`
+refuses before the tag exists instead of after it, which is the defect the declaration exists for. The
+closing phase (`cutver publish`, resumed or not) reaches neither `prepare` nor a plan, so
+`publish::finalize` asks the same question at its own three boundaries, and `bump/exec/pipeline.rs`
+asks it once more immediately above `git::commit_ext`, the single line a `MutationTransaction` can no
+longer roll back.
+
+A member of the release that a `path` need names can change between those answers, so the guard is
+asked at the boundary rather than only at the start of the run. What it never does is refuse a step
+that will not happen: a no-op release performs none of them, a `--dry-run` commits, tags and pushes
+nothing, and `bump --defer-publish` does not answer for a `publish` phase it leaves to `cutver publish`.
+All three keep the exit code they had (S8).
 
 ---
 

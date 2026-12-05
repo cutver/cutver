@@ -161,7 +161,7 @@ The tables are indexed here and specified in the [configuration tables reference
 - [`[gates]`](configuration-tables.md#gates): the attestation channel and the gates `publish` requires.
 - [`[changelog]`](configuration-tables.md#changelog): the changelog path, how entries are grouped, and templates.
 - [`[release_notes]`](configuration-tables.md#release_notes): where each tag's notes file lives, and the floor above which every tag needs one.
-- [`[needs.<phase>]`](configuration-tables.md#needsphase): what `bump`, `push` and `publish` each need, and where `doctor` and `plan --json` report it.
+- [`[needs.<phase>]`](configuration-tables.md#needsphase): what `bump`, `push` and `publish` each need, when each phase refuses for an unmet one, and where `doctor` and `plan --json` report it.
 - [`[preflight]`, `[git]`, `[hooks]` and `[publish]`](configuration-tables.md): commands, git guards, hook timeouts and push order.
 - [`[plugins.<name>]`](configuration-tables.md): one table per installed plugin, and the `config` table the plugin owns.
 

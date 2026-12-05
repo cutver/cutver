@@ -6,6 +6,7 @@ use crate::bump::exec::changelog::apply_changelog;
 use crate::bump::exec::guard::bump_level_name;
 use crate::bump::exec::hooks::{run_post_bump_hook, run_pre_bump_hook};
 use crate::bump::exec::manifest::apply;
+use crate::bump::exec::needs;
 use crate::bump::exec::notes;
 use crate::bump::exec::publish::{self, Phase, PublicationScope};
 use crate::bump::exec::transaction::MutationTransaction;
@@ -78,6 +79,7 @@ fn run_staged(
         skip_preflight,
         first_release,
         channel,
+        defer_publish,
         mode: if dry_run { PlanMode::DryRun } else { PlanMode::Write },
     };
     // Stage 1 of the one computation (`crates/cutver-core/src/bump/plan.rs`): the guards, the versions, the tag, the
@@ -176,6 +178,11 @@ fn run_staged(
     // pushes would leave the drop guard armed while a commit exists, and a later failure would then
     // rewrite files underneath an existing commit — worse than a clean failure. Every failure below
     // therefore names the commit that already landed and how to unwind it.
+    // #326 gap 8: the last look at `[needs.bump]` before the point of no return. `prepare` already
+    // asked, and this asks again because everything between them can still make a need unmet — a
+    // preflight step, a hook or a plugin mutating the file a `path` need names — and because the
+    // commit is the step that cannot be rolled back while the rewrites above can.
+    needs::check(config, &[needs::Phase::Bump], dry_run).map_err(|e| transaction.abort(e))?;
     git::commit_ext(repo, &plan.commit_message, dry_run, paths_to_stage.is_empty())
         .map_err(|e| transaction.abort(Error::Commit(e)))?;
     transaction.commit();

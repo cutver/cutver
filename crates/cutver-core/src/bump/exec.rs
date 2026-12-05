@@ -4,6 +4,7 @@ mod doctor;
 mod guard;
 mod hooks;
 mod manifest;
+pub(crate) mod needs;
 mod notes;
 mod pipeline;
 mod publish;

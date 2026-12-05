@@ -6,7 +6,8 @@
 //! environment, which each test names in full — a host variable that happens to be set can never
 //! decide an assertion, and the names below are ones no host exports.
 //!
-//! What this suite deliberately does not test is the guard (S6-S8): the phases still refuse nothing,
+//! What this suite deliberately does not test is the guard (S6-S8), which `tests/phase_needs_guard.rs`
+//! owns: here a declaration is reported and nothing else, so a status is the only thing asserted,
 //! and `[needs]` never changes a command's output beyond the two keys it adds.
 
 mod common;

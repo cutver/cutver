@@ -30,6 +30,13 @@ cutver doctor --root ../monorepo
 Without the flag, that same command answers about the directory the shell stands in, and fails when no
 `cutver.toml` sits above it.
 
+One command takes a second directory, and the precedence is deliberate: `cutver init` writes into `--path`
+when that flag is given, so `--path` takes priority over `--root` — `--path` is the flag that names a
+directory to write into, and a wrapper that passes `--root` on every command must not be able to redirect
+an `init` away from the directory its caller named. `cutver init --path ./pkg --root ../repo` initializes
+`./pkg`; with `--path` absent, `--root` supplies the target, which is how a global wrapper reaches it at
+all.
+
 ---
 
 ## The File `cutver init` Writes

@@ -2,12 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::changelog::ReleaseContext;
 use crate::cli::args::ChangelogCommands;
-use crate::cli::changelog::{self, ChangelogFormat};
+use crate::cli::changelog::ChangelogFormat;
 use crate::cli::path::relativize_path;
-use crate::cli::style::Theme;
 use crate::config;
 use crate::git::types::strip_one_version_marker;
 use crate::warnings::WarningSink;
+
+mod output;
+
+pub use output::execute_changelog_output;
 
 pub use super::changelog_context::{
     extract_heading_date, find_raw_heading_version, load_optional_config, load_template_file, resolve_prefix,
@@ -211,62 +214,6 @@ pub fn resolve_changelog_context(
     }
 
     ctx
-}
-
-pub fn execute_changelog_output(
-    warnings: &WarningSink,
-    root: Option<&Path>,
-    config_override: Option<&Path>,
-    format: ChangelogFormat,
-    context_supplier: impl FnOnce() -> Result<ReleaseContext, i32>,
-    markdown_supplier: impl FnOnce(bool) -> Result<String, crate::changelog::Error>,
-) -> i32 {
-    match format {
-        ChangelogFormat::Json => {
-            let ctx = match context_supplier() {
-                Ok(c) => c,
-                Err(code) => return code,
-            };
-            if let Err(e) = changelog::print_release_context_json(&ctx) {
-                print_error(FailureCode::Changelog, e);
-                return 1;
-            }
-            0
-        }
-        ChangelogFormat::Template(ref t_path) => {
-            let template_str = match load_template_file(warnings, root, config_override, t_path) {
-                Ok(s) => s,
-                Err(e) => {
-                    print_error(FailureCode::Changelog, e);
-                    return 1;
-                }
-            };
-            let ctx = match context_supplier() {
-                Ok(c) => c,
-                Err(code) => return code,
-            };
-            match crate::changelog::render_template(&template_str, &ctx) {
-                Ok(rendered) => {
-                    changelog::print_changelog_output(&rendered, &Theme::stdout());
-                    0
-                }
-                Err(e) => {
-                    print_error(FailureCode::Changelog, e);
-                    1
-                }
-            }
-        }
-        ChangelogFormat::Markdown { include_header } => match markdown_supplier(include_header) {
-            Ok(output) => {
-                changelog::print_changelog_output(&output, &Theme::stdout());
-                0
-            }
-            Err(e) => {
-                print_error(FailureCode::Changelog, e);
-                1
-            }
-        },
-    }
 }
 
 pub fn run_changelog(

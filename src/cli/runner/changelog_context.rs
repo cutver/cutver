@@ -77,7 +77,9 @@ fn optional_config(
     config_override: Option<&Path>,
 ) -> Result<Option<config::Config>, config::ConfigError> {
     let loaded = match config_override {
-        Some(path) => config::load(path),
+        // The same resolution `load_config` uses, so a relative `--config` is answered against `--root`
+        // here too instead of being handed to the loader relative to the process directory.
+        Some(path) => config::load(super::loading::resolve_input(root, path.to_path_buf())),
         None => match crate::cli::root::repository_start(root) {
             Ok(dir) => config::discover(dir),
             // No directory to discover from is the same "no configuration" answer.

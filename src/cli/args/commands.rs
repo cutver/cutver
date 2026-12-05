@@ -2,27 +2,16 @@ use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
 use super::gate::GateCommands;
+use super::global::GlobalArgs;
 use super::plugin::PluginCommands;
 
 /// Cut a release. Bump SemVer. Every project, every language.
 #[derive(Parser, Debug)]
 #[command(name = "cutver", version, about)]
 pub struct Cli {
-    /// Path to configuration file (defaults to discovering cutver.toml walking up from current directory)
-    #[arg(short, long, global = true, value_name = "PATH")]
-    pub config: Option<PathBuf>,
-    /// Resolve the repository from PATH instead of the process working directory: discovery, `--config`, the manifests, `.git` and every path they resolve start there. A relative PATH resolves against the working directory; without it nothing changes
-    #[arg(long, global = true, value_name = "PATH")]
-    pub root: Option<PathBuf>,
-    /// Turn the CI output channel on: write this run's outputs to `$GITHUB_OUTPUT` and its summary to `$GITHUB_STEP_SUMMARY`, and annotate a failure on stderr even when neither file is named and `GITHUB_ACTIONS` is unset. The CI output channel never writes stdout, so `--json` is unaffected
-    #[arg(long, global = true)]
-    pub ci: bool,
-    /// Turn the CI output channel off: no outputs, no step summary and no failure annotation, even on a detected CI
-    #[arg(long = "no-ci", global = true, conflicts_with = "ci")]
-    pub no_ci: bool,
-    /// Forward a `runtime = "process"` plugin child's stderr to cutver's own stderr, unchanged, on a call that exits 0. Without it a successful call's stderr is drained and dropped; a failed call's stderr is its error message either way. A WASM plugin has no child and no stderr, so the flag changes nothing for it
-    #[arg(long, global = true)]
-    pub verbose: bool,
+    /// The flags every command accepts, on either side of the subcommand name (`args/global.rs`).
+    #[command(flatten)]
+    pub global: GlobalArgs,
     #[command(subcommand)]
     pub command: Commands,
 }
@@ -356,11 +345,16 @@ mod verbose_flag {
         for args in accepted() {
             let cli =
                 Cli::try_parse_from(args.clone()).unwrap_or_else(|err| panic!("{args:?} must accept --verbose: {err}"));
-            assert!(cli.verbose, "{args:?} must set the one switch");
+            assert!(cli.global.verbose, "{args:?} must set the one switch");
         }
 
-        assert!(!Cli::try_parse_from(["cutver", "doctor"]).unwrap().verbose);
-        assert!(!Cli::try_parse_from(["cutver", "doctor", "--no-ci"]).unwrap().verbose);
+        assert!(!Cli::try_parse_from(["cutver", "doctor"]).unwrap().global.verbose);
+        assert!(
+            !Cli::try_parse_from(["cutver", "doctor", "--no-ci"])
+                .unwrap()
+                .global
+                .verbose
+        );
     }
 
     #[test]

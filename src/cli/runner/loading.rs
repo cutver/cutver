@@ -94,18 +94,22 @@ pub fn load_config_with_path(
 /// Resolves a path an invocation named — `--config`, `--path` — against the invocation's root.
 ///
 /// An absolute path is answered verbatim. A relative one is joined onto the repository this
-/// invocation answers about: the working directory unchanged when no `--root` was given, so the
-/// behaviour a relative flag always had is the behaviour it keeps, and the named root when one was,
-/// so a flag and a root that disagree cannot silently read two repositories. A working directory that
-/// cannot be read leaves the path relative, as it always did.
-fn resolve_input(root: Option<&Path>, path: PathBuf) -> PathBuf {
+/// invocation answers about: the process working directory when no `--root` was given, which is the
+/// absolute spelling a relative `--config` always produced (`absolute_config_path` before the flag
+/// existed), and the named root when one was, so a flag and a root that disagree cannot silently read
+/// two repositories. A working directory or root that cannot be read leaves the path relative, as it
+/// always did.
+///
+/// One helper for every reader on purpose: `load_config`, the changelog's own configuration override
+/// and `open` all answer here, so a relative `--config` cannot be resolved against `--root` by one
+/// command and read raw from the process directory by the next (#346 block 3, S7).
+pub(crate) fn resolve_input(root: Option<&Path>, path: PathBuf) -> PathBuf {
     if path.is_absolute() {
         return path;
     }
-    if root.is_none() {
-        return path;
-    }
 
+    // `repository_start(None)` is `std::env::current_dir()`, so the no-flag branch is the baseline
+    // join and not a second rule that could drift from it.
     repository_start(root).map(|start| start.join(&path)).unwrap_or(path)
 }
 
@@ -121,11 +125,17 @@ pub fn resolve_changelog_path(
     path: Option<PathBuf>,
 ) -> Result<PathBuf, i32> {
     if let Some(p) = path {
-        return Ok(resolve_input(root, p));
+        // `--path` is answered as given unless the invocation named a root: the path this read prints in
+        // a failure is the one the user typed, byte for byte, and `--root` is the only thing that makes
+        // it absolute. `resolve_input` is the `--config` rule, which was always absolute.
+        return Ok(match root {
+            Some(_) => resolve_input(root, p),
+            None => p,
+        });
     }
 
     let config_result = match config_override {
-        Some(p) => config::load(p),
+        Some(p) => config::load(resolve_input(root, p.to_path_buf())),
         None => match repository_start(root) {
             Ok(dir) => config::discover(dir),
             Err(e) => {

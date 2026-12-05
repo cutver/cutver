@@ -2,6 +2,9 @@ mod body;
 mod template;
 
 #[cfg(test)]
+mod root_tests;
+
+#[cfg(test)]
 mod tests;
 
 pub(crate) use body::{

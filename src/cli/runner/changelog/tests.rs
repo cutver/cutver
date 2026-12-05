@@ -350,3 +350,29 @@ fn write_capture_script(dir: &Path) -> PathBuf {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path
 }
+
+/// A relative `--path` is answered as the user spelled it; `--root` is what makes it absolute.
+///
+/// The read prints the path it resolved in its failures, so absolutizing the spelling here would
+/// rewrite a message nobody asked to change. This pins the no-root half, which predates `--root` and
+/// must not move with `--config`'s resolution (which was always absolute).
+#[test]
+fn a_relative_path_keeps_its_spelling_unless_a_root_is_named() {
+    let warnings = quiet();
+    let given = PathBuf::from("NOPE.md");
+
+    assert_eq!(
+        super::resolve_changelog_path(&warnings, None, None, Some(given.clone()))
+            .expect("a named --path is answered without touching the filesystem"),
+        given,
+        "with no --root, a relative --path keeps the spelling the user wrote"
+    );
+
+    let resolved = super::resolve_changelog_path(&warnings, Some(Path::new("nested")), None, Some(given))
+        .expect("a named --path is answered without touching the filesystem");
+    assert!(
+        resolved.is_absolute() && resolved.ends_with(Path::new("nested/NOPE.md")),
+        "with --root, a relative --path resolves against the repository the invocation named, got {}",
+        resolved.display()
+    );
+}

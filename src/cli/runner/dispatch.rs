@@ -48,12 +48,12 @@ pub fn print_error_prefixed(code: FailureCode, prefix: &str, msg: impl std::fmt:
 
 pub fn run(args: Cli) -> i32 {
     machine::select(&args.command);
-    ci::select(ci::CiMode::from_flags(args.ci, args.no_ci));
+    ci::select(ci::CiMode::from_flags(args.global.ci, args.global.no_ci));
     // The same seam `--ci` uses (S1): one global flag resolved before dispatch picks a command, so
     // no command can be the reason a plugin's diagnostics are unreachable. It is written to the
     // plugin layer's own state rather than threaded through the manager or the driver constructor,
     // which are public and wide-fanout, and which must not learn about the command line.
-    crate::plugin::diag::select(args.verbose);
+    crate::plugin::diag::select(args.global.verbose);
     // One sink for the whole invocation (#438, S7): the "report each sentence once" rule belongs to
     // this run, not to the process, so a command that loads its configuration twice warns once and a
     // second invocation in the same process gets its own warning.
@@ -62,7 +62,7 @@ pub fn run(args: Cli) -> i32 {
     // does not stand in it. It is read here, once, and threaded as a plain path — the rule that turns
     // `None` into the working directory lives in `cli::root`, which each command calls so that an
     // unreadable working directory keeps failing through that command's own sentence and code.
-    let root = args.root.clone();
+    let root = args.global.root.clone();
     let root = root.as_deref();
     match args.command {
         Commands::Init {
@@ -78,13 +78,13 @@ pub fn run(args: Cli) -> i32 {
             let target = path.or_else(|| root.map(std::path::Path::to_path_buf));
             super::init::run_init(&warnings, target, update, force, no_template, dry_run, json)
         }
-        Commands::Changelog { command } => run_changelog(&warnings, root, args.config.as_deref(), command),
+        Commands::Changelog { command } => run_changelog(&warnings, root, args.global.config.as_deref(), command),
         Commands::Doctor {
             check_changelog,
             check_notes,
             json,
         } => {
-            let config = match load_config(&warnings, root, args.config) {
+            let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -101,7 +101,7 @@ pub fn run(args: Cli) -> i32 {
             report,
             ..
         } => {
-            let config = match load_config(&warnings, root, args.config) {
+            let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -123,7 +123,7 @@ pub fn run(args: Cli) -> i32 {
             first_release,
             ..
         } => {
-            let config = match load_config(&warnings, root, args.config) {
+            let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -138,7 +138,7 @@ pub fn run(args: Cli) -> i32 {
             resume,
             json,
         } => {
-            let config = match load_config(&warnings, root, args.config) {
+            let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
@@ -169,13 +169,13 @@ pub fn run(args: Cli) -> i32 {
             run,
             json,
         } => {
-            let config = match load_config(&warnings, root, args.config) {
+            let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
             run_attest(&config, &gate, &commit, conclusion.into(), run.as_deref(), json)
         }
-        Commands::Gate { command } => run_gate(&warnings, root, args.config, command),
+        Commands::Gate { command } => run_gate(&warnings, root, args.global.config, command),
         Commands::Open {
             target,
             print_url,
@@ -183,12 +183,12 @@ pub fn run(args: Cli) -> i32 {
         } => run_open(
             &warnings,
             root,
-            args.config.as_deref(),
+            args.global.config.as_deref(),
             target.as_deref(),
             print_url,
             browser.as_deref(),
         ),
-        Commands::Plugin { command } => run_plugin(&warnings, root, args.config, command),
+        Commands::Plugin { command } => run_plugin(&warnings, root, args.global.config, command),
         Commands::External(ref ext_args) => run_external(ext_args),
     }
 }

@@ -15,7 +15,9 @@ pub fn run_open(
     browser_override: Option<&str>,
 ) -> i32 {
     let (root_dir, tag_prefix) = match config_override {
-        Some(path) => match config::load(path) {
+        // The override resolves exactly as `load_config` resolves it: absolute paths verbatim, a
+        // relative one against the repository this invocation named (#346 block 3, S7).
+        Some(path) => match config::load(super::loading::resolve_input(root, path.to_path_buf())) {
             Ok(c) => {
                 report_deprecations(warnings, &c);
                 (c.root_dir, c.git.tag_prefix)

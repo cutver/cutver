@@ -1,6 +1,6 @@
 //! Runner for `cutver plugin restore`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::cli::args::PluginRestoreArgs;
@@ -16,8 +16,13 @@ use crate::warnings::WarningSink;
 const RESTORE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Runs `cutver plugin restore` in a plugin-enabled build.
-pub fn run_restore(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginRestoreArgs) -> i32 {
-    let config = match load_config(warnings, config_override) {
+pub fn run_restore(
+    warnings: &WarningSink,
+    root: Option<&Path>,
+    config_override: Option<PathBuf>,
+    args: &PluginRestoreArgs,
+) -> i32 {
+    let config = match load_config(warnings, root, config_override) {
         Ok(config) => config,
         Err(code) => return code,
     };

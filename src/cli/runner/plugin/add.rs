@@ -5,7 +5,7 @@
 //! network path; the plan/apply split is the same one the hermetic library
 //! tests drive with an injected transport.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::cli::args::PluginAddArgs;
 use crate::cli::machine::FailureCode;
@@ -20,7 +20,12 @@ use crate::plugin::types::PluginName;
 use crate::warnings::WarningSink;
 
 /// Runs `cutver plugin add`, returning the process exit code.
-pub fn run_add(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginAddArgs) -> i32 {
+pub fn run_add(
+    warnings: &WarningSink,
+    root: Option<&Path>,
+    config_override: Option<PathBuf>,
+    args: &PluginAddArgs,
+) -> i32 {
     let name = match PluginName::new(args.name.as_str()) {
         Ok(name) => name,
         Err(error) => {
@@ -35,7 +40,7 @@ pub fn run_add(warnings: &WarningSink, config_override: Option<PathBuf>, args: &
             return 1;
         }
     };
-    let (_, config_path) = match load_config_with_path(warnings, config_override) {
+    let (_, config_path) = match load_config_with_path(warnings, root, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

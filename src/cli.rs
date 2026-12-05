@@ -7,6 +7,7 @@ pub mod link;
 pub mod machine;
 pub mod open;
 pub mod path;
+pub mod root;
 mod runner;
 pub mod style;
 pub mod tree;

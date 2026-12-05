@@ -30,7 +30,7 @@ stays `0` for a clean run, `2` for drift, and `1` only when a check could not ru
 
 ## Global Options
 
-These flags are accepted by every subcommand, before or after its name.
+These flags are accepted by every subcommand, before or after its name. `--root <PATH>`, the flag that names the repository instead of the process working directory, is documented with discovery itself: [configuration.md](configuration.md#configuration-discovery--precedence).
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |

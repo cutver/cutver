@@ -62,6 +62,7 @@ fn show_matches_the_heading_of_a_configured_prefix() {
     let fixture = Fixture::new("show-prefix", RELEASE_PREFIXED, Some("release-"));
     let code = run_changelog_show(
         &quiet(),
+        None,
         Some(&fixture.config()),
         &fixture.changelog(),
         "1.2.0",
@@ -75,6 +76,7 @@ fn latest_matches_the_heading_of_a_configured_prefix() {
     let fixture = Fixture::new("latest-prefix", RELEASE_PREFIXED, Some("release-"));
     let code = run_changelog_latest(
         &quiet(),
+        None,
         Some(&fixture.config()),
         &fixture.changelog(),
         ChangelogFormat::Markdown { include_header: true },
@@ -96,6 +98,7 @@ fn latest_json_fails_closed_when_git_history_is_unreadable() {
     assert_eq!(
         run_changelog_latest(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             ChangelogFormat::Json
@@ -118,6 +121,7 @@ fn show_json_fails_closed_when_the_git_range_is_unreadable() {
     assert_eq!(
         run_changelog_show(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             "1.1.0",
@@ -143,6 +147,7 @@ fn latest_json_succeeds_when_the_git_range_reads() {
     assert_eq!(
         run_changelog_latest(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             ChangelogFormat::Json
@@ -165,6 +170,7 @@ fn latest_template_keeps_its_degradation_when_git_is_unreadable() {
     assert_eq!(
         run_changelog_latest(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             ChangelogFormat::Template(template)
@@ -187,6 +193,7 @@ fn open_targets_the_tag_of_a_configured_prefix() {
     let browser = write_capture_script(&fixture.dir);
     let code = run_open(
         &quiet(),
+        None,
         Some(&fixture.config()),
         Some("1.2.0"),
         false,
@@ -205,6 +212,7 @@ fn latest_markdown_does_not_need_a_repository() {
     assert_eq!(
         run_changelog_latest(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             ChangelogFormat::Markdown { include_header: true }
@@ -224,6 +232,7 @@ fn show_json_reports_a_missing_version_as_exit_1() {
     assert_eq!(
         run_changelog_show(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             "9.9.9",
@@ -245,6 +254,7 @@ fn a_legacy_v_heading_is_found_under_another_prefix() {
     assert_eq!(
         run_changelog_show(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             "1.2.0",
@@ -255,6 +265,7 @@ fn a_legacy_v_heading_is_found_under_another_prefix() {
     assert_eq!(
         run_changelog_latest(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             ChangelogFormat::Markdown { include_header: false }
@@ -279,6 +290,7 @@ fn show_does_not_accept_a_padded_version() {
     assert_eq!(
         run_changelog_show(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             " 1.2.0 ",
@@ -289,6 +301,7 @@ fn show_does_not_accept_a_padded_version() {
     assert_eq!(
         run_changelog_show(
             &quiet(),
+            None,
             Some(&fixture.config()),
             &fixture.changelog(),
             "1.2.0",

@@ -8,6 +8,7 @@ use crate::warnings::WarningSink;
 
 pub fn run_open(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     target_arg: Option<&str>,
     print_url: bool,
@@ -24,7 +25,7 @@ pub fn run_open(
                 return 1;
             }
         },
-        None => match std::env::current_dir() {
+        None => match crate::cli::root::repository_start(root) {
             Ok(d) => match config::discover(&d) {
                 Ok(c) => {
                     report_deprecations(warnings, &c);

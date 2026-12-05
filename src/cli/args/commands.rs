@@ -11,6 +11,9 @@ pub struct Cli {
     /// Path to configuration file (defaults to discovering cutver.toml walking up from current directory)
     #[arg(short, long, global = true, value_name = "PATH")]
     pub config: Option<PathBuf>,
+    /// Resolve the repository from PATH instead of the process working directory: discovery, `--config`, the manifests, `.git` and every path they resolve start there. A relative PATH resolves against the working directory; without it nothing changes
+    #[arg(long, global = true, value_name = "PATH")]
+    pub root: Option<PathBuf>,
     /// Turn the CI output channel on: write this run's outputs to `$GITHUB_OUTPUT` and its summary to `$GITHUB_STEP_SUMMARY`, and annotate a failure on stderr even when neither file is named and `GITHUB_ACTIONS` is unset. The CI output channel never writes stdout, so `--json` is unaffected
     #[arg(long, global = true)]
     pub ci: bool,

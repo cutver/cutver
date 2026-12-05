@@ -215,6 +215,7 @@ pub fn resolve_changelog_context(
 
 pub fn execute_changelog_output(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     format: ChangelogFormat,
     context_supplier: impl FnOnce() -> Result<ReleaseContext, i32>,
@@ -233,7 +234,7 @@ pub fn execute_changelog_output(
             0
         }
         ChangelogFormat::Template(ref t_path) => {
-            let template_str = match load_template_file(warnings, config_override, t_path) {
+            let template_str = match load_template_file(warnings, root, config_override, t_path) {
                 Ok(s) => s,
                 Err(e) => {
                     print_error(FailureCode::Changelog, e);
@@ -268,7 +269,12 @@ pub fn execute_changelog_output(
     }
 }
 
-pub fn run_changelog(warnings: &WarningSink, config_override: Option<&Path>, command: ChangelogCommands) -> i32 {
+pub fn run_changelog(
+    warnings: &WarningSink,
+    root: Option<&Path>,
+    config_override: Option<&Path>,
+    command: ChangelogCommands,
+) -> i32 {
     match command {
         ChangelogCommands::Latest {
             include_header,
@@ -276,12 +282,12 @@ pub fn run_changelog(warnings: &WarningSink, config_override: Option<&Path>, com
             template,
             json,
         } => {
-            let target_path = match resolve_changelog_path(warnings, config_override, path) {
+            let target_path = match resolve_changelog_path(warnings, root, config_override, path) {
                 Ok(p) => p,
                 Err(code) => return code,
             };
             let format = ChangelogFormat::from_options(json, template, include_header);
-            run_changelog_latest(warnings, config_override, &target_path, format)
+            run_changelog_latest(warnings, root, config_override, &target_path, format)
         }
         ChangelogCommands::Show {
             version,
@@ -290,12 +296,12 @@ pub fn run_changelog(warnings: &WarningSink, config_override: Option<&Path>, com
             template,
             json,
         } => {
-            let target_path = match resolve_changelog_path(warnings, config_override, path) {
+            let target_path = match resolve_changelog_path(warnings, root, config_override, path) {
                 Ok(p) => p,
                 Err(code) => return code,
             };
             let format = ChangelogFormat::from_options(json, template, include_header);
-            run_changelog_show(warnings, config_override, &target_path, &version, format)
+            run_changelog_show(warnings, root, config_override, &target_path, &version, format)
         }
         ChangelogCommands::Open {
             target,
@@ -303,6 +309,7 @@ pub fn run_changelog(warnings: &WarningSink, config_override: Option<&Path>, com
             browser,
         } => run_open(
             warnings,
+            root,
             config_override,
             target.as_deref(),
             print_url,
@@ -323,11 +330,12 @@ pub fn read_file_content(path: &Path) -> Result<String, i32> {
 
 pub fn run_changelog_latest(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     target_path: &Path,
     format: ChangelogFormat,
 ) -> i32 {
-    let cfg = match load_optional_config(warnings, config_override) {
+    let cfg = match load_optional_config(warnings, root, config_override) {
         Ok(cfg) => cfg,
         Err(code) => return code,
     };
@@ -336,7 +344,7 @@ pub fn run_changelog_latest(
 
     let context_supplier = || {
         let content = read_file_content(target_path)?;
-        let root_dir = root_dir_for(cfg.as_ref(), target_path);
+        let root_dir = root_dir_for(cfg.as_ref(), target_path, root);
         let target = resolve_latest_target_info(&content, target_path, &root_dir, cfg.as_ref(), on_git_failure)?;
         Ok(resolve_changelog_context(cfg.as_ref(), target_path, &content, target))
     };
@@ -344,17 +352,25 @@ pub fn run_changelog_latest(
     let markdown_supplier =
         |include_header| crate::changelog::read_latest_with_prefix(target_path, include_header, &prefix);
 
-    execute_changelog_output(warnings, config_override, format, context_supplier, markdown_supplier)
+    execute_changelog_output(
+        warnings,
+        root,
+        config_override,
+        format,
+        context_supplier,
+        markdown_supplier,
+    )
 }
 
 pub fn run_changelog_show(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     target_path: &Path,
     version: &str,
     format: ChangelogFormat,
 ) -> i32 {
-    let cfg = match load_optional_config(warnings, config_override) {
+    let cfg = match load_optional_config(warnings, root, config_override) {
         Ok(cfg) => cfg,
         Err(code) => return code,
     };
@@ -363,7 +379,7 @@ pub fn run_changelog_show(
 
     let context_supplier = || {
         let content = read_file_content(target_path)?;
-        let root_dir = root_dir_for(cfg.as_ref(), target_path);
+        let root_dir = root_dir_for(cfg.as_ref(), target_path, root);
         let target = resolve_show_target_info(&content, version, target_path, &root_dir, cfg.as_ref(), on_git_failure)?;
         Ok(resolve_changelog_context(cfg.as_ref(), target_path, &content, target))
     };
@@ -371,14 +387,21 @@ pub fn run_changelog_show(
     let markdown_supplier =
         |include_header| crate::changelog::read_version_with_prefix(target_path, version, include_header, &prefix);
 
-    execute_changelog_output(warnings, config_override, format, context_supplier, markdown_supplier)
+    execute_changelog_output(
+        warnings,
+        root,
+        config_override,
+        format,
+        context_supplier,
+        markdown_supplier,
+    )
 }
 
 /// The directory git queries run against.
 ///
 /// A relative `--path` has an empty parent, and an empty path is not a directory: handing it to `git`
 /// as the working directory failed with an opaque OS error instead of the `"."` this fallback means.
-fn root_dir_for(cfg: Option<&config::Config>, target_path: &Path) -> PathBuf {
+fn root_dir_for(cfg: Option<&config::Config>, target_path: &Path, root: Option<&Path>) -> PathBuf {
     cfg.map(|c| c.root_dir.clone())
         .or_else(|| {
             target_path
@@ -386,6 +409,9 @@ fn root_dir_for(cfg: Option<&config::Config>, target_path: &Path) -> PathBuf {
                 .filter(|parent| !parent.as_os_str().is_empty())
                 .map(Path::to_path_buf)
         })
+        // A read that resolved no configuration still runs its git queries somewhere: the repository
+        // the invocation named, when it named one, and else the `"."` this fallback always meant.
+        .or_else(|| root.map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."))
 }
 

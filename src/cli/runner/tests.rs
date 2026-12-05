@@ -670,7 +670,7 @@ fn run_changelog_direct() {
         template: None,
         json: false,
     };
-    assert_eq!(run_changelog(&quiet(), None, cmd), 0);
+    assert_eq!(run_changelog(&quiet(), None, None, cmd), 0);
 }
 
 #[test]
@@ -733,7 +733,7 @@ fn run_changelog_show_direct() {
         template: None,
         json: false,
     };
-    assert_eq!(run_changelog(&quiet(), None, cmd), 0);
+    assert_eq!(run_changelog(&quiet(), None, None, cmd), 0);
 }
 
 #[test]

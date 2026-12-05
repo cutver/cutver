@@ -29,6 +29,7 @@ use crate::bump::exec::{
 use crate::bump::types::{BumpLevel, Change};
 use crate::changelog::{self, InterpolationContext};
 use crate::config::Config;
+use crate::config::needs::Need;
 use crate::conventional;
 use crate::git;
 use crate::plugin::PluginManager;
@@ -98,6 +99,11 @@ pub struct ReleasePlan {
     /// One entry per gate the release requires, with the conclusion an attestation covers for the
     /// commit this plan reports (#326 S11).
     pub gates: Vec<PlanGate>,
+    /// One entry per declared `[needs.<phase>]` need, with the status this host gives it (#326 gap 8),
+    /// so a CI job preflights a phase without running it. `None` — the key absent from the document —
+    /// when nothing is declared, so an undeclared project's object keeps its bytes and its key list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs: Option<Vec<Need>>,
     /// One self-contained reason per guard a real run would abort on. A blocked plan still exits `0`
     /// (#326 S4, L6).
     pub blockers: Vec<String>,
@@ -316,6 +322,9 @@ impl ReleasePlan {
             (String::new(), None)
         };
         let floating = floating_tag(config, &next, no_op);
+        // The declared needs travel with the plan whatever else it settles: a no-op plan reports them
+        // too, and a document that declares none reports no key at all (#326 gap 8, S5).
+        let needs = (!config.needs.is_empty()).then(|| config.needs.resolve(repo));
 
         Ok(Self {
             read_only: true,
@@ -337,6 +346,7 @@ impl ReleasePlan {
             phases: Vec::new(),
             artifacts: Vec::new(),
             gates: Vec::new(),
+            needs,
             blockers,
             source: source_entry.path.clone(),
             root_dir: repo.clone(),

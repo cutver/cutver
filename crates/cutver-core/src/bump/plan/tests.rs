@@ -49,6 +49,7 @@ fn document() -> ReleasePlan {
         }],
         artifacts: Vec::new(),
         gates: Vec::new(),
+        needs: None,
         blockers: vec!["release tag already exists locally (points at abc1234); delete it".into()],
         source: "Cargo.toml".into(),
         root_dir: PathBuf::from("/workspace"),

@@ -139,6 +139,31 @@ A hook runs in its own container — a process group on unix, a job object on Wi
 
 ---
 
+## `[needs.<phase>]`
+
+Declares what a release phase needs. The phase set is closed — `bump`, `push` and `publish` — and so
+is each table's key set, because a declaration nothing reads is worse than no declaration at all.
+`cutver doctor` prints one row per need and `doctor --json` carries them under `needs`. The
+`plan --json` document advertises the same array, so a CI job preflights a phase without running it,
+and omits the key entirely when nothing is declared. A document with no `[needs]` table reports and
+changes nothing it did before this table existed.
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `env` | `list<string>` | `[]` | Variables the phase needs, in declaration order. A need is `applied` when the variable is present **and non-empty**: a CI secret nobody populated arrives as `""`, and calling that present would send the release to a registry with nothing to authenticate with. |
+| `path` | `list<string>` | `[]` | Files the phase needs, in declaration order. A leading `~` expands to the home directory and a relative path resolves against the directory of `cutver.toml`; a need is `applied` when the file exists and is readable. |
+
+Each reported need carries `phase`, `kind` (`env` or `path`), `name` and `status` (`applied` or
+`unmet`), ordered by the phase set above, `env` before `path`, then declaration order. `name` is the
+spelling the document wrote, never a resolved path: a diagnosis reports declarations, and a reader has
+to be able to find the line again.
+
+**No `network` key, deliberately.** A network probe needs an HTTP client, which the lean build does
+not carry, so declaring one would be a promise nothing verifies — exactly the lie this repository
+refuses. `network` is refused like any other unknown key.
+
+---
+
 ## `[plugins.<name>]`
 
 Each plugin gets its own table, written by `cutver plugin add` rather than by hand. The keys

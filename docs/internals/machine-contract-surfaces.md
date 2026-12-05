@@ -51,23 +51,17 @@ dashboard, no rendered drift block, no suggested-fix text.
   "notes_drift": null,
   "warnings": ["[version].source is deprecated, use current_source; it will be removed in 1.0.0"],
   "plugins": [
-    {
-      "name": "probe",
-      "runtime": "wasm",
-      "capabilities": ["changelog.v1"],
-      "grants": [
-        { "declared": "assets", "resolved": "/work/repo/assets", "canonical": "/work/repo/assets", "location": "inside", "effect": "applied" }
-      ]
-    }
+    { "name": "probe", "runtime": "wasm", "capabilities": ["changelog.v1"], "env_grants": [{ "key": "PROBE_TOKEN", "set": true }],
+      "grants": [{ "declared": "assets", "resolved": "/work/repo/assets", "canonical": "/work/repo/assets", "location": "inside", "effect": "applied" }] }
   ],
+  "needs": [{ "phase": "publish", "kind": "env", "name": "CARGO_REGISTRY_TOKEN", "status": "unmet" }],
   "plugin_load_error": null
 }
 ```
 
-- `warnings` is the deprecation channel as data: one sentence per deprecated spelling the document uses,
-  naming the spelling and either its replacement or why it has no effect, plus the release that removes it.
-  It is `[]` for a canonical document and never absent, and it never changes `ok` or the exit code — a
-  deprecated spelling still works, which is exactly what makes it a warning.
+- `warnings` is the deprecation channel as data: one sentence per deprecated spelling the document uses, naming the
+  spelling and either its replacement or why it has no effect, plus the release that removes it. It is `[]` for a
+  canonical document and never absent, and it never changes `ok` or the exit code — a deprecated spelling still works.
 - `ok` is `false` when any check that ran found drift. `checks` holds one entry per declared check, in that
   order: `versions`, `changelog`, then `notes`, and `status` is `ok`, `drift` or `skipped` — a check that
   did not run says so instead of looking like an empty result. Without `--check-changelog` the changelog
@@ -79,22 +73,24 @@ dashboard, no rendered drift block, no suggested-fix text.
   and `orphan_sections` (an entry with no tag) when that check ran; `notes_drift` mirrors it with
   `missing_files` (a tag in scope) and `unreferenced_breaking` (`tag`, `short_hash`).
 - `plugins` holds one entry per declared `[plugins.<name>]`, in name order: `name`, `runtime` (`wasm` or
-  `process`), `capabilities`, one `grants` entry per `permissions.filesystem` entry, and one `env_grants`
-  entry per `permissions.env` entry. Each filesystem grant carries the three values resolution keeps —
-  `declared` (the spelling the document wrote), `resolved` (the guest path the plugin mounts) and
-  `canonical` (the host directory the sandbox really opens, `null` when the directory does not exist yet) —
-  plus `location`, which is `inside`, `outside` or `unresolved`. Reporting them is why resolution stopped
-  overwriting the declared spelling with the resolved one (#268). `effect` is what the declared runtime does
-  with the entry: `applied` under `wasm`, where the sandbox opens that directory, and `ignored` under
-  `process`, which applies only `permissions.env` and still loads the entry unchanged (#367). Each
-  environment grant carries `key` and `set` — whether the environment this command runs in can produce it —
-  and never the value: a grant is the plugin's secret, and a diagnosis prints declarations (#300).
+  `process`), `capabilities`, one `grants` entry per `permissions.filesystem` entry and one `env_grants`
+  entry per `permissions.env` entry. Each grant carries the three values resolution keeps — `declared`
+  (the spelling the document wrote), `resolved` (the guest path the plugin mounts) and `canonical` (the
+  host directory the sandbox really opens, `null` when it does not exist yet) — plus `location`
+  (`inside`, `outside` or `unresolved`) and `effect` (`applied` under `wasm`, `ignored` under `process`,
+  which applies only `permissions.env` and still loads the entry unchanged, #367). Reporting all three is
+  why resolution stopped overwriting the declared spelling (#268). Each `env_grants` entry carries `key`
+  and `set` — whether this command's environment can produce it — and never the value (#300).
+- `needs` holds one entry per declared `[needs.<phase>]` need, ordered by phase (`bump`, `push`,
+  `publish`), `env` before `path`, then declaration order: `phase`, `kind` (`env` or `path`), `name` — the
+  spelling the document wrote, never a resolved path — and `status` (`applied` or `unmet`). It is `[]` for
+  a document that declares none, and the table is in the
+  [configuration tables](../reference/configuration-tables.md#needsphase).
 - `plugin_load_error` is `null` when the plugin manager could be built, and otherwise the typed error that
   stopped it: an unreadable artifact, a digest mismatch, or a missing `command`/`source`. It is a field of
   its own, not a `warnings` entry (that array is the deprecation channel), and it never moves `ok` or the
-  exit code: a host that cannot load its plugins still gets a diagnosis instead of a failed command. An
-  unset `permissions.env` grant is **not** one of these: grants resolve at invocation, so it travels as
-  `env_grants[].set` (#300).
+  exit code: a host that cannot load its plugins still gets a diagnosis. An unset `permissions.env` grant
+  is **not** one of these: grants resolve at invocation, so it travels as `env_grants[].set` (#300).
 
 ## `cutver plan --json`
 
@@ -115,6 +111,7 @@ is evidence, not a report of something that happened.
   "phases": [{ "name": "validate", "mutates": false, "steps": ["…"] }],
   "artifacts": [{ "glob": "dist/*.tar.gz", "at_least": 8, "description": "lean binaries", "matched": 8 }],
   "gates": [{ "name": "ci", "conclusion": "success", "commit": "abc1234", "verified_at": "2026-11-18", "run": null }],
+  "needs": [{ "phase": "publish", "kind": "env", "name": "CARGO_REGISTRY_TOKEN", "status": "unmet" }],
   "blockers": []
 }
 ```
@@ -136,6 +133,10 @@ the commit the release would be cut from; `branch` is the checked-out branch, `n
   attestation covers the commit this plan reports, because one recorded for another commit is not
   this release's, and a file that does not parse is not an attestation. A gate is data here, like a
   blocker: `publish` is where a verdict refuses a release.
+- `needs` is the array the `doctor --json` section describes, read by the same resolver, so a CI job
+  preflights a phase without running it. It is **absent** — not empty — when the document declares no
+  `[needs.<phase>]` table, which keeps an undeclared project's object byte-identical to the one it
+  printed before the table existed.
 - `blockers` lists the guards that would abort a real `bump` — a dirty tree under
   `[git] require_clean_tree`, a `[git] require_branch` that does not match, a release tag that already
   exists locally or on the remote, an invalid tag name — one self-contained line each, naming what to

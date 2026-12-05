@@ -273,11 +273,12 @@ impl ReleasePlan {
         };
         let tag = git::tag_name(&config.git.tag_prefix, &next.to_string());
         // #326 gap 8: the needs of the phases this invocation will run, answered before the first
-        // irreversible step of any of them — which for a `cutver bump` is the commit below. A no-op
-        // releases nothing and a dry run performs none of those steps, so neither owes a declaration
-        // anything (S7, S8).
+        // irreversible step of any of them — which for a `cutver bump` is the commit below — and at the
+        // site every one of those phases is answered from. A no-op releases nothing and a dry run
+        // performs none of those steps, so neither owes a declaration anything (S7, S8).
         if !no_op && request.mode != PlanMode::DryRun {
-            match needs::unmet(config, &needs::phases(config, request.defer_publish)) {
+            let phases = needs::phases(config, request.defer_publish);
+            match needs::unmet(config, &phases, needs::Stage::Unwritten) {
                 None => {}
                 Some(refusal) if read_only => blockers.push(refusal.blocker()),
                 Some(refusal) => return Err(refusal.into_error()),

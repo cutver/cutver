@@ -365,7 +365,53 @@ env = [\"{UNSET_NEED}\"]
         "the push need is asked before the tag, so a refusal leaves none: {:?}",
         tags(fixture)
     );
+    assert!(
+        !stderr.contains("commit and tag"),
+        "this boundary is before the tag, so the refusal cannot name one: {stderr}"
+    );
     assert_eq!(porcelain(fixture), "", "the working tree is unchanged");
+}
+
+/// S6, S7: a `push` need is answered at two different boundaries, and a refusal may only claim what
+/// its own boundary had already done. `cutver bump` asks it in `prepare()`, before the release commit
+/// exists, so the refusal cannot say a commit and a tag "already exist locally": `HEAD` and
+/// `git tag -l` are the proof that they do not.
+#[test]
+fn a_bump_refusal_of_an_unmet_push_need_claims_no_commit_or_tag() {
+    let guard = fixture(
+        "guard-bump-push-clause",
+        &format!("[publish]\npush = true\n\n[needs.push]\nenv = [\"{UNSET_NEED}\"]\n"),
+    );
+    let fixture = guard.fixture();
+    let head = head_sha(fixture);
+    let before = commit_count(fixture);
+
+    let output = run(&fixture.dir, &["bump", "patch"], &[]);
+
+    assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
+    let stderr = stderr_of(&output);
+    assert!(stderr.contains(UNSET_NEED), "the refusal names the need: {stderr}");
+    assert!(
+        !stderr.contains("already exist locally"),
+        "a refusal raised before the release commit cannot claim a commit or tag exists: {stderr}"
+    );
+    assert!(
+        stderr.contains("Nothing was committed, tagged, pushed or published"),
+        "the refusal states what it really left undone: {stderr}"
+    );
+
+    assert_eq!(head_sha(fixture), head, "no release commit was created");
+    assert_eq!(commit_count(fixture), before, "no release commit was created");
+    assert_eq!(
+        tags(fixture),
+        Vec::<String>::new(),
+        "no tag exists for the refusal to name"
+    );
+    assert_eq!(porcelain(fixture), "", "the working tree is unchanged");
+    assert!(
+        fixture.read("package.json").contains("\"version\": \"1.2.3\""),
+        "the manifest was not rewritten"
+    );
 }
 
 /// S7: a rehearsal performs none of the steps a need guards, so `bump --dry-run` keeps the exit code

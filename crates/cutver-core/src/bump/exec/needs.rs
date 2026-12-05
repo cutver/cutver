@@ -14,8 +14,11 @@
 //!
 //! **What a refusal must not do.** It refuses a phase's first irreversible step, not a rehearsal:
 //! nothing here fires on a `--dry-run`, which tags, commits and pushes nothing, and nothing fires for
-//! a no-op release, which has no step to guard. A document that declares nothing, or whose
-//! declarations this host meets, changes no command's output, refusal or exit code (S8).
+//! a no-op release, which has no step to guard. It never claims a step that has not happened either:
+//! what already exists is the [`Stage`] the caller raises the refusal at, never a property of the
+//! phase, because `push` refuses before the commit, at the branch push and at the tag push. A document
+//! that declares nothing, or whose declarations this host meets, changes no command's output, refusal
+//! or exit code (S8).
 
 use crate::bump::Error;
 use crate::bump::types::UnmetNeed;
@@ -49,11 +52,10 @@ impl Phase {
         Self::ALL.into_iter().find(|phase| phase.as_str() == declared)
     }
 
-    /// The `Where:` clause: what had not happened yet when this phase refused.
+    /// The `Where:` clause: the boundary this refusal belongs to.
     ///
-    /// One clause per phase rather than per call site, because both sites of a phase refuse the same
-    /// thing at the same place: `bump` before the release commit and therefore before the tag, the
-    /// pushes and the publish commands, whichever line noticed it.
+    /// One clause per phase, because the phase is what a reader has to act on. What already exists at
+    /// the site is [`Stage`]'s question, never this one's: the same phase refuses at more than one site.
     const fn site(self) -> &'static str {
         match self {
             Self::Bump => {
@@ -64,23 +66,49 @@ impl Phase {
             Self::Publish => "the `publish` boundary, before the tag, its pushes and the publish commands",
         }
     }
+}
 
-    /// What this refusal leaves undone, stated in the phase's own words.
+/// How far the run had got when a phase refused: the only thing its closing clause may assert.
+///
+/// A phase refuses at more than one site — `push` before the release commit, at the branch push and at
+/// the tag push — so what already exists is a property of the site, never of the phase (#326 S6): a
+/// refusal must not claim a commit or a tag that does not exist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stage {
+    /// Nothing of this run has been written: every rewrite it made was rolled back.
+    Unwritten,
+    /// The release commit exists, and the release tag does not.
+    Committed,
+    /// The release commit and the release tag exist.
+    Tagged,
+}
+
+impl Stage {
+    /// The stage a push boundary is at: a deferred run stops before `create_tag`, so the tag does not
+    /// exist there, while every other path reaches its pushes after the tag exists.
+    pub(crate) const fn at_push(defer_publish: bool) -> Self {
+        if defer_publish { Self::Committed } else { Self::Tagged }
+    }
+
+    /// What this refusal leaves undone, stated in the site's own terms.
     ///
-    /// The `push` clause is the one that cannot say nothing was written: in a single-phase release the
-    /// commit and the tag already exist locally when the branch push is refused, and undoing them is
-    /// not the operator's remedy.
+    /// The two `push` clauses are the ones that cannot say nothing was written: after the commit, and
+    /// after the tag, those exist locally and undoing them is not the operator's remedy. Before the
+    /// commit there is nothing to say that about.
     const fn undone(self) -> &'static str {
         match self {
-            Self::Bump => {
-                "Nothing was committed, tagged, pushed or published, and a file this run had already rewritten was \
-                 rolled back."
+            Self::Unwritten => {
+                "Nothing was committed, tagged, pushed or published, and every file this run had already rewritten \
+                 was rolled back."
             }
-            Self::Push => {
+            Self::Committed => {
+                "Nothing was tagged, pushed or published, and the release commit that already exists locally is not \
+                 undone."
+            }
+            Self::Tagged => {
                 "Nothing was pushed or published, and the release commit and tag that already exist locally are not \
                  undone."
             }
-            Self::Publish => "Nothing was tagged, pushed, published or executed.",
         }
     }
 }
@@ -89,6 +117,7 @@ impl Phase {
 pub(crate) struct Refusal {
     phase: Phase,
     need: Need,
+    stage: Stage,
 }
 
 impl Refusal {
@@ -96,7 +125,7 @@ impl Refusal {
     pub(crate) fn verdict(&self) -> PolicyVerdict {
         PolicyVerdict::refused(Policy::Needs, reason(&self.need))
             .with_site(self.phase.site())
-            .with_fix(fix(&self.need, self.phase))
+            .with_fix(fix(&self.need, self.stage))
     }
 
     /// The one-line form a plan reports as a blocker: the condition, then what resolves it (S4).
@@ -116,24 +145,24 @@ impl Refusal {
                 name: need.name.clone(),
                 detail: detail(need.kind).to_string(),
                 site: self.phase.site().to_string(),
-                fix: fix(need, self.phase),
+                fix: fix(need, self.stage),
             })),
         )
     }
 }
 
-/// The first unmet need among `phases`, in the order `doctor` reports them.
+/// The first unmet need among `phases`, in the order `doctor` reports them, refused at `stage`.
 ///
 /// One at a time, and the same one every surface names: a refusal that listed every unmet need would
 /// either print a wall of text or need a shape no other guard has.
-pub(crate) fn unmet(config: &Config, phases: &[Phase]) -> Option<Refusal> {
+pub(crate) fn unmet(config: &Config, phases: &[Phase], stage: Stage) -> Option<Refusal> {
     config.needs.resolve(&config.root_dir).into_iter().find_map(|need| {
         if need.status != NeedStatus::Unmet {
             return None;
         }
         Phase::of(need.phase)
             .filter(|phase| phases.contains(phase))
-            .map(|phase| Refusal { phase, need })
+            .map(|phase| Refusal { phase, need, stage })
     })
 }
 
@@ -142,11 +171,11 @@ pub(crate) fn unmet(config: &Config, phases: &[Phase]) -> Option<Refusal> {
 /// A dry run performs none of the steps a need guards — it commits, tags and pushes nothing — so it
 /// keeps the behaviour it had (S7, S8); a caller that wants the declaration preflighted reads
 /// `plan --json`, whose `needs` array is exactly that answer (S5).
-pub(crate) fn check(config: &Config, phases: &[Phase], dry_run: bool) -> Result<(), Error> {
+pub(crate) fn check(config: &Config, phases: &[Phase], stage: Stage, dry_run: bool) -> Result<(), Error> {
     if dry_run {
         return Ok(());
     }
-    match unmet(config, phases) {
+    match unmet(config, phases, stage) {
         None => Ok(()),
         Some(refusal) => Err(refusal.into_error()),
     }
@@ -188,11 +217,12 @@ const fn detail(kind: NeedKind) -> &'static str {
     }
 }
 
-/// The remedy: the route that satisfies the declaration, and the route that removes it.
+/// The remedy: the route that satisfies the declaration, the route that removes it, and what this
+/// refusal left undone.
 ///
-/// Both are named because both are legitimate — a phase that does not need the variable should not
-/// carry the declaration — and neither sends the reader to a weaker check.
-fn fix(need: &Need, phase: Phase) -> String {
+/// Both remedies are named because both are legitimate — a phase that does not need the variable
+/// should not carry the declaration — and neither sends the reader to a weaker check.
+fn fix(need: &Need, stage: Stage) -> String {
     let remedy = match need.kind {
         NeedKind::Env => format!(
             "put '{}' in the environment of the process that runs the phase, non-empty (`export {}=<value>` locally, \
@@ -207,5 +237,5 @@ fn fix(need: &Need, phase: Phase) -> String {
             need.name, need.phase
         ),
     };
-    format!("{remedy}. {}", phase.undone())
+    format!("{remedy}. {}", stage.undone())
 }

@@ -29,10 +29,12 @@ const BLANK_NEED: &str = "CUTVER_TEST_BLANK_NEED_TOKEN";
 /// whole answer instead of inheriting one.
 const NEED_VARIABLES: [&str; 3] = [UNSET_NEED, SET_NEED, BLANK_NEED];
 
-/// A `cutver.toml` with one JSON manifest, a changelog to render notes from, and `needs` verbatim.
-fn cutver_toml(needs: &str) -> String {
+/// A `cutver.toml` with one JSON manifest, a changelog to render notes from, `root` above the first
+/// table header — where a root-level key such as `needs = { ... }` has to be to be a root key at all,
+/// so it ends with a newline — and `extra` verbatim after the tables.
+fn cutver_toml(root: &str, extra: &str) -> String {
     format!(
-        r#"[version]
+        r#"{root}[version]
 current_source = "package.json"
 
 [[manifest]]
@@ -44,13 +46,19 @@ field = "version"
 path = "CHANGELOG.md"
 entry_template = "Maintenance and updates."
 
-{needs}
+{extra}
 "#
     )
 }
 
-/// A committed workspace, because `plan` reads Git: `HEAD`, the branch and the clean-tree guard.
-fn fixture(name: &str, needs: &str) -> FixtureGuard {
+/// A committed workspace whose document carries `extra` after its tables.
+fn fixture(name: &str, extra: &str) -> FixtureGuard {
+    fixture_with_root(name, "", extra)
+}
+
+/// A committed workspace whose document also carries `root`, above every table header, because `plan`
+/// reads Git: `HEAD`, the branch and the clean-tree guard.
+fn fixture_with_root(name: &str, root: &str, extra: &str) -> FixtureGuard {
     assert!(
         git_available(),
         "the git CLI is required for the plan surface but was not found in PATH"
@@ -59,7 +67,7 @@ fn fixture(name: &str, needs: &str) -> FixtureGuard {
     let fixture = guard.fixture();
     fixture.write("package.json", PACKAGE_JSON);
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
-    fixture.write("cutver.toml", &cutver_toml(needs));
+    fixture.write("cutver.toml", &cutver_toml(root, extra));
     init_git_repo(fixture);
     initial_commit(fixture);
     guard
@@ -392,6 +400,87 @@ fn a_key_outside_the_closed_set_is_a_configuration_error_that_names_it() {
         stderr.contains("env") && stderr.contains("phase"),
         "a key under `[needs]` is a phase, and the error says so: {stderr}"
     );
+}
+
+/// S1, S9: both spellings of a phase table answer the same question. The inline form is the one
+/// `toml_edit` records as a value instead of a table, and a schema pass that only reads tables accepts
+/// `network` without a word — the promise nothing verifies S9 forbids.
+#[test]
+fn an_inline_phase_table_refuses_an_unknown_key() {
+    for (root, extra, table, key) in [
+        ("", "[needs]\npublish = { network = true }", "needs.publish", "network"),
+        (
+            "",
+            "[needs]\npush = { registry = \"crates.io\" }",
+            "needs.push",
+            "registry",
+        ),
+        (
+            "needs = { publish = { network = true } }\n",
+            "",
+            "needs.publish",
+            "network",
+        ),
+    ] {
+        let document = format!("{root}{extra}");
+        let guard = fixture_with_root("needs-inline-unknown-key", root, extra);
+
+        let output = run(&guard.fixture().dir, &["doctor"], &[]);
+
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{document}: stdout: {}",
+            stdout_of(&output)
+        );
+        let stderr = stderr_of(&output);
+        assert!(
+            stderr.contains("unknown configuration key"),
+            "{document}: the schema pass refuses it, not a parse accident: {stderr}"
+        );
+        assert!(
+            stderr.contains(&format!("'{key}'")),
+            "{document}: the error names the key: {stderr}"
+        );
+        assert!(
+            stderr.contains(&format!("[{table}]")),
+            "{document}: the error names the table: {stderr}"
+        );
+    }
+}
+
+/// S1: a phase whose value is not a table at all is refused naming the phase, in either spelling.
+/// The inline form is the silent one: serde ignores the unknown field `deploy`, so without the schema
+/// pass the document loads and the declaration is simply gone.
+#[test]
+fn a_phase_value_that_is_not_a_table_is_refused_naming_the_phase() {
+    for (root, extra, phase) in [
+        ("needs = { deploy = \"x\" }\n", "", "deploy"),
+        ("needs = { deploy = [\"x\"] }\n", "", "deploy"),
+        ("", "[needs]\ndeploy = \"x\"", "deploy"),
+        ("", "[needs]\ndeploy = [\"x\"]", "deploy"),
+    ] {
+        let document = format!("{root}{extra}");
+        let guard = fixture_with_root("needs-phase-shape", root, extra);
+
+        let output = run(&guard.fixture().dir, &["doctor"], &[]);
+
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{document}: stdout: {}",
+            stdout_of(&output)
+        );
+        let stderr = stderr_of(&output);
+        assert!(
+            stderr.contains("unknown phase"),
+            "{document}: the error names the phase: {stderr}"
+        );
+        assert!(
+            stderr.contains(&format!("'{phase}'")),
+            "{document}: the error names `{phase}`: {stderr}"
+        );
+    }
 }
 
 /// S1: an unknown key inside `[needs.<phase>]` is refused, not silently dropped — the same rule

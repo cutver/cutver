@@ -154,13 +154,14 @@ does not answer for the `publish` phase it leaves to `cutver publish`, which ans
 `cutver plan` reports an unmet need as a blocker while still exiting `0`.
 
 `cutver doctor` prints one row per need and `doctor --json` carries them under `needs`. The
-`plan --json` document advertises the same array, so a CI job preflights a phase without running it,
-and omits the key entirely when nothing is declared. A document with no `[needs]` table — or one whose
-declarations this host meets — keeps every command's output, refusal and exit code byte for byte.
+`plan --json` document advertises the same array, so a CI job preflights a phase without running it.
+With no `[needs]` table the release commands keep their output, refusal and exit code byte for byte,
+`plan --json` carries no `needs` key and `doctor` prints no row and carries an empty array. A
+declaration this host meets changes no release either, and both surfaces report it as `applied`.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `env` | `list<string>` | `[]` | Variables the phase needs, in declaration order. A need is `applied` when the variable is present **and non-empty**: a CI secret nobody populated arrives as `""`, and calling that present would send the release to a registry with nothing to authenticate with. |
+| `env` | `list<string>` | `[]` | Variables the phase needs, in declaration order. A need is `applied` when the variable is present **and non-blank**: a CI secret nobody populated arrives as `""`, a value that is only whitespace is the same nothing, and calling either present would send the release to a registry with nothing to authenticate with. |
 | `path` | `list<string>` | `[]` | Files the phase needs, in declaration order. A leading `~` expands to the home directory and a relative path resolves against the directory of `cutver.toml`; a need is `applied` when the file exists and is readable. |
 
 Each reported need carries `phase`, `kind` (`env` or `path`), `name` and `status` (`applied` or

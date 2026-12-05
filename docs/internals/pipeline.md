@@ -21,7 +21,7 @@ When invoked without an explicit `-c / --config` flag, `cutver` locates its conf
 
 The release engine partitions work into four discrete execution phases:
 
-1. **Guard Phase**: Validates repository state before modifying disk. Confirms a clean working tree (`require_clean_tree = true`), target branch (`require_branch`) and, before anything irreversible, that every need `[needs.<phase>]` declared for a phase the invocation really runs is met (`env` present and non-empty, `path` readable). It then verifies the target Git tag does not already exist locally or remotely.
+1. **Guard Phase**: Validates repository state before modifying disk. Confirms a clean working tree (`require_clean_tree = true`), target branch (`require_branch`) and, before anything irreversible, that every need `[needs.<phase>]` declared for a phase the invocation really runs is met (`env` present and non-blank, `path` readable). It then verifies the target Git tag does not already exist locally or remotely.
 2. **Preflight Phase**: Executes configured verification commands in strict declaration order. Aborts execution immediately upon any command failure or timeout.
 3. **Compute Phase (In-Memory)**: Evaluates all version increments, manifest modifications, and changelog bodies entirely in memory. Zero file mutation occurs during this phase.
 4. **Apply Phase (Atomic Swap)**: Writes staged changes to unique temporary files in the same directory (`.{name}.cutver-tmp-{pid}-{seq}`), forces buffers to disk via `fsync` (`sync_all()`), and renames temporary files over targets using atomic filesystem replace operations.

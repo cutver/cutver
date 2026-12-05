@@ -5,7 +5,7 @@
 //! boundary for — and so is the key set of each table, because a declaration nothing reads is worse
 //! than no declaration at all.
 //!
-//! **Two checks, both local.** `env` is met when the variable is present and non-empty: a CI secret
+//! **Two checks, both local.** `env` is met when the variable is present and non-blank: a CI secret
 //! nobody populated arrives as an empty string, and treating that as present would send the release
 //! to a registry with nothing to authenticate with. `path` is met when the file exists and is
 //! readable; a leading `~` expands to the home directory and a relative path resolves against
@@ -155,19 +155,20 @@ impl PhaseNeeds {
 /// The schema pass over `[needs]`: a closed phase set, and a closed key set inside each phase.
 ///
 /// Both table forms are checked, because `toml_edit` records `[needs.push]` and
-/// `[needs] push = { env = [...] }` as different items and only one of them is a `Table`.
+/// `[needs] push = { env = [...] }` as different items — and the phase's **name** is read before its
+/// shape, because an inline `needs = { deploy = "x" }` is a value rather than a table and serde
+/// ignores the unknown field: a pass that looked only at tables would report the document valid with
+/// the declaration silently gone (S1).
 pub(crate) fn check(item: &Item) -> Result<(), ConfigError> {
     match item {
         Item::Table(phases) => {
-            for (phase, table) in phases.iter() {
-                check_phase(phase, keys_of_table(table))?;
+            for (phase, value) in phases.iter() {
+                check_phase(phase, keys_of_item(value))?;
             }
         }
         Item::Value(Value::InlineTable(phases)) => {
             for (phase, value) in phases.iter() {
-                if let Value::InlineTable(table) = value {
-                    check_phase(phase, keys_of_inline(table))?;
-                }
+                check_phase(phase, keys_of_value(value))?;
             }
         }
         // A scalar `[needs]` cannot declare anything; serde reports the shape it expected.
@@ -176,26 +177,36 @@ pub(crate) fn check(item: &Item) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// The keys of a phase table recorded as `[needs.<phase>]`.
-fn keys_of_table(table: &Item) -> impl Iterator<Item = &str> {
-    table
-        .as_table()
-        .into_iter()
-        .flat_map(|table| table.iter().map(|(key, _)| key))
+/// The keys of a phase recorded as `[needs.<phase>]`, or `None` when its value is not a table at all.
+fn keys_of_item(item: &Item) -> Option<Vec<&str>> {
+    match item {
+        Item::Table(table) => Some(table.iter().map(|(key, _)| key).collect()),
+        Item::Value(value) => keys_of_value(value),
+        _ => None,
+    }
 }
 
-/// The keys of a phase table recorded as `[needs] push = { env = [...] }`.
-fn keys_of_inline(table: &toml_edit::InlineTable) -> impl Iterator<Item = &str> {
-    table.iter().map(|(key, _)| key)
+/// The keys of a phase recorded as an inline table, in either spelling.
+fn keys_of_value(value: &Value) -> Option<Vec<&str>> {
+    match value {
+        Value::InlineTable(table) => Some(table.iter().map(|(key, _)| key).collect()),
+        _ => None,
+    }
 }
 
 /// Accepts only the three declared phases and, inside one, only `env` and `path`.
-fn check_phase<'a>(phase: &str, keys: impl Iterator<Item = &'a str>) -> Result<(), ConfigError> {
+fn check_phase(phase: &str, keys: Option<Vec<&str>>) -> Result<(), ConfigError> {
     if !PHASES.contains(&phase) {
         return Err(ConfigError::NeedsUnknownPhase {
             phase: phase.to_string(),
         });
     }
+    // A declared phase whose value is not a table (`[needs] push = "x"`) never reaches this pass:
+    // serde has already refused the shape, naming the line it is on. Reaching `None` here therefore
+    // means there is no key to check, never that a table was accepted unread.
+    let Some(keys) = keys else {
+        return Ok(());
+    };
     match keys
         .into_iter()
         .find(|key| !super::validation::keys::NEEDS_KEYS.contains(key))
@@ -208,7 +219,8 @@ fn check_phase<'a>(phase: &str, keys: impl Iterator<Item = &'a str>) -> Result<(
     }
 }
 
-/// A need is met by a variable that is present **and non-empty** (S2).
+/// A need is met by a variable that is present **and non-blank**: a value that is only whitespace is
+/// not a credential (S2).
 fn env_status(value: Option<String>) -> NeedStatus {
     match value {
         Some(value) if !value.trim().is_empty() => NeedStatus::Applied,

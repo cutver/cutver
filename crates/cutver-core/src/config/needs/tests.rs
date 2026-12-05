@@ -174,6 +174,7 @@ fn the_schema_pass_names_the_spelling_it_refuses() {
     for (text, table, key) in [
         ("[needs.deploy]\nenv = [\"A\"]\n", "", "deploy"),
         ("[needs.publish]\nnetwork = true\n", "needs.publish", "network"),
+        ("[needs]\npublish = { network = true }\n", "needs.publish", "network"),
         ("needs = { push = { registry = \"x\" } }", "needs.push", "registry"),
     ] {
         match check_document(text) {
@@ -194,8 +195,16 @@ fn the_schema_pass_names_the_spelling_it_refuses() {
 
 #[test]
 fn an_inline_unknown_phase_is_refused() {
-    match check_document("needs = { deploy = { env = [\"A\"] } }") {
-        Err(ConfigError::NeedsUnknownPhase { phase }) => assert_eq!(phase, "deploy"),
-        other => panic!("expected the inline phase to be refused, got {other:?}"),
+    // Serde ignores an unknown field inside `[needs]`, so the schema pass is the only thing that can
+    // name these — and it has to name them whatever shape the value has, table or not.
+    for text in [
+        "needs = { deploy = { env = [\"A\"] } }",
+        "needs = { deploy = \"x\" }",
+        "needs = { deploy = [\"x\"] }",
+    ] {
+        match check_document(text) {
+            Err(ConfigError::NeedsUnknownPhase { phase }) => assert_eq!(phase, "deploy", "{text}"),
+            other => panic!("expected the inline phase to be refused, got {other:?}"),
+        }
     }
 }

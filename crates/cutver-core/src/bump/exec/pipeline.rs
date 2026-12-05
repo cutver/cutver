@@ -182,7 +182,7 @@ fn run_staged(
     // asked, and this asks again because everything between them can still make a need unmet — a
     // preflight step, a hook or a plugin mutating the file a `path` need names — and because the
     // commit is the step that cannot be rolled back while the rewrites above can.
-    needs::check(config, &[needs::Phase::Bump], dry_run).map_err(|e| transaction.abort(e))?;
+    needs::check(config, &[needs::Phase::Bump], needs::Stage::Unwritten, dry_run).map_err(|e| transaction.abort(e))?;
     git::commit_ext(repo, &plan.commit_message, dry_run, paths_to_stage.is_empty())
         .map_err(|e| transaction.abort(Error::Commit(e)))?;
     transaction.commit();

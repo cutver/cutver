@@ -17,7 +17,7 @@ use semver::Version;
 use crate::bump::Error;
 pub use crate::bump::exec::command::publish::{PublishCommand, PushLog, joined};
 use crate::bump::exec::guard;
-use crate::bump::exec::needs;
+use crate::bump::exec::needs::{self, Stage};
 use crate::changelog;
 use crate::config::Config;
 use crate::config::gates::{self, GateName};
@@ -192,7 +192,8 @@ pub fn run_publish(config: &Config, request: &PublishRequest) -> Result<PublishS
     if config.publish.push {
         closing.push(needs::Phase::Push);
     }
-    needs::check(config, &closing, request.dry_run)?;
+    // The commit exists from an earlier `bump`; the tag does not, and the refusal says exactly that.
+    needs::check(config, &closing, Stage::Committed, request.dry_run)?;
     publish_prepared(config, request, &version, &head, &plugin_manager)
 }
 
@@ -254,7 +255,7 @@ pub(crate) fn finalize(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
     // inline phase pushes the branch; the closing phase starts after an earlier run pushed it.
     // #326 gap 8: the publish need is answered before the tag, which is this phase's first
     // irreversible step. A dry run tags nothing, so it refuses nothing (S7).
-    needs::check(scope.config, &[needs::Phase::Publish], scope.dry_run)?;
+    needs::check(scope.config, &[needs::Phase::Publish], Stage::Committed, scope.dry_run)?;
     let tag_skipped = create_tag(scope)?;
     if let Phase::Inline = scope.phase {
         push_branch(scope, pushes)?;
@@ -298,8 +299,10 @@ fn push_branch(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Result<(),
         return Ok(());
     }
     // #326 gap 8: before the ref leaves the machine, and only when a push is configured at all —
-    // this is the deferred path's boundary as much as the closing phase's.
-    needs::check(scope.config, &[needs::Phase::Push], scope.dry_run)?;
+    // this is the deferred path's boundary as much as the closing phase's, and a deferred run stops
+    // before `create_tag`, so the tag does not exist at that site yet.
+    let stage = Stage::at_push(scope.defer_publish);
+    needs::check(scope.config, &[needs::Phase::Push], stage, scope.dry_run)?;
     let pushed =
         git::push(scope.repo, scope.config.git.require_branch.as_deref(), scope.dry_run).map_err(|source| {
             Error::Push {
@@ -319,8 +322,9 @@ fn push_release_tag(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Resul
     if !scope.config.publish.push {
         return Ok(());
     }
-    // #326 gap 8: the second ref the push need guards, refused before it is sent.
-    needs::check(scope.config, &[needs::Phase::Push], scope.dry_run)?;
+    // #326 gap 8: the second ref the push need guards, refused before it is sent — the commit and the
+    // tag both exist at this boundary, and the refusal says so.
+    needs::check(scope.config, &[needs::Phase::Push], Stage::Tagged, scope.dry_run)?;
     let pushed = git::push_tag(scope.repo, scope.tag, scope.dry_run).map_err(|source| Error::Push {
         commit: scope.commit.to_string(),
         tag: scope.tag.to_string(),

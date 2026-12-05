@@ -182,21 +182,23 @@ fn render_changelog_body(
     plugin_manager: Option<&crate::plugin::PluginManager>,
 ) -> Result<String, Error> {
     if !changelog::supports_package_sections(&config.changelog) {
-        return Ok(changelog::render_body_with_plugin(
+        return Ok(changelog::render_body_with_plugin_at(
             &config.changelog,
             commits,
             context,
             plugin_manager,
+            &config.root_dir,
         )?);
     }
 
     let packages = declared_packages(config);
     if packages.is_empty() {
-        return Ok(changelog::render_body_with_plugin(
+        return Ok(changelog::render_body_with_plugin_at(
             &config.changelog,
             commits,
             context,
             plugin_manager,
+            &config.root_dir,
         )?);
     }
 

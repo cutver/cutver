@@ -122,7 +122,7 @@ fn validate_template_path(template: &str) -> Option<ManifestPath> {
     ManifestPath::parse(template).ok()
 }
 
-mod keys;
+pub(super) mod keys;
 
 use keys::{
     ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, HOOKS_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS,
@@ -133,8 +133,7 @@ use keys::{
 /// offending key. `[preflight]` keys are arbitrary user-named steps, so that
 /// table is intentionally exempt.
 ///
-/// Call this only after serde has accepted the document, so that malformed
-/// values keep reporting their existing `ConfigError::Parse` errors.
+/// Call this only after serde has accepted the document, so malformed values keep their `Parse` error.
 pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
     let doc = text.parse::<toml_edit::DocumentMut>()?;
     let root = doc.as_table();
@@ -153,6 +152,7 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
             "gates" => check_section(value, GATES_KEYS, "gates")?,
             "manifest" => check_manifests(value)?,
             "artifact" => check_artifacts(value)?,
+            "needs" => crate::config::needs::check(value)?,
             "plugins" => check_plugins(value)?,
             // `[preflight]` accepts arbitrary step names (see module docs).
             "preflight" => {}

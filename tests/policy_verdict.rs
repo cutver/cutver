@@ -29,6 +29,7 @@ fn each_policy_serializes_the_decision_it_names() {
         (Policy::ResumeNeedsCommit, "resume-needs-commit"),
         (Policy::ResumeTag, "resume-tag"),
         (Policy::ResumeCommand, "resume-command"),
+        (Policy::Needs, "needs"),
     ];
     for (policy, name) in cases {
         assert_eq!(

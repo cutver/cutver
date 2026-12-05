@@ -17,6 +17,7 @@ pub(super) const ROOT_KEYS: &[&str] = &[
     "publish",
     "plugins",
     "gates",
+    "needs",
 ];
 pub(super) const PROJECT_KEYS: &[&str] = &["name"];
 pub(super) const VERSION_KEYS: &[&str] = &["current_source", "source", "strategy", "plugin"];
@@ -68,6 +69,9 @@ pub(super) const PUBLISH_KEYS: &[&str] = &["push", "commands", "default_timeout"
 pub(super) const ARTIFACT_KEYS: &[&str] = &["glob", "at_least", "description"];
 /// `[gates]` is a closed key set too: the attestation channel has exactly two knobs.
 pub(super) const GATES_KEYS: &[&str] = &["dir", "require"];
+/// `[needs.<phase>]` accepts the two checks that are decidable locally. `network` is deliberately
+/// absent: a probe the lean build cannot make would be a declaration nothing verifies (#326 gap 8).
+pub(crate) const NEEDS_KEYS: &[&str] = &["env", "path"];
 pub(super) const PLUGIN_KEYS: &[&str] = &[
     "runtime",
     "source",

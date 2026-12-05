@@ -7,13 +7,15 @@ use serde::Serialize;
 
 use crate::bump::{ChangelogDrift, Drift};
 use crate::cli::path::relativize_path;
-use crate::config::Config;
+use crate::config::{Config, Need};
 use crate::manifest;
 use crate::plugin::PluginManager;
 
+mod needs;
 mod notes;
 mod plugins;
 
+pub use needs::render_need_rows;
 pub use notes::{BreakingJson, NotesDriftJson};
 pub use plugins::{EnvGrantJson, GrantJson, PluginJson, plugin_section};
 
@@ -42,6 +44,9 @@ pub struct DoctorReport {
     /// One entry per declared plugin in name order, carrying its capabilities and every resolved
     /// `permissions.filesystem` grant (#268 S5). Empty when none is declared, never absent.
     pub plugins: Vec<PluginJson>,
+    /// One entry per declared `[needs.<phase>]` need, in the order the table reports them (#326 gap
+    /// 8). Empty when none is declared, never absent: a pinned key set has no optional member.
+    pub needs: Vec<Need>,
     /// Why the plugin manager could not be built, else `null` (D1): the failure is reported, never
     /// discarded and never propagated, so `doctor` keeps reporting on a host that cannot build them.
     pub plugin_load_error: Option<String>,
@@ -87,6 +92,7 @@ impl DoctorReport {
             notes_drift,
             warnings: Vec::new(),
             plugins: Vec::new(),
+            needs: Vec::new(),
             plugin_load_error: None,
         }
     }
@@ -166,6 +172,7 @@ pub fn render_dashboard(
     render_grid_row(&mut out, "Manifests", &manifest_val, theme);
     render_grid_row(&mut out, "Preflight", &preflight_val, theme);
     render_plugin_rows(&mut out, config, manager.as_ref().err().map(String::as_str), theme);
+    render_need_rows(&mut out, config, theme);
 
     if check_changelog {
         render_grid_row(&mut out, "Changelog", "consistent with Git tags", theme);

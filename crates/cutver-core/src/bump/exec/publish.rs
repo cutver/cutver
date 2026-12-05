@@ -16,8 +16,8 @@ use semver::Version;
 
 use crate::bump::Error;
 pub use crate::bump::exec::command::publish::{PublishCommand, PushLog, joined};
-use crate::bump::exec::command::{format_command, run_publish_command};
 use crate::bump::exec::guard;
+use crate::bump::exec::needs::{self, Stage};
 use crate::changelog;
 use crate::config::Config;
 use crate::config::gates::{self, GateName};
@@ -26,6 +26,7 @@ use crate::git::ops::{tag_force_push_args, tag_push_args};
 use crate::plugin::PluginManager;
 use crate::semver_bump::{self, Channel};
 
+mod commands;
 mod context;
 mod post_release;
 mod resume;
@@ -184,6 +185,15 @@ pub fn run_publish(config: &Config, request: &PublishRequest) -> Result<PublishS
     let (version, head) = validate::validate(config, request, &plugin_manager)?;
     validate::verify_artifacts(config)?;
     guard::verify_gates(config, &request.require_gate, &head)?;
+    // The closing phase's own declaration, before anything irreversible. `finalize` keeps its
+    // per-boundary backstops for the deferred and resumed paths that do not pass through here, but a
+    // plain publish must not reach `create_tag` while a need the phase declares goes unmet.
+    let mut closing = vec![needs::Phase::Publish];
+    if config.publish.push {
+        closing.push(needs::Phase::Push);
+    }
+    // The commit exists from an earlier `bump`; the tag does not, and the refusal says exactly that.
+    needs::check(config, &closing, Stage::Committed, request.dry_run)?;
     publish_prepared(config, request, &version, &head, &plugin_manager)
 }
 
@@ -243,13 +253,16 @@ pub(crate) fn finalize(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
     // The baseline order: the tag exists locally before the branch reaches the remote, so a failed
     // tag never leaves a release commit published without one (#259 finding R4-001). Only the
     // inline phase pushes the branch; the closing phase starts after an earlier run pushed it.
+    // #326 gap 8: the publish need is answered before the tag, which is this phase's first
+    // irreversible step. A dry run tags nothing, so it refuses nothing (S7).
+    needs::check(scope.config, &[needs::Phase::Publish], Stage::Committed, scope.dry_run)?;
     let tag_skipped = create_tag(scope)?;
     if let Phase::Inline = scope.phase {
         push_branch(scope, pushes)?;
     }
     push_release_tag(scope, pushes)?;
     let floating_tag = handle_floating_tag(scope, pushes)?;
-    let publish_command_results = run_publish_commands(scope)?;
+    let publish_command_results = commands::run(scope)?;
     let post_release = post_release::dispatch(scope)?;
     Ok(Published {
         tag_skipped,
@@ -285,6 +298,11 @@ fn push_branch(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Result<(),
     if !scope.config.publish.push {
         return Ok(());
     }
+    // #326 gap 8: before the ref leaves the machine, and only when a push is configured at all —
+    // this is the deferred path's boundary as much as the closing phase's, and a deferred run stops
+    // before `create_tag`, so the tag does not exist at that site yet.
+    let stage = Stage::at_push(scope.defer_publish);
+    needs::check(scope.config, &[needs::Phase::Push], stage, scope.dry_run)?;
     let pushed =
         git::push(scope.repo, scope.config.git.require_branch.as_deref(), scope.dry_run).map_err(|source| {
             Error::Push {
@@ -304,6 +322,9 @@ fn push_release_tag(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Resul
     if !scope.config.publish.push {
         return Ok(());
     }
+    // #326 gap 8: the second ref the push need guards, refused before it is sent — the commit and the
+    // tag both exist at this boundary, and the refusal says so.
+    needs::check(scope.config, &[needs::Phase::Push], Stage::Tagged, scope.dry_run)?;
     let pushed = git::push_tag(scope.repo, scope.tag, scope.dry_run).map_err(|source| Error::Push {
         commit: scope.commit.to_string(),
         tag: scope.tag.to_string(),
@@ -372,28 +393,4 @@ fn handle_floating_tag(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
     }
     pushes.record(&tag_force_push_args(&f_tag));
     Ok(Some(f_tag))
-}
-
-fn run_publish_commands(scope: &PublicationScope<'_>) -> Result<Vec<PublishCommand>, Error> {
-    let mut results = Vec::new();
-    for (index, cmd) in scope.config.publish.commands.iter().enumerate() {
-        let formatted = format_command(cmd, scope.interp_ctx)?;
-        let mut exit_code = None;
-        if !scope.dry_run {
-            // The last step of a run whose commit and tag already exist, so the failure carries
-            // them: it must never look like a failure before anything landed.
-            let run = run_publish_command(&formatted, &scope.config.root_dir, scope.config.publish.default_timeout);
-            exit_code = run.map_err(|source| Error::PublishAfterCommit {
-                commit: scope.commit.to_string(),
-                tag: scope.tag.to_string(),
-                source: Box::new(source),
-            })?;
-        }
-        results.push(PublishCommand {
-            position: index + 1,
-            command: formatted,
-            exit_code,
-        });
-    }
-    Ok(results)
 }

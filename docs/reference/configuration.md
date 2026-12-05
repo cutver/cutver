@@ -66,7 +66,7 @@ An omitted table is not an absent feature: it loads with its defaults, and the [
 reference](configuration-tables.md) is canonical for every key, its type and its default.
 
 A complete file that the loader accepts and the test suite executes — three manifests, preflight steps,
-hooks, artifacts, gates and a publish command — is [the worked example cutver.toml](../../examples/cutver.toml).
+hooks, artifacts, gates, declared needs and a publish command — is [the worked example cutver.toml](../../examples/cutver.toml).
 
 ---
 
@@ -85,7 +85,9 @@ Two key sets are open by design: `[preflight]`, where every key other than
 `default_timeout` is a user-named step; and `[[manifest]]`, which accepts the union of
 every `kind`'s keys, so a key annotated for one `kind` below (such as `pattern`) is accepted
 on any manifest because `kind` selects the variant. An unknown key inside `[plugins.<name>]`
-or its `permissions` sub-table is rejected the same way.
+or its `permissions` sub-table is rejected the same way. `[needs]` is closed twice over: only
+`bump`, `push` and `publish` are phases, and each phase accepts only `env` and `path`, so a typo in
+either position is an error naming the spelling rather than a table nothing reads.
 
 ### Deprecated Keys
 
@@ -159,6 +161,7 @@ The tables are indexed here and specified in the [configuration tables reference
 - [`[gates]`](configuration-tables.md#gates): the attestation channel and the gates `publish` requires.
 - [`[changelog]`](configuration-tables.md#changelog): the changelog path, how entries are grouped, and templates.
 - [`[release_notes]`](configuration-tables.md#release_notes): where each tag's notes file lives, and the floor above which every tag needs one.
+- [`[needs.<phase>]`](configuration-tables.md#needsphase): what `bump`, `push` and `publish` each need, when each phase refuses for an unmet one, and where `doctor` and `plan --json` report it.
 - [`[preflight]`, `[git]`, `[hooks]` and `[publish]`](configuration-tables.md): commands, git guards, hook timeouts and push order.
 - [`[plugins.<name>]`](configuration-tables.md): one table per installed plugin, and the `config` table the plugin owns.
 

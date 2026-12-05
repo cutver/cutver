@@ -7,7 +7,10 @@ use thiserror::Error;
 use super::artifact::Artifact;
 use super::gates::Gates;
 use super::git::Git;
+use super::hooks::Hooks;
+use super::needs::Needs;
 pub use super::path::{ManifestPath, PackageName};
+use super::publish::Publish;
 use super::release_notes::ReleaseNotes;
 
 #[derive(Debug, Error)]
@@ -75,6 +78,10 @@ pub enum ConfigError {
     UnknownKey { table: String, key: String },
     #[error("unknown table [{table}] in cutver.toml")]
     UnknownTable { table: String },
+    #[error(
+        "unknown phase '{phase}' in the [needs] table in cutver.toml: a phase is one of \"bump\", \"push\" or \"publish\""
+    )]
+    NeedsUnknownPhase { phase: String },
     #[error("unknown top-level key '{key}' in cutver.toml")]
     UnknownRootKey { key: String },
     #[error(
@@ -117,6 +124,10 @@ pub struct Config {
     /// (#326 S8, S11).
     #[serde(default)]
     pub gates: Gates,
+    /// What each phase needs before its first irreversible step (#326 gap 8): `doctor` and `plan`
+    /// report it, and `bump/exec/needs.rs` refuses the phase for an unmet one.
+    #[serde(default)]
+    pub needs: Needs,
     #[serde(skip)]
     pub preflight: PreflightSteps,
     #[serde(skip)]
@@ -153,25 +164,6 @@ impl Config {
             .find(|m| m.path == self.version.current_source)
             .or_else(|| self.manifest.first())
     }
-}
-
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-pub struct Hooks {
-    pub pre_bump: Option<String>,
-    pub post_bump: Option<String>,
-    /// `[hooks] default_timeout`: seconds a hook may run before it is killed, in the same unit and
-    /// with the same default as `[preflight] default_timeout` and `[publish] default_timeout`.
-    #[serde(default)]
-    pub default_timeout: Option<u64>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-pub struct Publish {
-    #[serde(default)]
-    pub push: bool,
-    #[serde(default)]
-    pub commands: Vec<String>,
-    pub default_timeout: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

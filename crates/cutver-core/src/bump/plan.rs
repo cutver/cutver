@@ -24,11 +24,12 @@ use serde::Serialize;
 
 use crate::bump::Error;
 use crate::bump::exec::{
-    ChangelogPlan, build_context, bump_level_name, current_source, find_tag_collision, validate_tag_name,
+    ChangelogPlan, build_context, bump_level_name, current_source, find_tag_collision, needs, validate_tag_name,
 };
 use crate::bump::types::{BumpLevel, Change};
 use crate::changelog::{self, InterpolationContext};
 use crate::config::Config;
+use crate::config::needs::Need;
 use crate::conventional;
 use crate::git;
 use crate::plugin::PluginManager;
@@ -98,6 +99,11 @@ pub struct ReleasePlan {
     /// One entry per gate the release requires, with the conclusion an attestation covers for the
     /// commit this plan reports (#326 S11).
     pub gates: Vec<PlanGate>,
+    /// One entry per declared `[needs.<phase>]` need, with the status this host gives it (#326 gap 8),
+    /// so a CI job preflights a phase without running it. `None` — the key absent from the document —
+    /// when nothing is declared, so an undeclared project's object keeps its bytes and its key list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs: Option<Vec<Need>>,
     /// One self-contained reason per guard a real run would abort on. A blocked plan still exits `0`
     /// (#326 S4, L6).
     pub blockers: Vec<String>,
@@ -173,6 +179,8 @@ pub fn read_only(
         skip_preflight,
         first_release,
         channel,
+        // A plan describes the whole release, so it reports the needs of every phase it covers.
+        defer_publish: false,
         mode: PlanMode::Preview,
     };
     let plan = ReleasePlan::prepare(config, request)?;
@@ -264,6 +272,18 @@ impl ReleasePlan {
             (_, level) => bump_level_name(level).to_string(),
         };
         let tag = git::tag_name(&config.git.tag_prefix, &next.to_string());
+        // #326 gap 8: the needs of the phases this invocation will run, answered before the first
+        // irreversible step of any of them — which for a `cutver bump` is the commit below — and at the
+        // site every one of those phases is answered from. A no-op releases nothing and a dry run
+        // performs none of those steps, so neither owes a declaration anything (S7, S8).
+        if !no_op && request.mode != PlanMode::DryRun {
+            let phases = needs::phases(config, request.defer_publish);
+            match needs::unmet(config, &phases, needs::Stage::Unwritten) {
+                None => {}
+                Some(refusal) if read_only => blockers.push(refusal.blocker()),
+                Some(refusal) => return Err(refusal.into_error()),
+            }
+        }
         // #307: a non-patch release declares what it does about compatibility before anything is
         // written — a breaking change, or the reviewed-none footer.
         match undeclared_compatibility(repo, &level, prev_tag.as_deref(), auto_commits.as_deref()) {
@@ -316,6 +336,9 @@ impl ReleasePlan {
             (String::new(), None)
         };
         let floating = floating_tag(config, &next, no_op);
+        // The declared needs travel with the plan whatever else it settles: a no-op plan reports them
+        // too, and a document that declares none reports no key at all (#326 gap 8, S5).
+        let needs = (!config.needs.is_empty()).then(|| config.needs.resolve(repo));
 
         Ok(Self {
             read_only: true,
@@ -337,6 +360,7 @@ impl ReleasePlan {
             phases: Vec::new(),
             artifacts: Vec::new(),
             gates: Vec::new(),
+            needs,
             blockers,
             source: source_entry.path.clone(),
             root_dir: repo.clone(),

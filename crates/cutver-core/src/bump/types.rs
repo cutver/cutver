@@ -116,6 +116,8 @@ pub enum Error {
         found: usize,
         required: usize,
     },
+    #[error("{}", .0.text())]
+    NeedUnmet(Box<UnmetNeed>),
     #[error(
         "required gate '{gate}' has no attestation for commit {commit} in '{dir}'\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  {note}\n  Fix: record the verdict for this commit on the machine that verified it (`cutver attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Attestations are data, not trust: cutver reads the file, it cannot verify the gate ran. Nothing was tagged, pushed or executed."
     )]
@@ -291,6 +293,39 @@ pub enum Error {
     PlanNotes { path: String, tag: String, reason: String },
 }
 
+/// One unmet `[needs.<phase>]` declaration, as the refusal prints it (#326 gap 8).
+///
+/// Boxed inside [`Error::NeedUnmet`] for the same 128-byte `bump::Error` budget `Tag` and
+/// `TagInClosingPhase` are boxed for: six strings in the variant itself put the enum at 144 bytes, which
+/// `plugin::error::tests::plugin_error_stays_within_the_bump_result_budget` refuses.
+#[derive(Debug)]
+pub struct UnmetNeed {
+    /// The phase the need was declared for: `bump`, `push` or `publish`.
+    pub phase: String,
+    /// `env` or `path`.
+    pub kind: String,
+    /// The spelling the document wrote, never a resolved path.
+    pub name: String,
+    /// Why this host does not meet it, in the kind's own terms.
+    pub detail: String,
+    /// The `Where:` clause: what had not happened yet.
+    pub site: String,
+    /// The `Fix:` clause: the remedy, and what the refusal left undone.
+    pub fix: String,
+}
+
+impl UnmetNeed {
+    /// The three clauses a run prints: the reason, then the site, then the remedy.
+    pub fn text(&self) -> String {
+        format!(
+            "`[needs.{}]` in cutver.toml declares {} '{}', which this host does not meet: {}
+  Where: {}
+  Fix: {}",
+            self.phase, self.kind, self.name, self.detail, self.site, self.fix
+        )
+    }
+}
+
 /// A glob that could not be resolved is a release failure with the closing phase's own context: the
 /// error states what was not written, instead of leaking a bare path error.
 impl From<GlobError> for Error {
@@ -307,48 +342,6 @@ pub struct Touched {
     pub path: String,
     pub old: String,
     pub new: String,
-}
-
-#[derive(Debug, serde::Serialize)]
-pub struct Summary {
-    pub source: String,
-    pub current: Version,
-    pub next: Version,
-    pub dry_run: bool,
-    pub preflight: Vec<preflight::Step>,
-    pub touched: Vec<Touched>,
-    pub changelog: Option<String>,
-    pub commit_message: String,
-    /// The release commit sha, empty on a dry run where no commit is created.
-    pub commit: String,
-    pub tag: String,
-    pub tag_skipped: bool,
-    pub floating_tag: Option<String>,
-    pub pre_bump: Option<String>,
-    pub post_bump: Option<String>,
-    pub warnings: Vec<String>,
-    pub publish_push: bool,
-    pub publish_push_command: Option<String>,
-    pub publish_commands: Vec<String>,
-    /// True when the run stopped before publishing: the tag, its pushes, `[publish] commands` and
-    /// the post-release plugins wait for `cutver publish` (#259).
-    pub deferred: bool,
-    pub rationale: Option<crate::conventional::BumpRationale>,
-    pub root_dir: Option<std::path::PathBuf>,
-}
-
-impl Summary {
-    /// The run releases nothing: it settles on the version the workspace already carries, so the tag
-    /// it would name is one it skipped creating (#326 D1a, and what the tree calls a no-op).
-    pub fn no_op(&self) -> bool {
-        self.current == self.next && self.tag_skipped
-    }
-
-    /// The run published a release, which neither a rehearsal nor a no-op did — the one authority
-    /// `--json`, `--report` and the CI output channel read (#326 D1a).
-    pub fn released(&self) -> bool {
-        !self.dry_run && !self.no_op()
-    }
 }
 
 #[derive(Debug, serde::Serialize)]

@@ -83,6 +83,9 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
         // #268 S5, D1: what resolution recorded for every plugin, and why the manager could not be
         // built when that is what happened. Both are data here, on the same run as the drift.
         (report.plugins, report.plugin_load_error) = plugin_section(config);
+        // #326 gap 8: every declared need, with the status this host gives it. Always an array, so
+        // the pinned key set has no conditional member.
+        report.needs = config.needs.resolve(&config.root_dir);
         match render_report_json(&report) {
             Ok(text) => println!("{text}"),
             Err(e) => {

@@ -4,7 +4,8 @@ Status: **delivered through `v0.22.1` (cleanup on `chore/0.22-cleanup`).** T1-T8
 `beta.1` -> `rc.1` -> `rc.2` -> `0.22.0` -> `0.22.1`), T11 (answered in L20), T12 (winget live in
 `microsoft/winget-pkgs#493285`), T13 (publish-guide citations + notes-preflight probe retired), and T14
 (`cutver-plugins` shims retired) are done. Only optional live observations remain (T9 duplicate-publish
-refusal and a counter-only prerelease increment) plus #326 gaps 8-9 in phase 6.
+refusal and a counter-only prerelease increment); #326 gaps 8 and 9 closed in phase 6 on 2026-12-05 (#464, #465), so
+nothing in that sequencing is open.
 
 ## Specs
 

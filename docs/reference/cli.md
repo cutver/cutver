@@ -30,7 +30,7 @@ stays `0` for a clean run, `2` for drift, and `1` only when a check could not ru
 
 ## Global Options
 
-These flags are accepted by every subcommand, before or after its name.
+These flags are accepted by every subcommand, before or after its name. `--root <PATH>`, the flag that names the repository instead of the process working directory, is documented with discovery itself: [configuration.md](configuration.md#configuration-discovery--precedence).
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
@@ -52,7 +52,7 @@ bound by the same documentation ceiling and one page of nine commands is past it
 | :--- | :--- | :--- |
 | `-u` | `--update` | Appends newly added package manifests to existing `cutver.toml` without overwriting settings. |
 | `-f` | `--force` | Overwrites `cutver.toml` and default template if they already exist. |
-| `-p <DIR>` | `--path <DIR>` | Target directory to inspect and initialize (default: current directory). |
+| `-p <DIR>` | `--path <DIR>` | Target directory to inspect and initialize (default: current directory). `--path` takes priority over `--root`: it is the flag that names the directory to write into, so `cutver init --path ./pkg --root ../repo` initializes `./pkg`, and a wrapper that passes `--root` on every command still works. |
 | `-nt` | `--no-template` | Skips scaffolding `.github/templates/cutver/RELEASE.md`. |
 | | `--dry-run` | Prints the plan and writes nothing: the manifests it found, and the files it would create or append to. The summary says the files are a plan, and it names the command that writes them. |
 | | `--json` | Prints the manifests it detected, which one is the primary source of truth, the files it wrote — or would write under `--dry-run` — and whether the run wrote them, as one compact object on stdout instead of the prose summary. |

@@ -16,13 +16,14 @@ pub fn resolve_prefix(cfg: Option<&config::Config>) -> TagPrefix {
 
 pub fn load_template_file(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     template_path: &Path,
 ) -> Result<String, String> {
     let resolved = if template_path.is_absolute() {
         template_path.to_path_buf()
     } else {
-        let cfg = optional_config(warnings, config_override).map_err(|error| {
+        let cfg = optional_config(warnings, root, config_override).map_err(|error| {
             format!(
                 "failed to read the configuration that resolves template file '{}': {error}",
                 template_path.display()
@@ -52,9 +53,10 @@ pub fn load_template_file(
 /// does not load is no longer read as "this workspace declares none".
 pub fn load_optional_config(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
 ) -> Result<Option<config::Config>, i32> {
-    optional_config(warnings, config_override).map_err(|error| {
+    optional_config(warnings, root, config_override).map_err(|error| {
         super::dispatch::print_error(
             crate::cli::machine::FailureCode::Changelog,
             format!("failed to read the configuration this read resolves against: {error}"),
@@ -71,11 +73,14 @@ pub fn load_optional_config(
 /// which the read carried on from defaults (#266 S7, S9; the `.ok()` half of #267 absorbed by S11).
 fn optional_config(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
 ) -> Result<Option<config::Config>, config::ConfigError> {
     let loaded = match config_override {
-        Some(path) => config::load(path),
-        None => match std::env::current_dir() {
+        // The same resolution `load_config` uses, so a relative `--config` is answered against `--root`
+        // here too instead of being handed to the loader relative to the process directory.
+        Some(path) => config::load(super::loading::resolve_input(root, path.to_path_buf())),
+        None => match crate::cli::root::repository_start(root) {
             Ok(dir) => config::discover(dir),
             // No directory to discover from is the same "no configuration" answer.
             Err(_) => return Ok(None),
@@ -201,7 +206,7 @@ mod tests {
         std::fs::write(&config, "[version\ncurrent_source = \"package.json\"\n").expect("the document is written");
         std::fs::write(dir.path().join("notes.j2"), "Release {{ version }}").expect("the template is written");
 
-        let error = match load_template_file(&quiet(), Some(&config), Path::new("notes.j2")) {
+        let error = match load_template_file(&quiet(), None, Some(&config), Path::new("notes.j2")) {
             Ok(_) => panic!("a configuration that does not load must not be read as no configuration"),
             Err(error) => error,
         };

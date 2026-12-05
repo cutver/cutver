@@ -30,7 +30,7 @@ fn bump_patch_defaults() {
     assert!(!json);
     assert!(report.is_none());
 
-    assert!(cli.config.is_none());
+    assert!(cli.global.config.is_none());
 }
 
 #[test]
@@ -292,16 +292,19 @@ fn plan_has_no_dry_run_flag_because_it_never_writes() {
 #[test]
 fn the_two_ci_flags_are_global_so_every_subcommand_can_opt_out() {
     let cli = Cli::try_parse_from(["cutver", "plan", "--ci"]).unwrap();
-    assert!(cli.ci, "`--ci` turns the channel on");
-    assert!(!cli.no_ci);
+    assert!(cli.global.ci, "`--ci` turns the channel on");
+    assert!(!cli.global.no_ci);
 
     let cli = Cli::try_parse_from(["cutver", "doctor", "--no-ci"]).unwrap();
-    assert!(!cli.ci);
-    assert!(cli.no_ci, "`--no-ci` turns the channel off on any subcommand");
+    assert!(!cli.global.ci);
+    assert!(cli.global.no_ci, "`--no-ci` turns the channel off on any subcommand");
     assert!(matches!(cli.command, Commands::Doctor { .. }));
 
     let before = Cli::try_parse_from(["cutver", "--no-ci", "changelog", "latest"]).unwrap();
-    assert!(before.no_ci, "a global flag is accepted before the subcommand too");
+    assert!(
+        before.global.no_ci,
+        "a global flag is accepted before the subcommand too"
+    );
 
     assert!(
         Cli::try_parse_from(["cutver", "bump", "--ci", "--no-ci"]).is_err(),
@@ -550,7 +553,7 @@ fn changelog_show_with_options() {
 #[test]
 fn config_override_global() {
     let cli = Cli::try_parse_from(["cutver", "-c", "other.toml", "doctor"]).unwrap();
-    assert_eq!(cli.config, Some(PathBuf::from("other.toml")));
+    assert_eq!(cli.global.config, Some(PathBuf::from("other.toml")));
 }
 
 #[test]

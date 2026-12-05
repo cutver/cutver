@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use super::dispatch::{print_error, print_error_prefixed};
 use crate::cli::ci;
 use crate::cli::machine::FailureCode;
+use crate::cli::root::repository_start;
 use crate::cli::style;
 use crate::config;
 use crate::warnings::WarningSink;
@@ -35,8 +36,12 @@ pub(super) fn report_deprecations(warnings: &WarningSink, config: &config::Confi
     warnings.deprecations(&config.deprecations);
 }
 
-pub fn load_config(warnings: &WarningSink, config_path: Option<PathBuf>) -> Result<config::Config, i32> {
-    load_config_with_path(warnings, config_path).map(|(config, _)| config)
+pub fn load_config(
+    warnings: &WarningSink,
+    root: Option<&Path>,
+    config_path: Option<PathBuf>,
+) -> Result<config::Config, i32> {
+    load_config_with_path(warnings, root, config_path).map(|(config, _)| config)
 }
 
 /// Loads the config and returns it alongside the resolved config file path.
@@ -45,13 +50,18 @@ pub fn load_config(warnings: &WarningSink, config_path: Option<PathBuf>) -> Resu
 /// `--config` is used verbatim (resolved against the current directory), and a
 /// discovered config is always the `cutver.toml` inside the resolved root.
 /// Discovery itself stays in [`config::discover`] (Pillar V.6).
+///
+/// `root` is `--root <PATH>` when this invocation named one (#346 block 3): both the discovery start
+/// directory and the base a relative `--config` resolves against. With no flag it is `None`, and both
+/// answer the process working directory exactly as they did before the flag existed.
 pub fn load_config_with_path(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_path: Option<PathBuf>,
 ) -> Result<(config::Config, PathBuf), i32> {
     match config_path {
         Some(path) => {
-            let resolved = absolute_config_path(path);
+            let resolved = resolve_input(root, path);
             config::load(&resolved)
                 .map(|config| {
                     report_deprecations(warnings, &config);
@@ -60,7 +70,7 @@ pub fn load_config_with_path(
                 .map_err(report_config_error)
         }
         None => {
-            let start_dir = match std::env::current_dir() {
+            let start_dir = match repository_start(root) {
                 Ok(dir) => dir,
                 Err(e) => {
                     print_error(
@@ -81,12 +91,26 @@ pub fn load_config_with_path(
     }
 }
 
-fn absolute_config_path(path: PathBuf) -> PathBuf {
+/// Resolves a path an invocation named — `--config`, `--path` — against the invocation's root.
+///
+/// An absolute path is answered verbatim. A relative one is joined onto the repository this
+/// invocation answers about: the process working directory when no `--root` was given, which is the
+/// absolute spelling a relative `--config` always produced (`absolute_config_path` before the flag
+/// existed), and the named root when one was, so a flag and a root that disagree cannot silently read
+/// two repositories. A working directory or root that cannot be read leaves the path relative, as it
+/// always did.
+///
+/// One helper for every reader on purpose: `load_config`, the changelog's own configuration override
+/// and `open` all answer here, so a relative `--config` cannot be resolved against `--root` by one
+/// command and read raw from the process directory by the next (#346 block 3, S7).
+pub(crate) fn resolve_input(root: Option<&Path>, path: PathBuf) -> PathBuf {
     if path.is_absolute() {
         return path;
     }
 
-    std::env::current_dir().map(|dir| dir.join(&path)).unwrap_or(path)
+    // `repository_start(None)` is `std::env::current_dir()`, so the no-flag branch is the baseline
+    // join and not a second rule that could drift from it.
+    repository_start(root).map(|start| start.join(&path)).unwrap_or(path)
 }
 
 fn report_config_error(error: config::ConfigError) -> i32 {
@@ -96,16 +120,23 @@ fn report_config_error(error: config::ConfigError) -> i32 {
 
 pub fn resolve_changelog_path(
     warnings: &WarningSink,
+    root: Option<&Path>,
     config_override: Option<&Path>,
     path: Option<PathBuf>,
 ) -> Result<PathBuf, i32> {
     if let Some(p) = path {
-        return Ok(p);
+        // `--path` is answered as given unless the invocation named a root: the path this read prints in
+        // a failure is the one the user typed, byte for byte, and `--root` is the only thing that makes
+        // it absolute. `resolve_input` is the `--config` rule, which was always absolute.
+        return Ok(match root {
+            Some(_) => resolve_input(root, p),
+            None => p,
+        });
     }
 
     let config_result = match config_override {
-        Some(p) => config::load(p),
-        None => match std::env::current_dir() {
+        Some(p) => config::load(resolve_input(root, p.to_path_buf())),
+        None => match repository_start(root) {
             Ok(dir) => config::discover(dir),
             Err(e) => {
                 print_error(

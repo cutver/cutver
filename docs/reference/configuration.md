@@ -8,10 +8,34 @@ Release behavior is configured in `cutver.toml`, which discovery walks up to fin
 
 ## Configuration Discovery & Precedence
 
-1. **Ancestor Directory Traversal**: When invoked without `--config`, `cutver` traverses parent directories looking for `cutver.toml`.
+1. **Ancestor Directory Traversal**: When invoked without `--config`, `cutver` traverses parent directories looking for `cutver.toml`. It starts at the process working directory, or at the directory `--root <PATH>` names.
 2. **Repository Boundary Stop**: Search terminates immediately upon reaching a `.git` directory or submodule boundary.
 3. **CLI Override**: `-c <PATH>` or `--config <PATH>` overrides automatic discovery.
 4. **Root-Relative Resolution**: All paths specified inside `cutver.toml` resolve relative to the directory containing `cutver.toml`.
+
+### `--root <PATH>`
+
+`--root <PATH>` is the global flag that names the directory traversal starts from, so a wrapper does not have to
+`cd` into the repository it drives. Everything that reads the repository follows it: discovery, a relative
+`--config` or `--path`, the manifests, `.git`, `init`'s target, `open`'s fallback and the changelog's git root. A
+relative `PATH` resolves against the working directory, exactly as a relative `--config` does, and the walk itself
+is unchanged — `--root` names where to start, not where the root is. Without it nothing changes.
+
+Run from anywhere else, the invocation answers about the repository it names:
+
+```bash
+cutver doctor --root ../monorepo
+```
+
+Without the flag, that same command answers about the directory the shell stands in, and fails when no
+`cutver.toml` sits above it.
+
+One command takes a second directory, and the precedence is deliberate: `cutver init` writes into `--path`
+when that flag is given, so `--path` takes priority over `--root` — `--path` is the flag that names a
+directory to write into, and a wrapper that passes `--root` on every command must not be able to redirect
+an `init` away from the directory its caller named. `cutver init --path ./pkg --root ../repo` initializes
+`./pkg`; with `--path` absent, `--root` supplies the target, which is how a global wrapper reaches it at
+all.
 
 ---
 

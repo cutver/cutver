@@ -1,6 +1,6 @@
 //! Runner for `cutver plugin update`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::cli::args::PluginUpdateArgs;
@@ -17,8 +17,13 @@ use crate::warnings::WarningSink;
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Runs `cutver plugin update` in a plugin-enabled build.
-pub fn run_update(warnings: &WarningSink, config_override: Option<PathBuf>, args: &PluginUpdateArgs) -> i32 {
-    let (config, config_path) = match load_config_with_path(warnings, config_override) {
+pub fn run_update(
+    warnings: &WarningSink,
+    root: Option<&Path>,
+    config_override: Option<PathBuf>,
+    args: &PluginUpdateArgs,
+) -> i32 {
+    let (config, config_path) = match load_config_with_path(warnings, root, config_override) {
         Ok(pair) => pair,
         Err(code) => return code,
     };

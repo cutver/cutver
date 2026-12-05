@@ -164,7 +164,7 @@ fn a_relative_config_without_a_root_keeps_the_absolute_spelling() {
     parent.write("repo/package.json", r#"{"version": "1.2.3"}"#);
     parent.write("elsewhere/unrelated.txt", "this directory holds no cutver.toml");
 
-    let output = cutver_command(&parent.dir.join("elsewhere"))
+    let output = cutver_command(parent.dir.join("elsewhere"))
         .args([
             "gate",
             "add",

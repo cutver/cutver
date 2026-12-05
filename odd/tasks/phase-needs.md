@@ -126,3 +126,13 @@ reference and `docs/internals/pipeline.md`.
 Both behavioural findings were observed RED first, and the probe is in the suites: `an_inline_phase_table_refuses_an
 _unknown_key`, `a_phase_value_that_is_not_a_table_is_refused_naming_the_phase`, and
 `a_bump_refusal_of_an_unmet_push_need_claims_no_commit_or_tag`.
+
+**L5 — merged, with the engine published first, and one rule measured twice.** #465 squash-merged to `main` as
+`adc6efb`. `Publish dry-run` went red twice for the same ordering rule in different clothes: first with
+`E0432: unresolved import crate::config::Need`, because `cargo publish` strips the `path` and resolved the published
+0.2.0 (fixed by cutting `cutver-core 0.3.0` and publishing it, ADR-0007's consequence recorded in
+`CONTRIBUTING.md`), and then with `failed to select a version for the requirement cutver-core = "^0.3.0"; candidate
+versions found which didn't match: 0.2.0, 0.1.0`, because the job ran a minute after publication and the sparse index
+had not propagated (fixed by re-running the job once `https://index.crates.io/cu/tv/cutver-core` listed 0.3.0). No code
+changed for either. All seven test legs, `Build Image On Pull Request`, `Publish dry-run`, `CI gate` and
+`Exactly one type label` are green on the merged head.

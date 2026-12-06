@@ -154,3 +154,5 @@ expiry the deadline kills the process tree. Two consequences for a language that
   them: the [capability reference](plugin-capabilities.md).
 - **The declaration.** Every `[plugins.<name>]` key, the digest gates and the trust model: the
   [plugin reference](../reference/plugins.md).
+- **Across releases.** What stays compatible, and what a `PROTOCOL_VERSION` bump costs: [plugin
+  compatibility](../reference/plugin-compatibility.md).

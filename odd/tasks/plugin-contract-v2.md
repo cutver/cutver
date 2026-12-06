@@ -1,7 +1,10 @@
 # Feature: Plugin Invocation Contract v2 (ABI envelope + real WASM fixture)
 
-> **Status**: Shipped in part — the envelope and `PROTOCOL_VERSION = "1"` are in `main`; the changelog-context
-> enrichment and RFC 0001 remain (see *What shipped*)
+> **Status**: Shipped — the envelope and `PROTOCOL_VERSION = "1"`, the changelog-context enrichment
+> (`crates/cutver-pdk/src/changelog.rs`, `crates/cutver-core/src/changelog/context/release.rs`) and RFC 0001
+> are all in `main`. What is **not** here is the compatibility policy that tells an author what breaks and in
+> which release it may break: #346 closed on 2026-12-05 handing that to `cutver/plugins`, where the plugins
+> live (see *What shipped*)
 > **Target Version**: v0.13.0 — the envelope landed in v0.12.0, the protocol field in v0.22.0-alpha.1
 > **RFC**: [0001-wasm-plugin-architecture.md](../../docs/rfcs/0001-wasm-plugin-architecture.md)
 > **Constitutional Law**: [CONTRACT.md](../../CONTRACT.md) (Pillars I, III, IV)

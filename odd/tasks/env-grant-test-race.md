@@ -44,9 +44,13 @@ the `plugins` feature.
 
 | ID | Task | Spec | Route | Commit |
 | :--- | :--- | :--- | :--- | :--- |
-| T1 | Pure resolver plus boundary constructors through the driver, factory and manager | S2, S5 | `gentle-ai-worker` | _pending_ |
-| T2 | Rewrite the three mutating tests and add the no-mutation pin | S1, S3, S4, S6 | `gentle-ai-worker` | _pending_ |
-| T3 | Independent verification, gate, commit and PR | all | `gentle-ai-verify` | _n/a_ |
+| T1 | Pure resolver plus boundary constructors through the driver, factory and manager | S2, S5 | `gentle-ai-worker` | `3f6b40a` |
+| T2 | Rewrite the three mutating tests and add the no-mutation pin | S1, S3, S4, S6 | `gentle-ai-worker` | `3f6b40a` |
+| T3 | Independent verification, gate, commit and PR | all | `gentle-ai-verify` | `3f6b40a` |
+
+Closed: the crate-wide half landed as `5a570b7` (`test(env): stop mutating the process environment anywhere in
+the crate`, #354), which widened the pin from the module the bug was found in to every source root. The table above
+kept reading `_pending_` long after the code shipped; this record replaces it.
 
 ## Log
 

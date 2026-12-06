@@ -53,7 +53,8 @@ with the runtime.
 
 - **`cutver` from Homebrew or Scoop** (`brew install Row0902/tap/cutver`, `scoop install cutver`)
   links the sandboxed WebAssembly plugin engine (`Wasmtime`), so `cutver plugin add/remove/list` works.
-  Every package manager installs this build, and the `:plugins` image is its container equivalent.
+  Every package manager installs this build, and the container image is that same build: `:latest` and
+  `:plugins` name it alike.
 - **The lean build** is what `cargo install cutver` builds: the complete core engine (manifest parsing,
   SemVer deduction, atomic apply, preflight checks, changelog rendering) with no WebAssembly runtime
   linked in, so it is materially smaller. It is a functional subset, not a second product, and no

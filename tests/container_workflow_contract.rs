@@ -1,6 +1,6 @@
 //! Contract tests binding `.github/workflows/container.yml` to the release it publishes.
 //!
-//! The invariant: a release tag must never exist before that image's smoke has passed. The build
+//! The invariant: a release tag must never exist before the image's smoke has passed. The build
 //! therefore pushes only a rehearsal ref, and promotion retags the digest the smoke pulled. #259
 //! found the ordering inverted — the build pushed the semver tags and `latest` in the same step
 //! that produced the digest, so the smoke ran against an image users could already pull under its
@@ -10,10 +10,18 @@
 //!
 //! Second invariant (T7, ADR-0005/D3): a prerelease image publishes exactly its own version. The
 //! workflow triggers on `release: published` with no prerelease filter, so the discrimination lives in
-//! `docker/metadata-action`'s per-rule `enable=` attribute — every rule but the `{{version}}` one is
+//! `docker/metadata-action`'s per-rule `enable=` attribute — every rule but the `{{version}}` rule is
 //! gated on the release's own flag. A stable release therefore keeps every tag it emitted before the
 //! gate, which [`a_stable_release_still_emits_the_tag_set_it_emitted_before_the_prerelease_gate`]
 //! proves by stripping the gate back off and comparing byte for byte.
+//!
+//! Third invariant (T9, S10): there is one image, the plugin-enabled build, and both tag series —
+//! `latest`, `:<version>`, `:<major>.<minor>`, `:<major>`, branch and commit, plus `:plugins`,
+//! `:<version>-plugins` and `:<major>.<minor>-plugins` — resolve to its one digest, so
+//! `docker pull ghcr.io/cutver/cutver:latest` and `docker pull ghcr.io/cutver/cutver:plugins` are the
+//! same image. The lean build job and its smoke are deleted rather than left dormant, so
+//! [`the_container_workflow_builds_and_smokes_one_image`] pins the job list itself: a job that
+//! reappears beside the survivors is a second image published from the same repository.
 
 use std::path::PathBuf;
 
@@ -27,77 +35,54 @@ fn repo_text(relative: &str) -> String {
 
 const CONTAINER: &str = ".github/workflows/container.yml";
 
-/// One image's leg through the container workflow. Both images share one repository and are told
-/// apart by tag, so each has its own build job, smoke job and rehearsal ref.
-struct Image {
-    label: &'static str,
-    build: &'static str,
-    smoke: &'static str,
-    /// The only `tags:` rule the build job may declare.
-    rehearsal: &'static str,
-    /// A release tag rule the promotion for this image declares and no build job may.
-    release_rule: &'static str,
-    /// The `docker/metadata-action` step declaring this image's release tags, by step name. Both
-    /// images share the `promote` job, so a job-wide rule slice would return both images' rules at
-    /// once and compare nothing.
-    promote_step: &'static str,
-    /// Every rule that step must declare, in order, `enable=` attribute included (T7). The `{{version}}`
-    /// rule is the one rule with no gate: a prerelease must exist under its own version. Every other
-    /// rule is gated on `github.event.release.prerelease` except `type=ref,event=branch`, which a
-    /// release event's tag ref cannot match, so it emits nothing with or without a gate.
-    release_rules: &'static [&'static str],
-    /// The same rules, in the same order, as this workflow declared them before T7. Stripping the gate
-    /// from the current rules must reproduce this list byte for byte — that is what proves a stable
-    /// release still emits exactly the tag set it emitted before.
-    release_rules_before_gate: &'static [&'static str],
-}
-
-/// The one job declaring both images' release tags.
+/// The one image's build job. It keeps its `-plugins` id: the feature set it compiles is what the id
+/// names, and it is the only job here that publishes anything.
+const BUILD: &str = "build-and-push-plugins";
+/// The one image's smoke job.
+const SMOKE: &str = "smoke-plugins";
+/// The one job declaring the release tags.
 const RELEASE_TAG_JOB: &str = "promote";
+/// The promotion step declaring the release tags. Both tag series are declared in this one step, so
+/// a rule slice narrower than the step would compare half of the tags.
+const RELEASE_TAG_STEP: &str = "Extract release tags";
+/// The only `tags:` rule the build job may declare.
+const BUILD_REHEARSAL: &str = "type=raw,value=rehearsal-${{ github.run_id }}-${{ github.run_attempt }}";
 
-const IMAGES: [Image; 2] = [
-    Image {
-        label: "CLI image",
-        build: "build-and-push",
-        smoke: "smoke",
-        rehearsal: "type=raw,value=rehearsal-${{ github.run_id }}-${{ github.run_attempt }}",
-        release_rule: "type=semver,pattern={{version}}",
-        promote_step: "Extract release tags for the CLI image",
-        release_rules: &[
-            "type=semver,pattern={{version}}",
-            "type=semver,pattern={{major}}.{{minor}},enable=${{ !github.event.release.prerelease }}",
-            "type=semver,pattern={{major}},enable=${{ !github.event.release.prerelease }}",
-            "type=raw,value=latest,enable=${{ (github.event_name == 'release' || github.ref == 'refs/heads/main') && !github.event.release.prerelease }}",
-            "type=ref,event=branch",
-            "type=sha,enable=${{ !github.event.release.prerelease }}",
-        ],
-        release_rules_before_gate: &[
-            "type=semver,pattern={{version}}",
-            "type=semver,pattern={{major}}.{{minor}}",
-            "type=semver,pattern={{major}}",
-            "type=raw,value=latest,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}",
-            "type=ref,event=branch",
-            "type=sha",
-        ],
-    },
-    Image {
-        label: "plugins image",
-        build: "build-and-push-plugins",
-        smoke: "smoke-plugins",
-        rehearsal: "type=raw,value=rehearsal-plugins-${{ github.run_id }}-${{ github.run_attempt }}",
-        release_rule: "type=semver,pattern={{version}}-plugins",
-        promote_step: "Extract release tags for the plugins image",
-        release_rules: &[
-            "type=semver,pattern={{version}}-plugins",
-            "type=semver,pattern={{major}}.{{minor}}-plugins,enable=${{ !github.event.release.prerelease }}",
-            "type=raw,value=plugins,enable=${{ !github.event.release.prerelease }}",
-        ],
-        release_rules_before_gate: &[
-            "type=semver,pattern={{version}}-plugins",
-            "type=semver,pattern={{major}}.{{minor}}-plugins",
-            "type=raw,value=plugins",
-        ],
-    },
+/// Every job in the file, in declaration order: the pull-request rehearsal, one publishing build, its
+/// smoke, and the promotion. The lean `build-and-push` and `smoke` jobs are gone (T9, S10), so an entry
+/// appearing here is a second image under either tag series.
+const JOBS: [&str; 4] = ["build-pull-request", BUILD, SMOKE, RELEASE_TAG_JOB];
+
+/// Every rule the promotion must declare, in order, `enable=` attribute included (T7), both tag series
+/// in the order they are written. `{{version}}` and `{{version}}-plugins` are the one rule per series
+/// with no gate: a prerelease must exist under its own version, in both series. Every other rule is
+/// gated on `github.event.release.prerelease` except `type=ref,event=branch`, which a release event's
+/// tag ref cannot match, so it emits nothing with or without a gate.
+const RELEASE_RULES: [&str; 9] = [
+    "type=semver,pattern={{version}}",
+    "type=semver,pattern={{major}}.{{minor}},enable=${{ !github.event.release.prerelease }}",
+    "type=semver,pattern={{major}},enable=${{ !github.event.release.prerelease }}",
+    "type=raw,value=latest,enable=${{ (github.event_name == 'release' || github.ref == 'refs/heads/main') && !github.event.release.prerelease }}",
+    "type=ref,event=branch",
+    "type=sha,enable=${{ !github.event.release.prerelease }}",
+    "type=semver,pattern={{version}}-plugins",
+    "type=semver,pattern={{major}}.{{minor}}-plugins,enable=${{ !github.event.release.prerelease }}",
+    "type=raw,value=plugins,enable=${{ !github.event.release.prerelease }}",
+];
+
+/// The same rules, in the same order, as this workflow declared them before T7. Stripping the gate from
+/// the current rules must reproduce this list byte for byte — that is what proves a stable release still
+/// emits exactly the tag set it emitted before.
+const RELEASE_RULES_BEFORE_GATE: [&str; 9] = [
+    "type=semver,pattern={{version}}",
+    "type=semver,pattern={{major}}.{{minor}}",
+    "type=semver,pattern={{major}}",
+    "type=raw,value=latest,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}",
+    "type=ref,event=branch",
+    "type=sha",
+    "type=semver,pattern={{version}}-plugins",
+    "type=semver,pattern={{major}}.{{minor}}-plugins",
+    "type=raw,value=plugins",
 ];
 
 /// The offset just past `jobs:` in the container workflow.
@@ -152,8 +137,9 @@ fn container_tag_rules(job: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// One step's lines inside a job body: from `      - name: <name>` to the next step. Both metadata
-/// invocations live in the same job, so the rules have to be sliced per step rather than per job.
+/// One step's lines inside a job body: from `      - name: <name>` to the next step. The job holds the
+/// metadata invocation and the retag `run:` step, so the rules have to be sliced per step rather than
+/// per job.
 fn container_step<'a>(job: &[&'a str], name: &str) -> Vec<&'a str> {
     let marker = format!("      - name: {name}");
     let start = job
@@ -190,114 +176,127 @@ fn list_elements(value: &str) -> Vec<&str> {
     inner.split(',').map(str::trim).filter(|id| !id.is_empty()).collect()
 }
 
+/// T9 (S10): "One image, built with the runtime."
+///
+/// The lean `build-and-push` job, its `smoke` and its own promotion are deleted, not left dormant: a
+/// second publishing job would rebuild the same commit under a second tag series, and the two series
+/// would stop resolving to one digest. The job list is the shortest thing that can say so, and it
+/// fails on the pull request that adds either job back.
+#[test]
+fn the_container_workflow_builds_and_smokes_one_image() {
+    let workflow = repo_text(CONTAINER);
+    let jobs = container_job_ids(&workflow);
+    assert_eq!(
+        jobs,
+        JOBS.to_vec(),
+        "the container workflow must declare exactly {JOBS:?}: one rehearsal build, one publishing \
+         build, its smoke and one promotion. A job that reappears beside them is a second image \
+         published under the same tag series"
+    );
+}
+
 /// #259 (S3): "The container smoke runs against an unpushed digest or a non-`latest` tag."
 ///
 /// Pushing the release tags in the build step meant a broken image was served as `:0.18.0` and as
 /// `:latest` for the whole duration of the smoke. The build may now push exactly one rehearsal ref,
 /// and no tag a user or an installer resolves.
 #[test]
-fn the_container_build_jobs_push_only_a_rehearsal_tag() {
+fn the_container_build_job_pushes_only_a_rehearsal_tag() {
     let workflow = repo_text(CONTAINER);
-    for image in IMAGES {
-        let build = container_job(&workflow, image.build);
-        assert_eq!(
-            container_tag_rules(&build),
-            vec![image.rehearsal.to_string()],
-            "the {} build job must push exactly the rehearsal tag `{}`: any release tag there is \
-             served to users before its smoke has run",
-            image.label,
-            image.rehearsal
-        );
-        assert!(
-            build.iter().any(|line| line.trim() == "push: true"),
-            "the {} build job must still push: the smoke runs on another runner and pulls the \
-             digest from the registry",
-            image.label
-        );
-        assert!(
-            build.iter().any(|line| line.trim() == "load: false"),
-            "the {} build job must not load the image locally: only the pushed digest is smoked",
-            image.label
-        );
-        assert!(
-            build
-                .iter()
-                .any(|line| line.trim() == "digest: ${{ steps.build.outputs.digest }}"),
-            "the {} build job must still expose the digest its smoke and the promotion pull",
-            image.label
-        );
-    }
+    let build = container_job(&workflow, BUILD);
+    assert_eq!(
+        container_tag_rules(&build),
+        vec![BUILD_REHEARSAL.to_string()],
+        "the build job must push exactly the rehearsal tag `{BUILD_REHEARSAL}`: any release tag there \
+         is served to users before its smoke has run"
+    );
+    assert!(
+        build.iter().any(|line| line.trim() == "push: true"),
+        "the build job must still push: the smoke runs on another runner and pulls the digest from \
+         the registry"
+    );
+    assert!(
+        build.iter().any(|line| line.trim() == "load: false"),
+        "the build job must not load the image locally: only the pushed digest is smoked"
+    );
+    assert!(
+        build
+            .iter()
+            .any(|line| line.trim() == "digest: ${{ steps.build.outputs.digest }}"),
+        "the build job must still expose the digest its smoke and the promotion pull"
+    );
 }
 
-/// #259 (S3): a release tag may only exist after the smoke that verified those exact bytes.
+/// #259 (S3) and T9 (S10): a release tag may only exist after the smoke that verified those exact
+/// bytes, and both tag series name one image.
 ///
-/// For each image, the job declaring that image's release tags must need both its build and its
-/// smoke, and must retag the smoked digest. A promotion that needs only the build publishes an
-/// image nothing verified; one that rebuilds publishes bytes the smoke never executed.
+/// The job declaring the release tags must need both the build and its smoke, and must retag the
+/// smoked digest. A promotion that needs only the build publishes an image nothing verified; one that
+/// rebuilds publishes bytes the smoke never executed. Every digest the promotion retags has to be that
+/// one source: a second `needs.…outputs.digest` is the second image T9 deleted, and it would leave
+/// `:latest` and `:plugins` pointing at different bytes again.
 #[test]
-fn the_container_release_tags_are_promoted_only_after_that_images_smoke_passes() {
+fn the_container_release_tags_are_promoted_only_after_the_smoke_passes() {
     let workflow = repo_text(CONTAINER);
-    let jobs = container_job_ids(&workflow);
-    for image in IMAGES {
-        let declaring: Vec<String> = jobs
-            .iter()
-            .filter(|id| {
-                container_tag_rules(&container_job(&workflow, id.as_str()))
-                    .iter()
-                    .any(|rule| *rule == image.release_rule)
-            })
-            .cloned()
-            .collect();
-        assert_eq!(
-            declaring.len(),
-            1,
-            "exactly one job may declare the {} release tag rule `{}`, found {declaring:?}: a copy of \
-             the rule in a second job pushes release tags from a job that never smoked",
-            image.label,
-            image.release_rule
-        );
-
-        let promote = container_job(&workflow, &declaring[0]);
-        let needs = container_needs(&promote);
-        for required in [image.build, image.smoke] {
-            assert!(
-                needs.iter().any(|need| *need == required),
-                "the job promoting the {} release tags must need `{}`: without it the promotion runs \
-                 on an image that failed verification. needs = {needs:?}",
-                image.label,
-                required
-            );
-        }
-        let smoked = format!("@${{{{ needs.{}.outputs.digest }}}}", image.build);
-        assert!(
-            promote.iter().any(|line| line.contains(&smoked)),
-            "the {} promotion must retag the digest `{}` its smoke pulled, not a fresh build",
-            image.label,
-            smoked
-        );
-        assert!(
-            promote
+    let declaring: Vec<String> = container_job_ids(&workflow)
+        .into_iter()
+        .filter(|id| {
+            container_tag_rules(&container_job(&workflow, id.as_str()))
                 .iter()
-                .any(|line| line.contains("docker buildx imagetools create")),
-            "the {} promotion must retag with `docker buildx imagetools create`: a rebuild or a \
-             re-push there publishes an artifact the smoke never executed",
-            image.label
-        );
+                .any(|rule| RELEASE_RULES.contains(&rule.as_str()))
+        })
+        .collect();
+    assert_eq!(
+        declaring,
+        vec![RELEASE_TAG_JOB.to_string()],
+        "exactly one job may declare any release tag rule, found {declaring:?}: a copy of a rule in a \
+         second job pushes release tags from a job that never smoked"
+    );
+
+    let promote = container_job(&workflow, RELEASE_TAG_JOB);
+    let needs = container_needs(&promote);
+    for required in [BUILD, SMOKE] {
         assert!(
-            !promote.iter().any(|line| line.contains("docker/build-push-action")),
-            "the {} promotion must not build: a rebuild publishes bytes the smoke never ran",
-            image.label
-        );
-        assert!(
-            !promote.iter().any(|line| line.trim() == "push: true"),
-            "the {} promotion must not push a build: the smoked digest is already in the registry",
-            image.label
+            needs.iter().any(|need| *need == required),
+            "the job promoting the release tags must need `{required}`: without it the promotion runs \
+             on an image that failed verification. needs = {needs:?}"
         );
     }
+
+    let smoked = format!("@${{{{ needs.{BUILD}.outputs.digest }}}}");
+    let sources: Vec<&&str> = promote.iter().filter(|line| line.contains(".outputs.digest")).collect();
+    assert!(
+        !sources.is_empty(),
+        "the promotion must retag the digest its smoke pulled, never a fresh build"
+    );
+    for line in sources {
+        assert!(
+            line.contains(&smoked),
+            "every tag the promotion writes must come from the one smoked digest `{smoked}`: a \
+             second source is a second image, and `:latest` and `:plugins` stop naming the same bytes. \
+             found `{}`",
+            line.trim()
+        );
+    }
+    assert!(
+        promote
+            .iter()
+            .any(|line| line.contains("docker buildx imagetools create")),
+        "the promotion must retag with `docker buildx imagetools create`: a rebuild or a re-push \
+         there publishes an artifact the smoke never executed"
+    );
+    assert!(
+        !promote.iter().any(|line| line.contains("docker/build-push-action")),
+        "the promotion must not build: a rebuild publishes bytes the smoke never ran"
+    );
+    assert!(
+        !promote.iter().any(|line| line.trim() == "push: true"),
+        "the promotion must not push a build: the smoked digest is already in the registry"
+    );
 }
 
 /// The behaviour the ordering fix must leave alone. Losing a trigger silently stops publishing the
-/// images; losing a platform silently ships an amd64-only image under a multi-arch tag.
+/// image; losing a platform silently ships an amd64-only image under a multi-arch tag.
 #[test]
 fn the_container_workflow_keeps_its_triggers_platforms_and_smoke_digests() {
     let workflow = repo_text(CONTAINER);
@@ -305,44 +304,37 @@ fn the_container_workflow_keeps_its_triggers_platforms_and_smoke_digests() {
     let triggers: Vec<&str> = workflow[..jobs_at].lines().collect();
     assert!(
         triggers.contains(&"  release:") && triggers.contains(&"    types: [published]"),
-        "the images must still publish on `release: published`"
+        "the image must still publish on `release: published`"
     );
     assert!(
         triggers.contains(&"  workflow_dispatch:"),
-        "the images must still be publishable by hand"
+        "the image must still be publishable by hand"
     );
 
-    for image in IMAGES {
-        let build = container_job(&workflow, image.build);
-        assert!(
-            build
-                .iter()
-                .any(|line| line.trim() == "platforms: linux/amd64,linux/arm64"),
-            "the {} build job must keep both platforms: a single-arch image under a multi-arch tag \
-             breaks every arm64 pull",
-            image.label
-        );
-        assert!(
-            build.iter().any(|line| line.trim() == "packages: write"),
-            "the {} build job must still be allowed to push to the registry",
-            image.label
-        );
+    let build = container_job(&workflow, BUILD);
+    assert!(
+        build
+            .iter()
+            .any(|line| line.trim() == "platforms: linux/amd64,linux/arm64"),
+        "the build job must keep both platforms: a single-arch image under a multi-arch tag breaks \
+         every arm64 pull"
+    );
+    assert!(
+        build.iter().any(|line| line.trim() == "packages: write"),
+        "the build job must still be allowed to push to the registry"
+    );
 
-        let smoke = container_job(&workflow, image.smoke);
-        let pulled = format!("@${{{{ needs.{}.outputs.digest }}}}", image.build);
-        assert!(
-            smoke.iter().any(|line| line.contains(&pulled)),
-            "the {} smoke must pull `{}`: a tag there smokes whatever the tag resolves to, not the \
-             artifact this run built",
-            image.label,
-            pulled
-        );
-        assert!(
-            container_needs(&smoke).iter().any(|need| *need == image.build),
-            "the {} smoke must need its build, or it pulls a digest from another run",
-            image.label
-        );
-    }
+    let smoke = container_job(&workflow, SMOKE);
+    let pulled = format!("@${{{{ needs.{BUILD}.outputs.digest }}}}");
+    assert!(
+        smoke.iter().any(|line| line.contains(&pulled)),
+        "the smoke must pull `{pulled}`: a tag there smokes whatever the tag resolves to, not the \
+         artifact this run built"
+    );
+    assert!(
+        container_needs(&smoke).iter().any(|need| *need == BUILD),
+        "the smoke must need its build, or it pulls a digest from another run"
+    );
 }
 
 /// The gate, stripped back off a rule: the `enable=` value as a whole, the same condition spliced after
@@ -361,7 +353,8 @@ fn strip_prerelease_gate(rule: &str) -> String {
 /// The workflow publishes on `release: published` with no prerelease filter, and it must keep doing so
 /// — a prerelease image is wanted. The discrimination therefore lives in each rule's `enable=`
 /// attribute, which `docker/metadata-action` evaluates per rule: a rule whose `enable` is false is not
-/// emitted. `{{version}}` stays unconditional because that is the one tag a prerelease must carry.
+/// emitted. `{{version}}` and `{{version}}-plugins` stay unconditional because those are the one tag
+/// each series must carry.
 ///
 /// Why `!github.event.release.prerelease` and not a release-event check: on `workflow_dispatch` and on
 /// a `main` push there is no release payload, so `github.event.release` is absent, an absent property
@@ -374,18 +367,15 @@ fn strip_prerelease_gate(rule: &str) -> String {
 fn a_prerelease_publishes_its_own_version_and_no_partial_floating_or_commit_tag() {
     let workflow = repo_text(CONTAINER);
     let promote = container_job(&workflow, RELEASE_TAG_JOB);
-    for image in IMAGES {
-        let rules = container_tag_rules(&container_step(&promote, image.promote_step));
-        let expected: Vec<String> = image.release_rules.iter().map(|rule| rule.to_string()).collect();
-        assert_eq!(
-            rules, expected,
-            "the {} promotion must declare exactly these tag rules: `{{{{version}}}}` with no gate, so \
-             the prerelease exists under its own version, and every other rule gated on the release's \
-             own flag, so no `{{{{major}}}}.{{{{minor}}}}`, `{{{{major}}}}`, `latest`, `plugins` or \
-             `sha-<commit>` tag is published for a prerelease",
-            image.label
-        );
-    }
+    let rules = container_tag_rules(&container_step(&promote, RELEASE_TAG_STEP));
+    let expected: Vec<String> = RELEASE_RULES.iter().map(|rule| rule.to_string()).collect();
+    assert_eq!(
+        rules, expected,
+        "the promotion must declare exactly these tag rules, both series in one step: `{{{{version}}}}` \
+         and `{{{{version}}}}-plugins` with no gate, so the prerelease exists under its own version, and \
+         every other rule gated on the release's own flag, so no `{{{{major}}}}.{{{{minor}}}}`, \
+         `{{{{major}}}}`, `latest`, `plugins` or `sha-<commit>` tag is published for a prerelease"
+    );
 }
 
 /// The preserve half of T7: a stable release keeps every tag it emitted before the gate, byte for byte.
@@ -397,19 +387,12 @@ fn a_prerelease_publishes_its_own_version_and_no_partial_floating_or_commit_tag(
 fn a_stable_release_still_emits_the_tag_set_it_emitted_before_the_prerelease_gate() {
     let workflow = repo_text(CONTAINER);
     let promote = container_job(&workflow, RELEASE_TAG_JOB);
-    for image in IMAGES {
-        let rules = container_tag_rules(&container_step(&promote, image.promote_step));
-        let stripped: Vec<String> = rules.iter().map(|rule| strip_prerelease_gate(rule)).collect();
-        let before: Vec<String> = image
-            .release_rules_before_gate
-            .iter()
-            .map(|rule| rule.to_string())
-            .collect();
-        assert_eq!(
-            stripped, before,
-            "a stable release must emit exactly the {} tags it emitted before T7; stripping the \
-             prerelease gate left {stripped:?}",
-            image.label
-        );
-    }
+    let rules = container_tag_rules(&container_step(&promote, RELEASE_TAG_STEP));
+    let stripped: Vec<String> = rules.iter().map(|rule| strip_prerelease_gate(rule)).collect();
+    let before: Vec<String> = RELEASE_RULES_BEFORE_GATE.iter().map(|rule| rule.to_string()).collect();
+    assert_eq!(
+        stripped, before,
+        "a stable release must emit exactly the tags it emitted before T7; stripping the prerelease \
+         gate left {stripped:?}"
+    );
 }

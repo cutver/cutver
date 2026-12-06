@@ -7,11 +7,16 @@ FROM rust:alpine AS builder
 
 RUN apk add --no-cache musl-dev
 
-# Cargo feature set for both builds below. Defaults to empty, so the standard
-# image is byte-for-byte unchanged. It is the knob CI uses to compile the
-# Extism/Wasmtime stack into this same stage, and it feeds phase 2's
-# plugin-enabled `:plugins` image (`--build-arg CUTVER_FEATURES="--features plugins"`).
-ARG CUTVER_FEATURES=""
+# Cargo feature set for both builds below. The default is the plugin-enabled build: the
+# image this repository publishes links the Extism/Wasmtime stack, so `cutver plugin`
+# works inside it and `:latest` and `:plugins` are the same image
+# (`.github/workflows/container.yml`).
+#
+# `CUTVER_FEATURES` stays as the explicit way to ask for something else: pass
+# `--build-arg CUTVER_FEATURES=` for the lean core (no WebAssembly runtime). No workflow in this
+# repository overrides it — a lean value would publish a binary without the runtime under both
+# `:latest` and `:plugins` — and `tests/container_build_inputs.rs` pins both halves.
+ARG CUTVER_FEATURES="--features plugins"
 
 WORKDIR /app
 

@@ -64,12 +64,11 @@ cargo install cutver --features plugins
 ## OCI Containers (Docker / Podman)
 
 ```bash
-# Lean image
 docker pull ghcr.io/cutver/cutver:latest
-
-# With plugin runtime
-docker pull ghcr.io/cutver/cutver:plugins
 ```
+
+There is one image, and it is the plugin-enabled build: the WebAssembly runtime is linked in, so
+`cutver plugin add/remove/list` works inside it and `:plugins` is that same image under its other name.
 
 The `:latest` tag follows `main` and stable release tags, so it can be ahead of the latest stable
 release; a prerelease image carries only its own version and moves neither `latest` nor a major tag, so

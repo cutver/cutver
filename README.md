@@ -125,7 +125,7 @@ build it carries. From source, `cargo install cutver` builds the lean core and
 | Windows (Scoop) | `scoop install cutver` |
 | macOS / Linux (Homebrew) | `brew install Row0902/tap/cutver` |
 | Rust (Cargo) | `cargo install cutver --features plugins` |
-| Containers | `docker pull ghcr.io/cutver/cutver:plugins` |
+| Containers | `docker pull ghcr.io/cutver/cutver:latest` (the plugin build; `:plugins` is the same image) |
 
 The [Installation Guide](docs/guides/installation.md) covers every package manager, the release archives, the bucket
 and tap setup, and how to verify an install. Once it is installed, `cutver init` discovers your manifests and

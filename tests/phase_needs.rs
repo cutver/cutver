@@ -138,8 +138,12 @@ fn first_need_key_order(raw: &str) -> Vec<&'static str> {
 fn doctor_json_reports_every_declared_need_in_the_documented_order() {
     let guard = fixture(
         "needs-doctor-json",
+        // A need this test can prove unmet must not name a variable the host may export. Naming the
+        // real publish token made the assertion depend on the environment: on a machine that exports
+        // `CARGO_REGISTRY_TOKEN` — which is the machine that runs a release — the status is `applied`
+        // and the test fails, so the preflight of that very release could not pass.
         r#"[needs.publish]
-env = ["CARGO_REGISTRY_TOKEN", "CUTVER_TEST_SET_NEED_TOKEN"]
+env = ["CUTVER_TEST_UNSET_NEED_TOKEN", "CUTVER_TEST_SET_NEED_TOKEN"]
 path = ["secrets/publish-token.txt"]
 
 [needs.bump]
@@ -167,7 +171,7 @@ env = ["CUTVER_TEST_BLANK_NEED_TOKEN"]
         needs_of(&document),
         &vec![
             serde_json::json!({"phase": "bump", "kind": "env", "name": BLANK_NEED, "status": "unmet"}),
-            serde_json::json!({"phase": "publish", "kind": "env", "name": "CARGO_REGISTRY_TOKEN", "status": "unmet"}),
+            serde_json::json!({"phase": "publish", "kind": "env", "name": "CUTVER_TEST_UNSET_NEED_TOKEN", "status": "unmet"}),
             serde_json::json!({"phase": "publish", "kind": "env", "name": SET_NEED, "status": "applied"}),
             serde_json::json!({"phase": "publish", "kind": "path", "name": "secrets/publish-token.txt", "status": "applied"}),
         ],

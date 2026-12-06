@@ -145,3 +145,16 @@ other notes file is; this section is the reviewed text it must carry.
   `odd/tasks/plugin-distribution-variants.md` — the document that recorded Decision A and the tap and
   bucket plan — gained a supersession banner, because a future session reading it as a live plan would
   reinstate exactly what this change removes.
+- **L10 (CI).** PR **#467** (`feat(release)!: stop publishing the lean archive`, branch
+  `chore/retire-lean-artifact`, head `c5a0439`) is green on run **47594265361**: `CI gate`,
+  `Exactly one type label`, `Publish dry-run`, and all five test legs, `mergeStateStatus: CLEAN`. The
+  gate step this host cannot run (`clippy --target x86_64-unknown-linux-gnu --features plugins`) is
+  exercised natively by the `Test with plugins feature (ubuntu-latest)` leg on that triple, and the PR
+  body now says that instead of claiming `CI gate` runs the cross variant.
+- **L11 (`cutver/skills`, authorized by the maintainer).** `skills/cutver-install/SKILL.md` in
+  `D:/development/workspaces/skills` offered the lean archive as an install choice; committed as
+  `0495b4c` with one published build and the lean core from source. **Not pushed** (publishing that
+  repository is the maintainer's decision), and therefore `skills-lock.json`'s `computedHash` for
+  `cutver-install` is stale: repinning runs through the external installer, never by hand, and the
+  installer resolves `cutver/skills` from GitHub — so the repin waits for `0495b4c` to reach the
+  remote.

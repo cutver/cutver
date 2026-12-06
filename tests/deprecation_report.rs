@@ -1,9 +1,12 @@
-//! The deprecation channel as data (#272, v1.0 block 2 of #346).
+//! The deprecation channel as data at 1.0.0 (#272, v1.0 block 2 of #346).
 //!
-//! `tests/config_deprecations.rs` owns the channel that reaches a reader: the sentence, the CI
-//! annotation, the exit code that does not move. This file owns the second half of the same
-//! obligation — what a machine that never reads stderr can act on, and the two surfaces
-//! `CONTRACT.md` names as migration warnings.
+//! `tests/config_deprecations.rs` owns what a reader sees: the refusal each removed spelling gets, the
+//! exit code, the two output streams. This file owns the half a machine reads — the `warnings` array
+//! `doctor --json` carries — and the two surfaces `CONTRACT.md` names as migration warnings.
+//!
+//! The channel is empty in 1.0.0 and it still has to behave like a channel: an array, never a missing
+//! key, in the same place, with `schemaVersion` unmoved. A machine that branches on `warnings` keeps
+//! working across the removal, and a document with nothing to warn about still says so explicitly.
 
 mod common;
 
@@ -14,11 +17,10 @@ use std::process::Output;
 use common::cutver_command;
 use tempfile::TempDir;
 
-const SOURCE_MESSAGE: &str = "[version].source is deprecated, use current_source; it will be removed in 1.0.0";
-
 const PACKAGE_JSON: &str = "{\n  \"name\": \"report\",\n  \"version\": \"1.2.3\"\n}\n";
 
-const DEPRECATED: &str = r#"[version]
+/// The removed `[version] source` spelling: the loader refuses it, so no document reaches the channel.
+const REMOVED_SOURCE: &str = r#"[version]
 source = "package.json"
 
 [[manifest]]
@@ -58,10 +60,10 @@ fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).to_string()
 }
 
-/// A machine run keeps the human sentence off stdout, and carries it where the contract says.
+/// An empty table is still a channel: the key exists, it is an array, and the schema does not move.
 #[test]
-fn a_machine_run_carries_the_deprecation_as_data_and_keeps_stdout_clean() {
-    let dir = workspace(DEPRECATED);
+fn doctor_json_carries_an_empty_warnings_array_and_the_schema_version_does_not_move() {
+    let dir = workspace(CANONICAL);
 
     let output = plain(dir.path(), &["doctor", "--json"]);
 
@@ -71,48 +73,47 @@ fn a_machine_run_carries_the_deprecation_as_data_and_keeps_stdout_clean() {
     assert_eq!(document["schemaVersion"], 1, "the version does not move: {stdout}");
     assert_eq!(
         document["warnings"],
-        serde_json::json!([SOURCE_MESSAGE]),
-        "the deprecation must travel as data naming both spellings; stdout: {stdout}"
+        serde_json::json!([]),
+        "a channel with nothing to report is an empty array, never a missing key: {stdout}"
     );
     assert!(
         !stdout.contains("warning: "),
         "the human sentence stays on stderr; stdout: {stdout}"
     );
-    assert!(
-        stderr_of(&output).contains(&format!("warning: {SOURCE_MESSAGE}")),
-        "the human line is emitted either way; stderr: {}",
-        stderr_of(&output)
-    );
 }
 
-/// Nothing degenerate: a canonical document reports an empty array, never a missing key.
+/// The other half of the same claim: a document that does not load has nothing to warn about, so the
+/// machine channel reports the failure alone and stdout carries no payload at all.
 #[test]
-fn a_canonical_document_reports_an_empty_array_and_warns_nothing() {
-    let dir = workspace(CANONICAL);
+fn a_refused_document_reports_the_failure_and_no_warnings() {
+    let dir = workspace(REMOVED_SOURCE);
 
     let output = plain(dir.path(), &["doctor", "--json"]);
 
-    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
+    assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr_of(&output));
     assert!(
-        !stderr_of(&output).contains("deprecated"),
-        "stderr: {}",
-        stderr_of(&output)
-    );
-    let document: serde_json::Value = serde_json::from_str(&stdout_of(&output)).expect("one JSON object on stdout");
-    assert_eq!(
-        document["warnings"],
-        serde_json::json!([]),
-        "an absent warning is an empty array; stdout: {}",
+        stdout_of(&output).is_empty(),
+        "a refused load renders no document; stdout: {}",
         stdout_of(&output)
+    );
+    let stderr = stderr_of(&output);
+    assert!(
+        stderr.contains("unknown configuration key 'source' in [version] table in cutver.toml"),
+        "the failure names the removed spelling and its table; stderr: {stderr}"
+    );
+    assert!(
+        !stderr.contains("warning:") && !stderr.contains("\"warnings\""),
+        "a refused document carries no deprecation data; stderr: {stderr}"
     );
 }
 
-/// A deprecation is not a failure: drift still reports `ok: false` and exit `2`.
+/// A warning is not drift, and the removal changed neither: drift is still `ok: false` and exit `2`,
+/// and the channel it reports alongside is empty rather than absent.
 #[test]
-fn a_deprecation_does_not_move_the_drift_exit_code() {
+fn drift_is_still_the_only_reason_the_exit_code_is_two() {
     let dir = workspace(
         r#"[version]
-source = "package.json"
+current_source = "package.json"
 
 [[manifest]]
 path = "package.json"
@@ -135,43 +136,24 @@ kind = "cargo-package"
     assert_eq!(
         output.status.code(),
         Some(2),
-        "drift is the outcome, the deprecation is not; stderr: {}",
+        "drift is the outcome; stderr: {}",
         stderr_of(&output)
     );
     let document: serde_json::Value = serde_json::from_str(&stdout_of(&output)).expect("one JSON object on stdout");
     assert_eq!(document["ok"], false, "stdout: {}", stdout_of(&output));
     assert_eq!(
         document["warnings"],
-        serde_json::json!([SOURCE_MESSAGE]),
-        "stdout: {}",
+        serde_json::json!([]),
+        "drift is not a deprecation: {}",
         stdout_of(&output)
     );
 }
 
-/// `CONTRACT.md` names `cutver init --update` as the second migration-warning surface.
+/// `CONTRACT.md` names `cutver init --update` as the second migration-warning surface. It still runs,
+/// still finds nothing to add, and warns about nothing, because there is nothing left to migrate.
 #[test]
-fn init_update_names_both_spellings_for_a_deprecated_key() {
-    let dir = workspace(DEPRECATED);
-
-    let output = plain(dir.path(), &["init", "--update"]);
-
-    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
-    assert!(
-        stderr_of(&output).contains(&format!("warning: {SOURCE_MESSAGE}")),
-        "stderr: {}",
-        stderr_of(&output)
-    );
-    assert!(
-        !stdout_of(&output).contains("deprecated"),
-        "stdout: {}",
-        stdout_of(&output)
-    );
-}
-
-/// The warning is not a one-shot: an update with nothing to add still reports the rename.
-#[test]
-fn init_update_warns_when_there_is_nothing_to_update() {
-    let dir = workspace(DEPRECATED);
+fn init_update_reports_nothing_to_migrate_and_warns_nothing() {
+    let dir = workspace(CANONICAL);
 
     let output = plain(dir.path(), &["init", "--update"]);
 
@@ -181,13 +163,40 @@ fn init_update_warns_when_there_is_nothing_to_update() {
         "the fixture has no new manifest to add; stdout: {}",
         stdout_of(&output)
     );
-    assert_eq!(
+    assert!(
+        !stderr_of(&output).contains("warning:"),
+        "an empty table warns about nothing; stderr: {}",
         stderr_of(&output)
-            .lines()
-            .filter(|line| *line == format!("warning: {SOURCE_MESSAGE}"))
-            .count(),
-        1,
+    );
+}
+
+/// And the same surface on a document it cannot load: `init --update` parses with `toml_edit` and
+/// appends a manifest — it has never loaded the schema — so it neither refuses the removed spelling nor
+/// claims it is deprecated, which is the half the removal did change. The refusal arrives on the next
+/// load, which is where the removal is enforced.
+#[test]
+fn init_update_reports_no_deprecation_and_refuses_nothing() {
+    let dir = workspace(REMOVED_SOURCE);
+
+    let output = plain(dir.path(), &["init", "--update"]);
+
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
+    let stderr = stderr_of(&output);
+    assert!(
+        !stderr.contains("warning:"),
+        "an empty table cannot claim a removed spelling is deprecated; stderr: {stderr}"
+    );
+    assert!(
+        !stderr.contains("::warning::"),
+        "nor can it reach a runner as an annotation; stderr: {stderr}"
+    );
+
+    // What the removal did move is the surface that answers about the document: the loader refuses it.
+    let doctor = plain(dir.path(), &["doctor"]);
+    assert_eq!(doctor.status.code(), Some(1), "stderr: {}", stderr_of(&doctor));
+    assert!(
+        stderr_of(&doctor).contains("unknown configuration key 'source' in [version] table in cutver.toml"),
         "stderr: {}",
-        stderr_of(&output)
+        stderr_of(&doctor)
     );
 }

@@ -89,42 +89,46 @@ or its `permissions` sub-table is rejected the same way. `[needs]` is closed twi
 `bump`, `push` and `publish` are phases, and each phase accepts only `env` and `path`, so a typo in
 either position is an error naming the spelling rather than a table nothing reads.
 
-### Deprecated Keys
+### Removed in 1.0.0
 
-Six spellings still parse but are deprecated. Each one keeps working, and each one warns on stderr in
-exactly one sentence naming the spelling and the release that removes it. Two kinds exist, and the
-sentence tells them apart: a rename names the replacement to write instead, and an accepted-and-ignored
-spelling names why nothing happens, because no replacement exists.
+Six deprecated spellings were removed in 1.0.0, three releases after they shipped deprecated in
+v0.22.0. They no longer load, and nothing about them warns: the loader refuses the document as an
+unknown key — naming the spelling and the table it lives in — before anything else is read, so every
+command that loads `cutver.toml` fails until the file is updated.
 
-Renamed:
-
-| Deprecated | Replacement | Removed in |
-| :--- | :--- | :--- |
-| `[version] source` | `current_source` | 1.0.0 |
-| `[[manifest]] kind = "toml"` | `kind = "cargo-package"` | 1.0.0 |
-| `[[manifest]] kind = "pyproject-toml"` | `kind = "pyproject"` | 1.0.0 |
-
-Accepted and ignored: the host parses them and reads neither (ADR-0006 rule 4's honesty pass).
-
-| Deprecated | Why it does nothing | Removed in |
-| :--- | :--- | :--- |
-| `[project] name` | The changelog's project name comes from the repository name. | 1.0.0 |
-| `[version] strategy = "manual"` | The bump level comes from the command line. | 1.0.0 |
-| `[version] strategy = "conventional"` | The bump level comes from the command line. | 1.0.0 |
-
-`"plugin"` is the one `strategy` value release code reads, so it is not deprecated and does not warn.
+| Removed | What an upgrading file must do |
+| :--- | :--- |
+| `[version] source` | Write `current_source` instead: the same key under the name it always meant. |
+| `[[manifest]] kind = "toml"` | Write `kind = "cargo-package"`. |
+| `[[manifest]] kind = "pyproject-toml"` | Write `kind = "pyproject"`. |
+| `[project] name` | Delete the line. The changelog's project name comes from the repository name (`crates/cutver-core/src/changelog/context/assemble.rs:195`), so no key replaces it. |
+| `[project]` | Delete the table too: `name` was its only key, and `[project]` is not a table of `cutver.toml` any more. |
+| `[version] strategy = "manual"` and `"conventional"` | Nothing, if the value is only there to be explicit: `strategy` is still a key and both values are still accepted (see below). |
 
 ```text
-warning: [version].source is deprecated, use current_source; it will be removed in 1.0.0
-warning: [project].name is accepted and has no effect (the project name comes from the repository); it will be removed in 1.0.0
+Error loading config: unknown configuration key 'source' in [version] table in cutver.toml
+Error loading config: unknown configuration key 'name' in [project] table in cutver.toml
+Error loading config: unknown top-level key 'project' in cutver.toml
+Error loading config: failed to parse config file: TOML parse error at line 4, column 1
+  |
+4 | [[manifest]]
+  | ^^^^^^^^^^^^
+unknown variant `toml`, expected one of `json`, `cargo-package`, `gradle`, `regex`, `pyproject`, `plugin`, `template`
 ```
 
-The warning goes to stderr, never stdout, so `--json` stays parseable; under a detected CI the same
-sentence is also a `::warning::` annotation, and the exit code never changes. `cutver doctor --json`
-carries the same sentences in its `warnings` array, and `cutver init --update` prints them, which are
-the two migration surfaces [the contract](../../CONTRACT.md#2-configuration-backward-compatibility)
-names. A key that was never valid is not deprecated: it still fails closed (see above), so a typo
-never hides behind a warning.
+`strategy` survived the removal because it is a **key**, and the two rows that named its values were not:
+`"plugin"` is the one value release code reads (`crates/cutver-core/src/bump/plan/resolve.rs:134`), so
+declaring it routes version computation to a `versioning.v1` plugin. `"manual"` and `"conventional"` are
+still accepted, still do nothing — the bump level comes from the command line — and, now that the rows
+that named them are gone, they no longer warn.
+
+**The channel stays, empty.** Nothing is deprecated in 1.0.0, so nothing warns: `cutver doctor --json`
+still carries `warnings`, as an empty array, and stderr carries no `warning:` line and no `::warning::`
+annotation. The channel is kept for the next rename, because Pillar IV.2 of [the
+contract](../../CONTRACT.md#2-configuration-backward-compatibility) requires a deprecation to say what
+replaces it and which release removes it, and a 1.0.0 carrying a row for a spelling it does not remove
+would be the same false sentence in the other direction. A key that was never valid is not deprecated
+either: it fails closed with the same sentence (see above), so a typo never hides behind a warning.
 
 ---
 
@@ -155,7 +159,6 @@ scraping the dashboard.
 The tables are indexed here and specified in the [configuration tables reference](configuration-tables.md), which is canonical for every key, its type and its default:
 
 - [`[version]`](configuration-tables.md#version): where the current version is read, and the versioning plugin that computes it.
-- [`[project]`](configuration-tables.md#project): the one key it accepts, and why it has no effect.
 - [`[[manifest]]`](configuration-tables.md#manifest): every file a release edits, and how each format is parsed.
 - [`[[artifact]]`](configuration-tables.md#artifact): the files a release must produce before the tag.
 - [`[gates]`](configuration-tables.md#gates): the attestation channel and the gates `publish` requires.

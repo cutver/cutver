@@ -297,8 +297,7 @@ impl Probe {
         std::fs::write(root.join("CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n").expect("write changelog");
 
         let config_text = format!(
-            "[project]\nname = \"probe\"\n\n\
-             [[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n\
+            "[[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n\
              [changelog]\npath = \"CHANGELOG.md\"\n\n\
              [plugins.sandbox-probe]\nruntime = \"wasm\"\nsource = \"{wasm_path}\"\n\
              capabilities = [\"changelog.v1\"]\nevents = []\n\n\

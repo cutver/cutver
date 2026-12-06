@@ -243,9 +243,9 @@ fn both_sides_agree(fixture: &str, cutver_toml: &str) -> String {
 }
 
 /// S1/S2 (#410): the `primary` `init --update` reports and the source the loader actually uses are two
-/// copies of one ordering rule — `[version] current_source` (or its deprecated alias `source`), then
-/// the manifest flagged `primary = true`, then the first manifest that is not a template sink — and
-/// they must name the same manifest for every configuration that loads.
+/// copies of one ordering rule — `[version] current_source`, then the manifest flagged `primary = true`,
+/// then the first manifest that is not a template sink — and they must name the same manifest for every
+/// configuration that loads.
 ///
 /// This test catches that rule moving on one side only, in either direction: if `primary_source`
 /// (`config_gen.rs`) or `deduce_current_source` (`crates/cutver-core/src/config/validation.rs`) changes its order, which
@@ -287,24 +287,6 @@ field = "version"
 "#,
     );
     assert_eq!(declared, "Cargo.toml");
-
-    // The deprecated `[version] source` alias selects the same manifest `current_source` would.
-    let declared = both_sides_agree(
-        "scaffold-agree-alias",
-        r#"[version]
-source = "package.json"
-
-[[manifest]]
-path = "Cargo.toml"
-kind = "cargo-package"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-"#,
-    );
-    assert_eq!(declared, "package.json");
 
     // `primary = true` on a manifest that is not declared first wins over declaration order.
     let declared = both_sides_agree(

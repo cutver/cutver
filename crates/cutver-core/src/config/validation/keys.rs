@@ -4,8 +4,11 @@
 //! (`tests/source_line_budget.rs`): the ratchet allows it to shrink, never to grow.
 
 /// Accepted top-level keys of `cutver.toml`.
+///
+/// `project` is deliberately absent: 1.0.0 removed the table, whose only key was parsed and read by
+/// nothing (`docs/reference/configuration.md` § "Removed in 1.0.0"). A document that declares it is
+/// refused as an unknown key rather than accepted and ignored.
 pub(super) const ROOT_KEYS: &[&str] = &[
-    "project",
     "version",
     "manifest",
     "artifact",
@@ -19,8 +22,7 @@ pub(super) const ROOT_KEYS: &[&str] = &[
     "gates",
     "needs",
 ];
-pub(super) const PROJECT_KEYS: &[&str] = &["name"];
-pub(super) const VERSION_KEYS: &[&str] = &["current_source", "source", "strategy", "plugin"];
+pub(super) const VERSION_KEYS: &[&str] = &["current_source", "strategy", "plugin"];
 /// Union of every `ManifestKind` variant's keys. The flattened enum owns these,
 /// so the schema pass cannot know which kind a given table declares without
 /// duplicating serde's tag dispatch; the union keeps every valid key accepted.

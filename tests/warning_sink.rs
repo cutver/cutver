@@ -9,27 +9,31 @@
 //! - one sink reports the same sentence once, however many times it is asked — which is what keeps a
 //!   single command that loads its configuration twice warning once.
 //!
-//! `tests/config_deprecations.rs` owns the rendered channel (the `warning: …` line, the CI
-//! annotation, the exit code that does not move); this file owns the rule underneath it.
-
-mod common;
+//! `tests/config_deprecations.rs` owns the rendered channel (the refusal each removed spelling gets,
+//! the exit code that does not move); this file owns the rule underneath it.
+//!
+//! The row is built here rather than read from `DEPRECATIONS`, which 1.0.0 emptied: the rule is about
+//! sentences, not about which sentences the table happens to carry, so a literal keeps both tests
+//! meaningful while the channel has no row.
 
 use std::cell::RefCell;
-use std::fs;
 use std::rc::Rc;
 
-use common::cutver_command;
-use cutver::config::{DEPRECATIONS, Deprecation};
+use cutver::config::{Deprecation, DeprecationKind};
 use cutver::warnings::WarningSink;
-use tempfile::TempDir;
 
-/// The `[version].source` rename: one real table row, so the sentences under test are the shipped
-/// ones instead of a fixture that could drift from the table.
+/// One deprecation the sink can report: the `[version].source` rename, spelled as the table carried it
+/// until 1.0.0 — one real sentence, so what is under test is the shipped text and not a placeholder.
 fn row() -> &'static Deprecation {
-    DEPRECATIONS
-        .iter()
-        .find(|row| row.spelling == "source")
-        .expect("the `[version].source` rename is part of the deprecation table")
+    static ROW: Deprecation = Deprecation {
+        surface: "[version]",
+        spelling: "source",
+        kind: DeprecationKind::Renamed {
+            canonical: "current_source",
+        },
+        removal: "1.0.0",
+    };
+    &ROW
 }
 
 /// One invocation's sink, and the sentences it decided to report.
@@ -81,37 +85,6 @@ fn one_sink_reports_the_same_sentence_once() {
     );
 }
 
-/// The invocation scope the CLI gives it: `changelog latest` loads `cutver.toml` twice — once to
-/// resolve the changelog path and once for the read itself — and a per-load sink would warn twice
-/// about the same spelling. The process is the wrong scope, but so is the load: the run is.
-#[test]
-fn one_command_that_loads_its_configuration_twice_warns_once() {
-    let dir = TempDir::new().expect("a temporary workspace");
-    fs::write(
-        dir.path().join("cutver.toml"),
-        "[version]\nsource = \"package.json\"\n\n[[manifest]]\npath = \"package.json\"\nkind = \"json\"\nfield = \"version\"\n\n[changelog]\npath = \"CHANGELOG.md\"\n",
-    )
-    .expect("writing cutver.toml");
-    fs::write(dir.path().join("package.json"), "{\n  \"version\": \"1.2.3\"\n}\n").expect("writing package.json");
-    fs::write(
-        dir.path().join("CHANGELOG.md"),
-        "# Changelog\n\n## [1.2.3] - 2026-01-01\n\n- Released\n",
-    )
-    .expect("writing CHANGELOG.md");
-
-    let output = cutver_command(dir.path())
-        .args(["changelog", "latest"])
-        .output()
-        .expect("failed to execute the cutver binary");
-
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
-    assert_eq!(
-        stderr
-            .lines()
-            .filter(|line| *line == format!("warning: {}", row().message()))
-            .count(),
-        1,
-        "one run warns once, however many times it reads the document; stderr: {stderr}"
-    );
-}
+// The binary-driven half of this rule — one command that loads its configuration twice warns once — has
+// no row to warn about since 1.0.0 emptied the table: a document with a removed spelling is refused
+// before a sink is ever reached. Deduplication stays pinned at sink level, above.

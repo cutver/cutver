@@ -1,6 +1,9 @@
 //! The plan document's shape: the reserved per-package entry and the serializers that keep the
 //! object's keys and their order the contract (#326 S2).
 //!
+//! The entries the document is built from — the changelog, the manifests and the phases — live here
+//! too, so the module that assembles them stays inside the same budget (#288 added a field to it).
+//!
 //! A sibling file so every module under `crates/cutver-core/src/bump/plan/` stays inside the module
 //! budget; the document itself is still assembled by [`super::ReleasePlan`].
 
@@ -42,6 +45,31 @@ pub(super) fn relative(path: &str, root: &Path) -> String {
 
 pub(super) fn serialize_version<S: Serializer>(version: &Version, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.collect_str(version)
+}
+
+/// The changelog a release updates, as the document reports it.
+#[derive(Debug, Serialize)]
+pub struct PlanChangelog {
+    pub path: String,
+    /// The version the entry the run prepends carries.
+    pub prepends: String,
+}
+
+/// One manifest the release rewrites.
+#[derive(Debug, Serialize)]
+pub struct PlanManifest {
+    pub path: String,
+    pub from: String,
+    pub to: String,
+}
+
+/// One step of the release, in the order the run performs it.
+#[derive(Debug, Serialize)]
+pub struct PlanPhase {
+    pub name: String,
+    /// Whether reaching this phase writes to the workspace, the repository or a remote.
+    pub mutates: bool,
+    pub steps: Vec<String>,
 }
 
 /// The document's `preflight` entries: the name and command a consumer schedules, and whether the

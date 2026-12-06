@@ -10,7 +10,7 @@
 
 mod common;
 
-use common::{FixtureGuard, load_config, write_fixture};
+use common::{FixtureGuard, RELEASE_DATE, load_config, write_fixture};
 use cutver::bump::plan::{
     PackagePlan, PlanArtifact, PlanChangelog, PlanGate, PlanManifest, PlanPhase, ReleasePlan, read_only,
 };
@@ -26,7 +26,7 @@ fn fixture_plan(name: &str) -> ReleasePlan {
     let guard = FixtureGuard::new(name);
     write_fixture(&guard, "");
     let config = load_config(guard.fixture());
-    read_only(&config, BumpLevel::Patch, &[], false, None).expect("a read-only plan over a clean fixture")
+    read_only(&config, BumpLevel::Patch, &[], false, None, RELEASE_DATE).expect("a read-only plan over a clean fixture")
 }
 
 #[test]
@@ -50,6 +50,12 @@ fn an_out_of_tree_consumer_reads_the_plan_as_data() {
     assert!(
         plan.notes.contains("1.2.4"),
         "the plan carries the rendered entry: {}",
+        plan.notes
+    );
+    assert!(
+        plan.notes.starts_with(&format!("## [v1.2.4] - {RELEASE_DATE}\n")),
+        "the entry a plan previews is headed by the date the invocation supplied, \
+         exactly as the bump that writes it: {}",
         plan.notes
     );
     assert!(!plan.manifests.is_empty(), "the declared manifests are reported");

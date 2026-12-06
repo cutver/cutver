@@ -20,6 +20,11 @@ pub enum Error {
     },
     #[error("no release section found in changelog '{path}'")]
     NoReleaseSection { path: String },
+    /// A release heading is the anchor the host reads back (`## [version] - date`). An update that
+    /// was handed no date refuses, instead of writing an anchor with a dangling dash that no
+    /// later lookup can date.
+    #[error("a release heading needs a release date, and none was supplied")]
+    MissingReleaseDate,
     #[error("version '{version}' not found in changelog '{path}'")]
     VersionNotFound { version: String, path: String },
     #[error("failed to render changelog template: {detail}")]

@@ -158,6 +158,7 @@ pub fn run(args: Cli) -> i32 {
                     require_gate: required,
                     dry_run,
                     resume,
+                    release_date: super::release_date(),
                 },
                 json,
             )

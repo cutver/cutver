@@ -330,7 +330,7 @@ pub fn build_context_auto(
     version: &str,
     tag_prefix: &str,
     previous_tag: Option<&str>,
-    date: Option<&str>,
+    date: &str,
     repository: Option<String>,
     commits: &[ConventionalCommit],
     contributors: Vec<String>,
@@ -346,15 +346,13 @@ pub fn build_context_auto(
         format!("{tag_prefix}{version}")
     };
     let previous_version = previous_tag.map(|pt| pt.strip_prefix(tag_prefix).unwrap_or(pt));
-    let today = crate::changelog::format_date(std::time::SystemTime::now());
-    let date_str = date.unwrap_or(&today);
 
     build_context_with_filter(
         clean_version,
         previous_version,
         &tag,
         previous_tag,
-        date_str,
+        date,
         repository,
         commits,
         contributors,

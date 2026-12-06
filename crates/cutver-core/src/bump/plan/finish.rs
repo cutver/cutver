@@ -30,6 +30,7 @@ impl ReleasePlan {
             current: &self.current_version,
             next: &self.next_version,
             tag: &self.tag,
+            release_date: &self.release_date,
             auto_commits: self.auto_commits.take(),
             dry_run: !request.mode.writes_changelog(),
             first_release: self.first_release,

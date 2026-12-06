@@ -314,6 +314,7 @@ fn a_planned_publish_command_serializes_through_the_result_a_dry_run_returns() {
         require_gate: Vec::new(),
         dry_run: true,
         resume: false,
+        release_date: common::RELEASE_DATE.to_string(),
     };
     let summary = run_publish(&loaded, &request).expect("a dry-run publish over a clean fixture");
 

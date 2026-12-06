@@ -1,3 +1,4 @@
+use crate::changelog::ReleaseContext;
 use crate::changelog::build_context;
 use crate::changelog::context::InterpolationContext;
 use crate::changelog::render::body::{render_body, render_body_with_context};
@@ -64,7 +65,7 @@ fn test_render_body_template_mode() {
         ..Default::default()
     };
     let commits = vec![ConventionalCommit::parse("feat: something").unwrap()];
-    let body = render_body(&config, &commits, None).unwrap();
+    let body = render_body(&config, &commits, &ReleaseContext::default()).unwrap();
     assert_eq!(body, "Static release notes template.");
 }
 
@@ -87,7 +88,7 @@ fn test_render_body_inline_template() {
         true,
         "Maintenance and updates.",
     );
-    let body = render_body(&config, &commits, Some(&ctx)).unwrap();
+    let body = render_body(&config, &commits, &ctx).unwrap();
     assert!(body.starts_with("Version 1.0.0"));
     assert!(body.contains("- new cool thing"));
 }
@@ -129,7 +130,7 @@ fn test_render_body_conventional_groups() {
         ConventionalCommit::parse("custom: something else").unwrap(),
         ConventionalCommit::parse("feat!: breaking change").unwrap(),
     ];
-    let body = render_body(&config, &commits, None).unwrap();
+    let body = render_body(&config, &commits, &ReleaseContext::default()).unwrap();
     let expected = "\
 ### ⚠️ Breaking Changes
 - breaking change
@@ -168,7 +169,7 @@ fn test_render_body_scopes() {
         include_scopes: true,
         ..Default::default()
     };
-    let body_with_scopes = render_body(&config_with_scopes, &commits, None).unwrap();
+    let body_with_scopes = render_body(&config_with_scopes, &commits, &ReleaseContext::default()).unwrap();
     assert!(body_with_scopes.contains("- **core**: parser rewrite"));
     assert!(body_with_scopes.contains("- general fix"));
 
@@ -176,7 +177,7 @@ fn test_render_body_scopes() {
         include_scopes: false,
         ..Default::default()
     };
-    let body_without_scopes = render_body(&config_without_scopes, &commits, None).unwrap();
+    let body_without_scopes = render_body(&config_without_scopes, &commits, &ReleaseContext::default()).unwrap();
     assert!(body_without_scopes.contains("- parser rewrite"));
     assert!(!body_without_scopes.contains("**core**"));
 }
@@ -187,7 +188,7 @@ fn test_render_body_fallback_when_empty() {
         fallback_entry: "Custom fallback notes.".into(),
         ..Default::default()
     };
-    let body = render_body(&config, &[], None).unwrap();
+    let body = render_body(&config, &[], &ReleaseContext::default()).unwrap();
     assert_eq!(body, "- Custom fallback notes.");
 }
 
@@ -404,7 +405,7 @@ fn test_render_body_with_plugin_mock() {
     );
 
     // 1. Explicit plugin name
-    let body = render_body_with_plugin(&changelog_cfg, &commits, Some(&ctx), Some(&manager)).unwrap();
+    let body = render_body_with_plugin(&changelog_cfg, &commits, &ctx, Some(&manager)).unwrap();
     assert_eq!(body, "### Custom Notes\n* Handled by mock plugin");
 
     // 2. Automatic plugin resolution
@@ -413,11 +414,11 @@ fn test_render_body_with_plugin_mock() {
         plugin: None,
         ..Default::default()
     };
-    let body_auto = render_body_with_plugin(&changelog_auto_cfg, &commits, Some(&ctx), Some(&manager)).unwrap();
+    let body_auto = render_body_with_plugin(&changelog_auto_cfg, &commits, &ctx, Some(&manager)).unwrap();
     assert_eq!(body_auto, "### Custom Notes\n* Handled by mock plugin");
 
     // 3. Missing plugin manager returns Error::PluginManagerRequired
-    let err = render_body_with_plugin(&changelog_cfg, &commits, Some(&ctx), None).unwrap_err();
+    let err = render_body_with_plugin(&changelog_cfg, &commits, &ctx, None).unwrap_err();
     assert!(matches!(err, crate::changelog::Error::PluginManagerRequired));
 }
 
@@ -439,7 +440,7 @@ fn test_render_new_contributors_disabled_by_default() {
         changelog_config: &config,
     });
 
-    let body = render_body(&config, &commits, Some(&ctx)).unwrap();
+    let body = render_body(&config, &commits, &ctx).unwrap();
     assert_eq!(body, "### Features\n- shiny feature");
     assert!(!body.contains("New Contributors"));
 }
@@ -465,7 +466,7 @@ fn test_render_new_contributors_enabled() {
         changelog_config: &config,
     });
 
-    let body = render_body(&config, &commits, Some(&ctx)).unwrap();
+    let body = render_body(&config, &commits, &ctx).unwrap();
     assert!(body.starts_with("### Features\n- shiny feature\n\n### New Contributors\n"));
     assert!(body.contains("- @octocat"));
     assert!(body.contains("- Jane Doe"));
@@ -492,7 +493,7 @@ fn test_render_new_contributors_empty_list_omitted() {
         changelog_config: &config,
     });
 
-    let body = render_body(&config, &commits, Some(&ctx)).unwrap();
+    let body = render_body(&config, &commits, &ctx).unwrap();
     assert_eq!(body, "### Bug Fixes\n- small fix");
     assert!(!body.contains("New Contributors"));
 }

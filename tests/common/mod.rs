@@ -79,6 +79,13 @@ impl FixtureGuard {
     }
 }
 
+/// The release date every suite hands the bump pipeline (#288 S3).
+///
+/// A fixed value, deliberately not a second `SystemTime::now()`: the engine stamps the date it is
+/// given, so a date assertion is equality against this constant. A regression that stamps the wall
+/// clock fails it even though the bytes still look like a date.
+pub const RELEASE_DATE: &str = "2031-07-04";
+
 pub fn git_available() -> bool {
     Command::new("git")
         .args(["--version"])
@@ -257,28 +264,33 @@ pub fn assert_versions_at_123(fixture: &Fixture) {
     assert!(gradle.contains("versionName \"1.2.3\"") && gradle.contains("versionCode 42"));
 }
 
-pub fn assert_bumped(fixture: &Fixture) {
+pub fn assert_bumped(fixture: &Fixture, release_date: &str) {
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
     assert!(fixture.read("Cargo.toml").contains("version = \"1.3.0\""));
     let gradle = fixture.read("android/build.gradle.kts");
     assert!(gradle.contains("versionName \"1.3.0\"") && gradle.contains("versionCode 43"));
     let changelog = fixture.read("CHANGELOG.md");
-    assert_release_heading(&changelog, "v1.3.0");
+    assert_release_heading(&changelog, "v1.3.0", release_date);
 }
 
-/// Assert the changelog carries a release heading for `version` carrying an ISO date.
+/// Assert the changelog carries a release heading for `version` dated the day the run supplied.
 ///
-/// The expected date is deliberately not computed from a second `SystemTime::now()` read: two reads
-/// can straddle midnight and fail a render that was correct. The date value itself is pinned by
-/// `tests/changelog_render_clock.rs`, which injects it into the render core.
-pub fn assert_release_heading(changelog: &str, version: &str) {
-    release_heading_date(changelog, version);
+/// Equality against the value the test handed the pipeline (#288 S5), never against a second
+/// `SystemTime::now()` read — two reads can straddle midnight and fail a render that was correct —
+/// and never against the shape of a date: a run that stamps the wrong day still renders a plausible
+/// `YYYY-MM-DD`, which is exactly the regression #259 shipped once.
+pub fn assert_release_heading(changelog: &str, version: &str, release_date: &str) {
+    assert_eq!(
+        release_heading_date(changelog, version),
+        release_date,
+        "the release heading must carry the date the run was given:\n{changelog}"
+    );
 }
 
 /// The date the render wrote into the release heading for `version`.
 ///
-/// Read back from the rendered bytes instead of recomputing `now()`: a second clock read can
-/// straddle midnight and disagree with the render that already happened.
+/// Read back from the rendered bytes: the heading is where a release's date is observable, and
+/// [`assert_release_heading`] compares it with the value the test supplied.
 pub fn release_heading_date<'a>(changelog: &'a str, version: &str) -> &'a str {
     let prefix = format!("## [{version}] - ");
     let line = changelog

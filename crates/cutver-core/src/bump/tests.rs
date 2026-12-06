@@ -7,6 +7,9 @@ use std::path::Path;
 
 static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// The release date these unit tests supply, so nothing here depends on the wall clock (#288 S2).
+const RELEASE_DATE: &str = "2031-07-04";
+
 fn tmp_id(prefix: &str) -> String {
     let n = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     format!("{}-{}-{}", prefix, std::process::id(), n)
@@ -217,6 +220,7 @@ fn dry_run_leaves_files_unchanged() {
         true,
         &[],
         None,
+        RELEASE_DATE,
     )
     .unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
@@ -271,7 +275,7 @@ fn dry_run_auto_bump_deduces_from_commits() {
         .unwrap();
 
     let cfg = load(&dir, "package.json", "[git]\nrequire_clean_tree = false\n");
-    let summary = run(&cfg, BumpLevel::Auto, true, &[], None).unwrap();
+    let summary = run(&cfg, BumpLevel::Auto, true, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(summary.dry_run);
 }
@@ -292,7 +296,7 @@ fn compute_failure_aborts_before_any_write() {
         ),
     );
     let cfg = config::load(dir.join("cutver.toml")).unwrap();
-    assert!(run(&cfg, Bump::Minor, false, &[], None).is_err());
+    assert!(run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).is_err());
     assert_eq!(
         fs::read_to_string(dir.join("package.json")).unwrap(),
         r#"{"version": "1.2.3"}"#
@@ -323,7 +327,7 @@ fn write_failure_restores_previously_written_files() {
     perms.set_readonly(true);
     fs::set_permissions(&b, perms).unwrap();
     let cfg = config::load(dir.join("cutver.toml")).unwrap();
-    assert!(run(&cfg, Bump::Minor, false, &[], None).is_err());
+    assert!(run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).is_err());
     assert_eq!(
         fs::read_to_string(a.join("package.json")).unwrap(),
         r#"{"version": "1.2.3"}"#
@@ -357,7 +361,7 @@ fn changelog_write_failure_restores_previously_written_manifests() {
     perms.set_readonly(true);
     fs::set_permissions(&cl_dir, perms).unwrap();
     let cfg = config::load(dir.join("cutver.toml")).unwrap();
-    assert!(run(&cfg, Bump::Minor, false, &[], None).is_err());
+    assert!(run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).is_err());
     assert_eq!(
         fs::read_to_string(a.join("package.json")).unwrap(),
         r#"{"version": "1.2.3"}"#

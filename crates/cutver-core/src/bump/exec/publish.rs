@@ -105,6 +105,9 @@ pub struct PublishRequest {
     pub dry_run: bool,
     /// Continue a release an earlier run left unfinished, driven by repository evidence (#326 S4).
     pub resume: bool,
+    /// The date this invocation interpolates as `{date}` in `[publish].commands` (#288 S2): supplied by
+    /// the boundary so the closing phase still names the day it runs on, with no clock read here.
+    pub release_date: String,
 }
 
 /// `--notes-file -` names standard input, not a file called `-`: the notes never have to exist in the

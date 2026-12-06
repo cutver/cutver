@@ -24,7 +24,7 @@ fn midnight_straddling_clock() -> ReleaseContext {
 
 fn render(ctx: &ReleaseContext) -> String {
     let body = render_template("{{date}}", ctx).expect("the body template renders");
-    compute_update("# Changelog\n", "v1.0.0", &body, false, None, Some(ctx))
+    compute_update("# Changelog\n", "v1.0.0", &body, false, None, ctx)
         .expect("the changelog update computes")
         .expect("a new version prepends a section")
 }

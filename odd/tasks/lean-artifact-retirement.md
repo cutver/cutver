@@ -67,10 +67,37 @@ Feature owner: maintainer. Branch: `chore/retire-lean-artifact`.
 
 | ID | Task | Specs | Route | Commit |
 | :- | :--- | :---- | :---- | :----- |
-| T1 | `release.yml`: drop the lean asset upload, download only `asset-plugins-*`, install smoke asks for `plugins: true` | S3, S4 | inline | |
-| T2 | Move the pins: upload count, packaging steps, `JOBS`, `publish.needs` | S5 | inline | |
-| T3 | Rewrite every page that promises the lean download; retire the stale workflow comment | S6 | inline | |
-| T4 | Release notes for the retiring release plus the external-repository note | S7, S8 | inline | |
+| T1 | `release.yml`: drop the lean asset upload, download only `asset-plugins-*`, install smoke asks for `plugins: true` | S3, S4 | inline | `11c5cc1` |
+| T2 | Move the pins: upload count, packaging steps, `JOBS`, `publish.needs` | S5 | inline | `11c5cc1` |
+| T3 | Rewrite every page that promised the lean download; retire the stale workflow comment | S6 | inline | `11c5cc1`, `c5a0439` |
+| T4 | Release notes draft for the retiring release | S7 | inline | `ad5dc77` |
+| T5 | Fix the job table in `docs/guides/plugin-github-publish.md` (it said seven jobs) | S6 | inline | `fb400e4` |
+| T6 | Push and open PR #467 | — | — | `c5a0439` |
+| T7 | Correct the synced `cutver-install` skill in `cutver/skills` | S9 | inline | `0495b4c` (sibling repo, unpushed) |
+| T8 | Repin `skills-lock.json` with the external installer | S9 | — | blocked on the sibling push |
+| T9 | One container image: the lean image leaves, `latest` is the plugin build | S10-S12 | worker | |
+
+## Specs (container follow-up)
+
+- **S10 (one image).** `container.yml` builds a single image, with the runtime. The plain tag series
+  (`latest`, `:<version>`, `:<major>.<minor>`, `:<major>`, branch, sha) and the `-plugins` series
+  (`:plugins`, `:<version>-plugins`, `:<major>.<minor>-plugins`) all resolve to that one image, so
+  `docker pull ghcr.io/cutver/cutver:latest` and `:plugins` are byte-identical. The lean jobs
+  (`build-and-push`, `smoke`) and the separate promotion of a lean draft are deleted, not left dormant.
+- **S11 (build input).** The image still takes `CUTVER_FEATURES` (`Containerfile`,
+  `tests/container_build_inputs.rs`), but the default build is the plugin-enabled one: a caller who
+  wants the lean core has to ask for it explicitly. No workflow job in this repository asks for it.
+- **S12 (documents).** `docs/integrations/containers.md`'s tag table describes one image with two tag
+  series and says `:latest` is the plugin-enabled build; `docs/guides/installation.md`,
+  `docs/guides/faq.md`, `docs/reference/plugins.md` and `README.md` stop implying that `:latest`
+  differs from `:plugins`. The pins that count container jobs change in the same commit, and each
+  rewritten assertion must still be able to fail.
+- **S13 (`cutver/setup`, sibling repository).** The action's `plugins` input defaults to `"true"`:
+  the plugin-enabled archive is the only one a release from Cutver 0.24.0 on carries. `plugins: "false"`
+  stays meaningful only for an **older** pinned `version`, because those releases do carry the lean
+  file, and it warns at the start of the run instead of failing silently. A contract test pins the
+  default and the fact that the input's description names the version where the lean archive stopped
+  being published.
 
 ## Release notes draft (paste into `.github/releases/<tag>.md` at release time)
 
@@ -158,3 +185,25 @@ other notes file is; this section is the reviewed text it must carry.
   `cutver-install` is stale: repinning runs through the external installer, never by hand, and the
   installer resolves `cutver/skills` from GitHub — so the repin waits for `0495b4c` to reach the
   remote.
+- **L12 (`cutver/setup`, authorized by the maintainer: "el default de setup en lean deja de estar").**
+  `action.yml`'s `plugins` input now defaults to `"true"`, its description says which releases carry
+  only the plugin archive, `src/main.ts` warns when a caller sets `false`, and
+  `src/workflows/release-contract.test.ts` pins the default and the version the description must name.
+  `plugins: "false"` is kept on purpose rather than removed: an older release still publishes the lean
+  file, so the input remains truthful for a pinned `version`, and removing it would have silently
+  changed what those workflows install. `dist/index.js` is rebuilt by `pnpm run check`, because this
+  repository commits its bundle and its own release gate reads it.
+- **L13 (container, delivered by `gentle-ai-worker` task `mxb6vt8c-3-t8h3`, spot-checked by the parent).**
+  `container.yml` keeps four jobs (`release`, `build-pull-request`, `build-and-push-plugins`,
+  `smoke-plugins`) plus `promote`; the lean `build-and-push` and `smoke` are gone. `promote` declares all
+  nine tag rules in one metadata step with `flavor: latest=false` and retags **one** digest into both
+  series, which is what makes `:latest` and `:plugins` byte-identical by construction rather than by
+  two builds agreeing. `Containerfile` defaults `CUTVER_FEATURES="--features plugins"` and no workflow
+  passes a build arg, so the default lives in one place. RED was real: replayed against `HEAD`'s
+  workflow, `container_workflow_contract` gave 5 failed / 1 passed, and the Containerfile pin failed on
+  `HEAD`'s default. Parent spot check: 23 tests across the five contract files, `cargo fmt` clean.
+  **The worker's delivery risk is resolved**: the ruleset `main: required gates` requires only
+  `CI gate` and `Exactly one type label`, so the renamed container job `name:` values block no merge
+  and nothing in the protection list needs editing. Two traces it flagged: a scratch directory in the
+  OS temp (deleted) and `.agents/skills/cutver-containers/SKILL.md`, whose bullet still described a
+  separate plugin image — corrected in both the synced copy and its sibling source.

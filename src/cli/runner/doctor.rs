@@ -30,8 +30,8 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
     let err_theme = Theme::stderr();
     let out_theme = Theme::stdout();
 
-    let version_drift = match bump::doctor(config) {
-        Ok(drifts) => drifts,
+    let (version_drift, source_version) = match bump::doctor(config) {
+        Ok(diagnosis) => diagnosis,
         Err(e) => {
             print_error(FailureCode::Doctor, e);
             return 1;
@@ -124,7 +124,13 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
 
     print!(
         "{}",
-        crate::cli::doctor::render_dashboard(config, check_changelog, check_notes, &out_theme)
+        crate::cli::doctor::render_dashboard(
+            config,
+            check_changelog,
+            check_notes,
+            Some(&source_version.to_string()),
+            &out_theme
+        )
     );
     0
 }

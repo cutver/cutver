@@ -192,8 +192,13 @@ fn doctor_reports_no_drift_when_consistent() {
     let dir = tmp("cutver-doc-ok");
     write(&dir, "package.json", r#"{"version": "1.2.3"}"#);
     write(&dir, "Cargo.toml", "[package]\nversion = \"1.2.3\"\n");
-    let drifts = doctor(&load(&dir, "package.json", "")).unwrap();
+    let (drifts, source_version) = doctor(&load(&dir, "package.json", "")).unwrap();
     assert!(drifts.is_empty());
+    assert_eq!(
+        source_version.to_string(),
+        "1.2.3",
+        "and the run reports the version it read for the source of truth"
+    );
 }
 
 #[test]
@@ -201,7 +206,7 @@ fn doctor_reports_drift_when_manifests_differ() {
     let dir = tmp("cutver-doc-drift");
     write(&dir, "package.json", r#"{"version": "1.2.3"}"#);
     write(&dir, "Cargo.toml", "[package]\nversion = \"1.0.0\"\n");
-    let drifts = doctor(&load(&dir, "package.json", "")).unwrap();
+    let (drifts, _source_version) = doctor(&load(&dir, "package.json", "")).unwrap();
     assert_eq!(drifts.len(), 1);
     assert_eq!(Path::new(&drifts[0].path).file_name().unwrap(), "Cargo.toml");
     assert_eq!(drifts[0].expected, "1.2.3");

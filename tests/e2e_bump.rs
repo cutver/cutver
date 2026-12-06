@@ -56,7 +56,7 @@ check = "true""#,
     bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
     assert!(fixture.read("Cargo.toml").contains("version = \"1.3.0\""));
-    assert!(cutver::bump::doctor(&cfg).unwrap().is_empty());
+    assert!(cutver::bump::doctor(&cfg).unwrap().0.is_empty());
 }
 
 #[test]

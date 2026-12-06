@@ -1,15 +1,11 @@
 use std::fmt::Write as _;
-use std::fs;
 use std::path::Path;
-use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::bump::{ChangelogDrift, Drift};
 use crate::cli::path::relativize_path;
 use crate::config::{Config, Need};
-use crate::manifest;
-use crate::plugin::PluginManager;
 
 mod needs;
 mod notes;
@@ -156,6 +152,7 @@ pub fn render_dashboard(
     config: &Config,
     check_changelog: bool,
     check_notes: bool,
+    source_version: Option<&str>,
     theme: &crate::cli::style::Theme,
 ) -> String {
     let mut out = String::new();
@@ -165,7 +162,10 @@ pub fn render_dashboard(
     let config_val = format!("valid ({filename})");
     // D1: one construction, and its failure is a row below instead of a `.ok()` that hides it.
     let manager = build_manager(config);
-    let manifest_val = format_manifest_summary(config, theme, manager.as_ref().ok());
+    // S6 (#381): the version is the one the run's drift pass already read. Rendering the row must not
+    // read the primary manifest again — with `runtime = "process"` a second read is a second child
+    // process for a document whose version this run is holding.
+    let manifest_val = format_manifest_summary(config, theme, source_version);
     let preflight_val = format_preflight_summary(config);
 
     render_grid_row(&mut out, "Configuration", &config_val, theme);
@@ -192,17 +192,16 @@ pub fn render_grid_row(out: &mut String, label: &str, value: &str, theme: &crate
 }
 
 /// Formats the summary text for manifests row.
-fn format_manifest_summary(
-    config: &Config,
-    theme: &crate::cli::style::Theme,
-    plugin_manager: Option<&Arc<PluginManager>>,
-) -> String {
+fn format_manifest_summary(config: &Config, theme: &crate::cli::style::Theme, source_version: Option<&str>) -> String {
     let total = config.manifest.len();
     let primary = config.primary_manifest();
 
     let (path_str, ver_str) = match primary {
         Some(m) => {
-            let ver = read_manifest_version(&config.root_dir, m, plugin_manager).unwrap_or_else(|| "unknown".into());
+            // `None` reaches this row only from a direct call with no drift pass behind it (a test),
+            // or a hand-built `Config`: the command fails before rendering when it could not read the
+            // primary, so a run never prints `unknown` for a document it did not read.
+            let ver = source_version.unwrap_or("unknown").to_string();
             let rel_path = relativize_path(m.path.as_str(), Some(&config.root_dir));
             (rel_path, ver)
         }
@@ -228,23 +227,6 @@ fn format_preflight_summary(config: &Config) -> String {
         [(name, step)] => format!("1 step defined ({name}: {})", step.command),
         _ => format!("{} steps defined", config.preflight.len()),
     }
-}
-
-/// Reads the version to display, or `None` when it cannot be read.
-///
-/// This is the display path only: `bump::doctor` reads every manifest through the same editors and
-/// fails the command (exit `1`, with the error on stderr) when one cannot be read, so a `None` here
-/// can only mean the run already reported that failure — the condition is tracked, not swallowed.
-fn read_manifest_version(
-    root_dir: &Path,
-    manifest: &crate::config::Manifest,
-    plugin_manager: Option<&Arc<PluginManager>>,
-) -> Option<String> {
-    let target = root_dir.join(&manifest.path);
-    let content = fs::read_to_string(target).ok()?;
-    let editor = manifest::editor_for_with_manager(manifest, plugin_manager).ok()?;
-    let version = editor.read_version(&content).ok()?;
-    Some(version.to_string())
 }
 
 fn pad_right(text: &str, width: usize) -> String {

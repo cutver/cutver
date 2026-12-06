@@ -172,7 +172,7 @@ fn the_dashboard_prints_one_row_per_grant_with_its_plugin_capabilities_and_three
     let loaded = config::load(fixture.dir.join("cutver.toml")).expect("the fixture loads");
     let theme = Theme::new(false);
 
-    let rendered = render_dashboard(&loaded, false, false, &theme);
+    let rendered = render_dashboard(&loaded, false, false, None, &theme);
 
     let grant_rows = rendered
         .lines()
@@ -279,7 +279,7 @@ fn an_unset_grant_is_reported_as_its_own_row_not_as_a_load_failure() {
     assert_eq!(grant.key, UNSET_GRANT, "the declared key travels as declared");
     assert!(!grant.set, "the host cannot produce it, and the report says so");
 
-    let rendered = render_dashboard(&loaded, false, false, &Theme::new(false));
+    let rendered = render_dashboard(&loaded, false, false, None, &Theme::new(false));
     assert!(
         rendered.contains(&format!("\"{UNSET_GRANT}\" -> unset")),
         "the dashboard states the resolution in its own row: {rendered}"
@@ -333,7 +333,7 @@ fn a_wasm_grant_is_reported_as_applied_and_its_row_stays_unchanged() {
     let loaded = config::load(fixture.dir.join("cutver.toml")).expect("the fixture loads");
 
     let root = host_path(&fixture.dir);
-    let rendered = render_dashboard(&loaded, false, false, &Theme::new(false));
+    let rendered = render_dashboard(&loaded, false, false, None, &Theme::new(false));
     assert!(
         rendered.contains(&format!(
             "sandbox [changelog.v1]: \"assets\" -> {root}/assets -> {root}/assets (inside the workspace)\n"
@@ -396,7 +396,7 @@ mod dashboard {
             ..Default::default()
         };
 
-        let rendered = render_dashboard(&config, true, false, &theme);
+        let rendered = render_dashboard(&config, true, false, None, &theme);
         assert!(rendered.contains("✔ cutver.toml is valid\n\n"));
         assert!(rendered.contains("  Configuration   valid (cutver.toml)\n"));
         assert!(rendered.contains("  Manifests       1 tracked (Cargo.toml @ "));

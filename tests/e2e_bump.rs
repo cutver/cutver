@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use cutver::bump::run as bump_run;
+use cutver::bump::{run as bump_run, run_with_first_release};
 use cutver::config;
 use cutver::semver_bump::Bump;
 
@@ -20,11 +20,11 @@ fn bump_minor_happy_path() {
 check = "true""#,
     );
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(!summary.dry_run);
     let fixture = guard.fixture();
-    assert_bumped(fixture);
+    assert_bumped(fixture, RELEASE_DATE);
     assert_eq!(commit_count(fixture), 2);
     assert_eq!(head_commit_message(fixture), "chore(release): v1.3.0");
     let mut files = head_commit_files(fixture);
@@ -53,7 +53,7 @@ check = "true""#,
     let sub = fixture.dir.join("src");
     std::fs::create_dir_all(&sub).unwrap();
     let cfg = config::discover(&sub).unwrap();
-    bump_run(&cfg, Bump::Minor, false, &[], None).unwrap();
+    bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
     assert!(fixture.read("Cargo.toml").contains("version = \"1.3.0\""));
     assert!(cutver::bump::doctor(&cfg).unwrap().is_empty());
@@ -72,7 +72,7 @@ fn bump_aborts_when_preflight_fails() {
 check = "false""#,
     );
     let cfg = common::load_config(guard.fixture());
-    assert!(bump_run(&cfg, Bump::Minor, false, &[], None).is_err());
+    assert!(bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).is_err());
     assert_versions_at_123(guard.fixture());
     assert_eq!(commit_count(guard.fixture()), 1);
     assert!(!tag_exists(guard.fixture(), "v1.3.0"));
@@ -91,7 +91,7 @@ fn bump_dry_run_performs_no_mutation() {
 check = "true""#,
     );
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, Bump::Minor, true, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Minor, true, &[], None, RELEASE_DATE).unwrap();
     assert!(summary.dry_run);
     assert_versions_at_123(guard.fixture());
     assert_eq!(commit_count(guard.fixture()), 1);
@@ -134,7 +134,7 @@ check = "true""#,
         .to_string();
     run_git_ok(&fixture.dir, &["tag", "v1.3.0", &first]);
     let cfg = common::load_config(guard.fixture());
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
     assert!(err.to_string().contains("v1.3.0"));
     assert_versions_at_123(fixture);
     assert_eq!(commit_count(fixture), 2);
@@ -154,7 +154,7 @@ fn bump_aborts_when_preflight_times_out() {
 check = { command = "sleep 30", timeout = 2 }"#,
     );
     let cfg = common::load_config(guard.fixture());
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
     assert!(
         err.to_string().contains("timed out"),
         "expected timeout error, got {err}"
@@ -179,7 +179,7 @@ check = "true""#,
     let fixture = guard.fixture();
     run_git_ok(&fixture.dir, &["tag", "v1.3.0", "HEAD"]);
     let cfg = common::load_config(guard.fixture());
-    let err = bump_run(&cfg, Bump::Minor, true, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, true, &[], None, RELEASE_DATE).unwrap_err();
     assert!(
         matches!(err, cutver::bump::Error::TagExists { .. }),
         "expected TagExists error, got {err:?}"
@@ -225,7 +225,7 @@ push = true
     assert!(!tag_exists(fixture, "v1.3.0"));
 
     let cfg = common::load_config(guard.fixture());
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
 
     assert!(
         matches!(err, cutver::bump::Error::RemoteTagExists { .. }),
@@ -271,7 +271,7 @@ check = "true""#,
     std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let cfg = common::load_config(guard.fixture());
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
     assert!(
         matches!(err, cutver::bump::Error::Commit(_)),
         "expected Commit error, got {err:?}"
@@ -306,7 +306,7 @@ fn bump_rolls_back_manifests_when_stage_fails() {
         &format!("[preflight]\ncheck = \"touch '{}'\"", index_lock.display()),
     );
     let cfg = common::load_config(fixture);
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
     assert!(
         matches!(err, cutver::bump::Error::Stage(_)),
         "expected Stage error, got {err:?}"
@@ -417,9 +417,9 @@ require_clean_tree = true
 
     let cfg = config::discover(&fixture.dir).unwrap();
     assert!(cfg.version.current_source.ends_with("package.json"));
-    let summary = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
-    assert_bumped(fixture);
+    assert_bumped(fixture, RELEASE_DATE);
 }
 
 #[test]
@@ -562,7 +562,7 @@ kind = "pyproject"
     initial_commit(fixture);
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.1.0");
     assert!(
         fixture
@@ -595,7 +595,7 @@ kind = "pyproject"
     initial_commit(fixture);
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, Bump::Patch, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Patch, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "2.0.1");
     assert!(
         fixture
@@ -656,7 +656,7 @@ require_clean_tree = true
 
     let cfg = common::load_config(guard.fixture());
     let summary =
-        cutver::bump::run_with_first_release(&cfg, cutver::cli::BumpLevel::Auto, false, &[], true, None).unwrap();
+        run_with_first_release(&cfg, cutver::cli::BumpLevel::Auto, false, &[], true, None, RELEASE_DATE).unwrap();
 
     // Resulting version is still 0.1.0
     assert_eq!(summary.current.to_string(), "0.1.0");
@@ -730,7 +730,7 @@ require_clean_tree = true
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
 
     assert_eq!(summary.next.to_string(), "1.1.0");
     assert_eq!(summary.floating_tag, Some("v1".to_string()));
@@ -777,7 +777,7 @@ require_clean_tree = false
     initial_commit(fixture);
 
     let cfg = common::load_config(guard.fixture());
-    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Minor, false, &[], None).unwrap();
+    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.1.0");
     assert_eq!(summary.commit_message, "chore(release): v1.1.0 [bump: minor]");
     assert_eq!(head_commit_message(fixture), "chore(release): v1.1.0 [bump: minor]");
@@ -811,7 +811,7 @@ require_clean_tree = false
     initial_commit(fixture);
 
     let cfg = common::load_config(guard.fixture());
-    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None).unwrap();
+    let summary = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.0.1");
     assert_eq!(summary.commit_message, "chore(release): v1.0.1 [skip ci]");
     assert_eq!(head_commit_message(fixture), "chore(release): v1.0.1 [skip ci]");
@@ -856,7 +856,7 @@ require_clean_tree = false
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "fix: small bug"]);
 
     let cfg = common::load_config(guard.fixture());
-    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None).unwrap_err();
+    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None, RELEASE_DATE).unwrap_err();
 
     assert!(
         matches!(
@@ -920,7 +920,7 @@ require_clean_tree = false
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "fix: small bug"]);
 
     let cfg = common::load_config(guard.fixture());
-    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None).unwrap_err();
+    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None, RELEASE_DATE).unwrap_err();
 
     assert!(
         matches!(
@@ -983,7 +983,7 @@ require_clean_tree = false
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "fix: small bug"]);
 
     let cfg = common::load_config(guard.fixture());
-    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None).unwrap_err();
+    let err = cutver::bump::run(&cfg, cutver::cli::BumpLevel::Patch, false, &[], None, RELEASE_DATE).unwrap_err();
 
     assert!(
         matches!(
@@ -1037,7 +1037,7 @@ check = "true""#,
     std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let cfg = common::load_config(fixture);
-    let err = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap_err();
+    let err = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap_err();
     let message = err.to_string();
 
     assert!(

@@ -21,14 +21,20 @@ use crate::plugin::dto::{PostBumpPayload, PreBumpPayload};
 use crate::preflight;
 use crate::semver_bump::Channel;
 
+/// `release_date` is the date the release stamps — `YYYY-MM-DD`, resolved by the caller (#288 S2).
+///
+/// It is a parameter, not a clock read: the whole path below renders from the value it was given, so
+/// a project's bytes are a function of its inputs and a test asserts the date it supplied by
+/// equality. The boundary that owns the wall clock is the process entry point, not this engine.
 pub fn run(
     config: &Config,
     bump_kind: impl Into<BumpLevel>,
     dry_run: bool,
     skip_preflight: &[String],
     channel: Option<Channel>,
+    release_date: &str,
 ) -> Result<Summary, Error> {
-    run_with_first_release(config, bump_kind, dry_run, skip_preflight, false, channel)
+    run_with_first_release(config, bump_kind, dry_run, skip_preflight, false, channel, release_date)
 }
 
 pub fn run_with_first_release(
@@ -38,6 +44,7 @@ pub fn run_with_first_release(
     skip_preflight: &[String],
     first_release: bool,
     channel: Option<Channel>,
+    release_date: &str,
 ) -> Result<Summary, Error> {
     run_staged(
         config,
@@ -47,6 +54,7 @@ pub fn run_with_first_release(
         first_release,
         false,
         channel,
+        release_date,
     )
 }
 
@@ -60,8 +68,18 @@ pub fn run_deferred_publish(
     skip_preflight: &[String],
     first_release: bool,
     channel: Option<Channel>,
+    release_date: &str,
 ) -> Result<Summary, Error> {
-    run_staged(config, bump_kind, dry_run, skip_preflight, first_release, true, channel)
+    run_staged(
+        config,
+        bump_kind,
+        dry_run,
+        skip_preflight,
+        first_release,
+        true,
+        channel,
+        release_date,
+    )
 }
 
 fn run_staged(
@@ -72,6 +90,7 @@ fn run_staged(
     first_release: bool,
     defer_publish: bool,
     channel: Option<Channel>,
+    release_date: &str,
 ) -> Result<Summary, Error> {
     let repo = &config.root_dir;
     let request = ComputeRequest {
@@ -85,7 +104,7 @@ fn run_staged(
     // Stage 1 of the one computation (`crates/cutver-core/src/bump/plan.rs`): the guards, the versions, the tag, the
     // commit message, the tag collision and the preflight plan — the same values `cutver plan`
     // reports, so a plan and a bump cannot disagree about the release.
-    let prepared = plan::ReleasePlan::prepare(config, request)?;
+    let prepared = plan::ReleasePlan::prepare(config, request, release_date)?;
     // #326 D1, D1a: a request that settles on the version the workspace already carries releases
     // nothing — exit 0, no preflight, no hook, no file, no commit and no tag. Erroring instead would
     // force every caller to branch on the current version, which is the inference the channel exists

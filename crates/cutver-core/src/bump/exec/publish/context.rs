@@ -33,6 +33,7 @@ pub(super) fn publish_context(
         prev_tag.as_deref(),
         BumpLevel::Auto,
         false,
+        &request.release_date,
     );
     let notes = read_notes(request)?;
     Ok((context, notes))

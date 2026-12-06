@@ -3,6 +3,8 @@
 mod common;
 
 use common::*;
+use cutver::bump::run as bump_run;
+use cutver::semver_bump::Bump;
 
 const CHANGELOG_INITIAL: &str = "# Changelog\n\n## [1.0.0] - 2026-01-01\n\n- Initial release\n";
 
@@ -20,6 +22,17 @@ impl Workspace<'_> {
             .args(["bump", "minor"])
             .output()
             .expect("failed to execute cutver bump")
+    }
+
+    /// The same `bump minor`, driven through the engine with the release date the test supplies.
+    ///
+    /// The spawned form reads the wall clock once, at the binary's own boundary, so a heading date
+    /// asserted over it could only be compared with a second reading of the clock (#288 S5). These
+    /// two tests pin the rendered bytes, so they drive the engine the binary drives and hand it the
+    /// date; every other test in this file keeps the spawned form, which is what covers the CLI.
+    fn bump_with_release_date(&self) {
+        let config = load_config(self.fixture());
+        bump_run(&config, Bump::Minor, false, &[], None, RELEASE_DATE).expect("the bump runs");
     }
 }
 
@@ -130,11 +143,14 @@ fn package_sections_render_in_declaration_order_and_group_unowned_commits() {
     write_workspace(&guard, true, "");
     let workspace = Workspace { guard: &guard };
 
-    let output = workspace.bump();
-    assert_bump_succeeded(&output);
+    workspace.bump_with_release_date();
 
     let changelog = workspace.fixture().read("CHANGELOG.md");
     let date = common::release_heading_date(&changelog, "v1.1.0");
+    assert_eq!(
+        date, RELEASE_DATE,
+        "the release heading must carry the date the run was given:\n{changelog}"
+    );
     let expected_section = format!(
         "## [v1.1.0] - {date}\n\n\
 ### alpha\n\
@@ -173,11 +189,14 @@ fn changelog_without_package_keys_is_byte_identical_to_the_flat_render() {
     write_workspace(&guard, false, "");
     let workspace = Workspace { guard: &guard };
 
-    let output = workspace.bump();
-    assert_bump_succeeded(&output);
+    workspace.bump_with_release_date();
 
     let changelog = workspace.fixture().read("CHANGELOG.md");
     let date = common::release_heading_date(&changelog, "v1.1.0");
+    assert_eq!(
+        date, RELEASE_DATE,
+        "the release heading must carry the date the run was given:\n{changelog}"
+    );
     let expected = format!(
         "# Changelog\n\n\
 ## [v1.1.0] - {date}\n\n\

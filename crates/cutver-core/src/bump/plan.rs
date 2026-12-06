@@ -45,7 +45,7 @@ mod resolve;
 #[cfg(test)]
 mod tests;
 
-pub use self::document::PackagePlan;
+pub use self::document::{PackagePlan, PlanChangelog, PlanManifest, PlanPhase};
 use self::document::{serialize_preflight, serialize_version};
 pub use self::finish::{PlanArtifact, PlanGate};
 use self::guards::{branch_blocker, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility};
@@ -128,6 +128,12 @@ pub struct ReleasePlan {
     pub(crate) publish_commands: Vec<String>,
     #[serde(skip)]
     first_release: bool,
+    /// The date this release stamps, `YYYY-MM-DD`, supplied by the caller (#288 S2).
+    ///
+    /// Carried on the plan so stage 2 renders the changelog with the value stage 1 settled on, instead
+    /// of a second reading of the wall clock that could disagree with it across midnight.
+    #[serde(skip)]
+    pub(crate) release_date: String,
     #[serde(skip)]
     /// Warnings the plan collected while planning. The caller decides how to surface them; the
     /// engine no longer prints.
@@ -140,31 +146,6 @@ pub struct ReleasePlan {
     plugin_manager: Option<Arc<PluginManager>>,
 }
 
-/// The changelog a release updates, as the document reports it.
-#[derive(Debug, Serialize)]
-pub struct PlanChangelog {
-    pub path: String,
-    /// The version the entry the run prepends carries.
-    pub prepends: String,
-}
-
-/// One manifest the release rewrites.
-#[derive(Debug, Serialize)]
-pub struct PlanManifest {
-    pub path: String,
-    pub from: String,
-    pub to: String,
-}
-
-/// One step of the release, in the order the run performs it.
-#[derive(Debug, Serialize)]
-pub struct PlanPhase {
-    pub name: String,
-    /// Whether reaching this phase writes to the workspace, the repository or a remote.
-    pub mutates: bool,
-    pub steps: Vec<String>,
-}
-
 /// The plan `cutver plan` reports: computed read-only, plugin-free, with the guards as data.
 pub fn read_only(
     config: &Config,
@@ -172,6 +153,7 @@ pub fn read_only(
     skip_preflight: &[String],
     first_release: bool,
     channel: Option<Channel>,
+    release_date: &str,
 ) -> Result<ReleasePlan, Error> {
     reject_plugin_dependencies(config)?;
     let request = ComputeRequest {
@@ -183,7 +165,7 @@ pub fn read_only(
         defer_publish: false,
         mode: PlanMode::Preview,
     };
-    let plan = ReleasePlan::prepare(config, request)?;
+    let plan = ReleasePlan::prepare(config, request, release_date)?;
     // A no-op settles before stage 2: it has no release scope, no manifest change and no entry, and
     // computing them would render a changelog entry the run never writes (#326 D1, D1a).
     if plan.no_op() {
@@ -225,7 +207,7 @@ impl ReleasePlan {
     /// The guards (clean tree, required branch, tag-name validity, existing release tag) abort a real
     /// run exactly as they always did; in [`PlanMode::Preview`] they are collected into `blockers`
     /// instead, because a dirty tree on the wrong branch is the state a CI job plans in (#326 S4, S5).
-    pub(crate) fn prepare(config: &Config, request: ComputeRequest<'_>) -> Result<Self, Error> {
+    pub(crate) fn prepare(config: &Config, request: ComputeRequest<'_>, release_date: &str) -> Result<Self, Error> {
         let repo = &config.root_dir;
         let read_only = request.mode.read_only();
         let mut blockers = Vec::new();
@@ -311,6 +293,7 @@ impl ReleasePlan {
             prev_tag.as_deref(),
             request.level,
             request.first_release,
+            release_date,
         );
         let commit_message =
             changelog::interpolate_string(&config.git.commit_message, &interp_ctx).map_err(Error::Changelog)?;
@@ -372,6 +355,7 @@ impl ReleasePlan {
             publish_push: config.publish.push,
             publish_commands: Vec::new(),
             first_release: request.first_release,
+            release_date: release_date.to_string(),
             warnings: Vec::new(),
             plugin_manager,
         })

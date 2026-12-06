@@ -105,7 +105,7 @@ fn a_plugin_render_advertises_the_root_it_was_given_instead_of_the_process_direc
         "fallback",
     );
 
-    let body = render_body_with_plugin_at(&changelog_cfg, &commits, Some(&ctx), Some(&manager), &named_root)
+    let body = render_body_with_plugin_at(&changelog_cfg, &commits, &ctx, Some(&manager), &named_root)
         .expect("the mock plugin renders");
     assert_eq!(body, BODY);
     assert_eq!(
@@ -115,7 +115,7 @@ fn a_plugin_render_advertises_the_root_it_was_given_instead_of_the_process_direc
     );
 
     // The entry point that names no root keeps the behaviour it always had: the process directory.
-    render_body_with_plugin(&changelog_cfg, &commits, Some(&ctx), Some(&manager)).expect("the mock plugin renders");
+    render_body_with_plugin(&changelog_cfg, &commits, &ctx, Some(&manager)).expect("the mock plugin renders");
     assert_eq!(
         advertised.lock().unwrap().clone(),
         Some(process_dir.to_string_lossy().to_string()),

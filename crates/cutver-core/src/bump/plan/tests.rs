@@ -70,6 +70,7 @@ fn document() -> ReleasePlan {
         publish_push: true,
         publish_commands: vec!["cargo publish".into()],
         first_release: false,
+        release_date: "2031-07-04".into(),
         warnings: Vec::new(),
         plugin_manager: None,
     }

@@ -24,10 +24,10 @@ pub(crate) fn build_context(
     prev_tag: Option<&str>,
     bump_level: BumpLevel,
     first_release: bool,
+    release_date: &str,
 ) -> changelog::InterpolationContext {
     let current_branch = git::current_branch(repo).ok();
     let repo_url = git::remote_url(repo);
-    let today = changelog::format_date(std::time::SystemTime::now());
     let bump_str = if first_release {
         "initial"
     } else {
@@ -40,7 +40,7 @@ pub(crate) fn build_context(
         tag,
         prev_tag,
         bump_str,
-        &today,
+        release_date,
         current_branch.as_deref(),
         repo_url.as_deref(),
     )

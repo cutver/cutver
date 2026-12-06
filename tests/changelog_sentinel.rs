@@ -38,7 +38,7 @@ fn context(commits: &[ConventionalCommit]) -> cutver::changelog::ReleaseContext 
 fn bodies(commits: &[ConventionalCommit]) -> Vec<String> {
     let ctx = context(commits);
     let template = render_template(DEFAULT_RELEASE_TEMPLATE, &ctx).expect("the default template renders");
-    let conventional = render_body(&Changelog::default(), commits, Some(&ctx)).expect("the body renders");
+    let conventional = render_body(&Changelog::default(), commits, &ctx).expect("the body renders");
     vec![template, conventional]
 }
 

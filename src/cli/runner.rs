@@ -17,6 +17,16 @@ mod test_support;
 #[cfg(test)]
 mod tests;
 
+/// The date a release stamps, read once at the boundary and threaded into the engine as a value.
+///
+/// The engine takes it as a parameter instead of reading the clock where it renders (#288 S2): a
+/// release's bytes are then a function of its inputs, so a test asserts the date it supplied by
+/// equality instead of matching a plausible `YYYY-MM-DD` in whatever the clock happened to say. This
+/// is the only place a release run reads the wall clock.
+pub(crate) fn release_date() -> String {
+    crate::changelog::format_date(std::time::SystemTime::now())
+}
+
 #[allow(unused_imports)]
 pub use bump::{
     BumpOutput, ReportError, print_bump_summary, print_summary, render_summary_json, run_bump, write_report,

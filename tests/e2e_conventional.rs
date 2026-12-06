@@ -26,7 +26,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, true, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, true, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(summary.dry_run);
     assert_eq!(
@@ -56,10 +56,10 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(!summary.dry_run);
-    assert_bumped(fixture);
+    assert_bumped(fixture, RELEASE_DATE);
     let cl = fixture.read("CHANGELOG.md");
     assert!(cl.contains("### Features\n- add auto bump support"));
     assert!(tag_exists(fixture, "v1.3.0"));
@@ -85,7 +85,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "2.0.0");
     assert!(!summary.dry_run);
     assert!(fixture.read("package.json").contains("\"version\": \"2.0.0\""));
@@ -117,7 +117,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "2.0.0");
     assert!(!summary.dry_run);
     assert!(fixture.read("package.json").contains("\"version\": \"2.0.0\""));
@@ -146,7 +146,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.2.4");
     assert!(!summary.dry_run);
     assert!(fixture.read("package.json").contains("\"version\": \"1.2.4\""));
@@ -186,7 +186,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     // Because the breaking change occurred before v1.2.3 tag, it only inspects commits since v1.2.3,
     // deducing a patch bump to 1.2.4 instead of major.
     assert_eq!(summary.next.to_string(), "1.2.4");
@@ -220,12 +220,16 @@ check = "true""#,
 
     let cfg = common::load_config(guard.fixture());
     assert_eq!(cfg.changelog.mode, "conventional");
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(!summary.dry_run);
 
     let cl = fixture.read("CHANGELOG.md");
-    common::assert_release_heading(&cl, "v1.3.0");
+    assert_eq!(
+        common::release_heading_date(&cl, "v1.3.0"),
+        RELEASE_DATE,
+        "the release heading must carry the date the run was given:\n{cl}"
+    );
     assert!(cl.contains("### Features\n- **parser**: add AST builder"));
     assert!(cl.contains("### Bug Fixes\n- resolve memory leak on exit"));
     assert!(!cl.contains("### ⚠️ Breaking Changes"));
@@ -260,12 +264,16 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "2.0.0");
     assert!(!summary.dry_run);
 
     let cl = fixture.read("CHANGELOG.md");
-    common::assert_release_heading(&cl, "v2.0.0");
+    assert_eq!(
+        common::release_heading_date(&cl, "v2.0.0"),
+        RELEASE_DATE,
+        "the release heading must carry the date the run was given:\n{cl}"
+    );
     assert!(cl.contains("### ⚠️ Breaking Changes\n- **api**: remove deprecated endpoints"));
     assert!(cl.contains("### Bug Fixes\n- update error message"));
     assert!(!cl.contains("### Features"));
@@ -290,7 +298,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, Bump::Minor, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     assert!(!summary.dry_run);
 
@@ -343,7 +351,7 @@ require_clean_tree = true
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "feat: some feature"]);
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
     let cl = fixture.read("CHANGELOG.md");
     assert!(cl.contains("Static template notes."));
@@ -373,7 +381,7 @@ check = "true""#,
     );
 
     let cfg = common::load_config(guard.fixture());
-    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None).unwrap();
+    let summary = bump_run(&cfg, BumpLevel::Auto, false, &[], None, RELEASE_DATE).unwrap();
     assert_eq!(summary.next.to_string(), "1.3.0");
 
     let cl = fixture.read("CHANGELOG.md");

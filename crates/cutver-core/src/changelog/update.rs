@@ -8,9 +8,14 @@ use std::time::SystemTime;
 ///
 /// `version` is the final display string (e.g. `v1.2.3`) and already includes
 /// any configured tag prefix. `template` is the section body; if empty a single
-/// `- Unreleased` bullet is used.
-pub fn update(path: impl AsRef<Path>, version: &str, template: &str) -> Result<(), Error> {
-    update_with_options(path, version, template, false, None, None)
+/// `- Unreleased` bullet is used. `context` carries the release date the heading stamps.
+pub fn update(
+    path: impl AsRef<Path>,
+    version: &str,
+    template: &str,
+    context: &super::context::ReleaseContext,
+) -> Result<(), Error> {
+    update_with_options(path, version, template, false, None, context)
 }
 
 pub fn update_with_options(
@@ -19,7 +24,7 @@ pub fn update_with_options(
     template: &str,
     full_template: bool,
     header_template: Option<&str>,
-    context: Option<&super::context::ReleaseContext>,
+    context: &super::context::ReleaseContext,
 ) -> Result<(), Error> {
     let path = path.as_ref();
     let path_str = path.display().to_string();
@@ -46,7 +51,7 @@ pub fn compute_update(
     template: &str,
     full_template: bool,
     header_template: Option<&str>,
-    context: Option<&super::context::ReleaseContext>,
+    context: &super::context::ReleaseContext,
 ) -> Result<Option<String>, Error> {
     let version_tag = format!("[{version}]");
     if content
@@ -85,33 +90,15 @@ fn format_full_section(template: &str) -> String {
 fn render_heading(
     header_template: Option<&str>,
     version: &str,
-    context: Option<&super::context::ReleaseContext>,
+    context: &super::context::ReleaseContext,
 ) -> Result<String, Error> {
     let Some(ht) = header_template else {
-        // The date is a value the caller already resolved. Re-reading the wall clock here is what
+        // The date is the value the caller resolved (#288 S4). Re-reading the wall clock here is what
         // let the heading and the `{{date}}` body disagree once the two reads straddled midnight.
-        let date = match context.map(|ctx| ctx.date.as_str()) {
-            Some(date) if !date.is_empty() => date.to_string(),
-            _ => format_date(SystemTime::now()),
-        };
-        return Ok(format!("## [{version}] - {date}"));
+        return Ok(format!("## [{version}] - {}", context.date));
     };
 
-    if let Some(ctx) = context {
-        super::render::render_template(ht, ctx)
-    } else {
-        let today = format_date(SystemTime::now());
-        let mut env = minijinja::Environment::new();
-        env.set_auto_escape_callback(|_| minijinja::AutoEscape::None);
-        let ctx_val = minijinja::context! {
-            version => version,
-            tag => version,
-            date => today,
-        };
-        env.render_str(ht, ctx_val).map_err(|e| Error::TemplateRender {
-            detail: format!("{e:#}"),
-        })
-    }
+    super::render::render_template(ht, context)
 }
 
 fn detect_line_ending(content: &str) -> &'static str {
@@ -225,9 +212,20 @@ mod tests {
         std::env::temp_dir().join(format!("{}-{}-{}.md", name, std::process::id(), n))
     }
 
+    /// The date every test in this module supplies (#288 S5): the heading is asserted by equality
+    /// against this value, never against a second reading of the wall clock.
+    const SUPPLIED_DATE: &str = "2031-07-04";
+
+    fn supplied_context() -> super::super::context::ReleaseContext {
+        super::super::context::ReleaseContext {
+            date: SUPPLIED_DATE.to_string(),
+            ..Default::default()
+        }
+    }
+
     fn update_file(path: &Path, content: &str, version: &str, template: &str) -> String {
         fs::write(path, content).unwrap();
-        update(path, version, template).unwrap();
+        update(path, version, template, &supplied_context()).unwrap();
         fs::read_to_string(path).unwrap()
     }
 
@@ -271,9 +269,8 @@ mod tests {
         let path = tmp_file("cutver-cl-existing");
         let base = "# Changelog\n\n## [1.0.0] - 2022-01-01\n\n- First release\n";
         let out = update_file(&path, base, "v1.1.0", "Maintenance and updates.");
-        let today = format_date(SystemTime::now());
 
-        assert!(out.contains(&format!("## [v1.1.0] - {today}")));
+        assert!(out.contains(&format!("## [v1.1.0] - {SUPPLIED_DATE}")));
         let new_pos = out.lines().position(|l| l.starts_with("## [v1.1.0]")).unwrap();
         let old_pos = out.lines().position(|l| l.starts_with("## [1.0.0]")).unwrap();
         assert!(new_pos < old_pos);
@@ -284,12 +281,11 @@ mod tests {
         let path = tmp_file("cutver-cl-header");
         let base = "# Changelog\n\nAll notable changes to this project.\n";
         let out = update_file(&path, base, "v1.0.0", "Maintenance and updates.");
-        let today = format_date(SystemTime::now());
 
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(lines[0], "# Changelog");
         assert_eq!(lines[1], "");
-        assert_eq!(lines[2], format!("## [v1.0.0] - {today}"));
+        assert_eq!(lines[2], format!("## [v1.0.0] - {SUPPLIED_DATE}"));
     }
 
     #[test]
@@ -297,9 +293,8 @@ mod tests {
         let path = tmp_file("cutver-cl-no-blank");
         let base = "# Changelog\n";
         let out = update_file(&path, base, "v1.0.0", "Maintenance and updates.");
-        let today = format_date(SystemTime::now());
 
-        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.0.0] - {today}")));
+        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.0.0] - {SUPPLIED_DATE}")));
     }
 
     #[test]
@@ -307,9 +302,8 @@ mod tests {
         let path = tmp_file("cutver-cl-existing-blank");
         let base = "# Changelog\n\n## [1.0.0] - 2022-01-01\n\n- First release\n";
         let out = update_file(&path, base, "v1.1.0", "Maintenance and updates.");
-        let today = format_date(SystemTime::now());
 
-        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.1.0] - {today}")));
+        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.1.0] - {SUPPLIED_DATE}")));
         assert!(!out.starts_with("# Changelog\n\n\n"));
     }
 
@@ -318,9 +312,8 @@ mod tests {
         let path = tmp_file("cutver-cl-consecutive");
         let base = "# Changelog\n## [1.0.0] - 2022-01-01\n\n- First release\n";
         let out = update_file(&path, base, "v1.1.0", "Maintenance and updates.");
-        let today = format_date(SystemTime::now());
 
-        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.1.0] - {today}")));
+        assert!(out.starts_with(&format!("# Changelog\n\n## [v1.1.0] - {SUPPLIED_DATE}")));
         assert!(!out.starts_with("# Changelog\n## [v1.1.0]"));
     }
 
@@ -337,9 +330,8 @@ mod tests {
     fn insert_into_empty_file() {
         let path = tmp_file("cutver-cl-empty");
         let out = update_file(&path, "", "v0.1.0", "Initial release.");
-        let today = format_date(SystemTime::now());
 
-        assert!(out.starts_with(&format!("## [v0.1.0] - {today}")));
+        assert!(out.starts_with(&format!("## [v0.1.0] - {SUPPLIED_DATE}")));
     }
 
     #[test]
@@ -357,7 +349,7 @@ mod tests {
         let base = "# Changelog\n\n## [1.0.0] - 2022-01-01\n\n- First\n";
         update_file(&path, base, "v1.1.0", "Maintenance and updates.");
         let first = fs::read_to_string(&path).unwrap();
-        update(&path, "v1.1.0", "Maintenance and updates.").unwrap();
+        update(&path, "v1.1.0", "Maintenance and updates.", &supplied_context()).unwrap();
         let second = fs::read_to_string(&path).unwrap();
         assert_eq!(first, second);
     }
@@ -375,15 +367,14 @@ mod tests {
         let path = tmp_file("cutver-cl-idempotent-dates");
         let base = "# Changelog\n\n## [v1.0.0] - 2020-01-01\n\n- Initial release\n";
         let out = update_file(&path, base, "v1.1.0", "Release notes.");
-        let today = format_date(SystemTime::now());
-        assert!(out.contains(&format!("## [v1.1.0] - {today}")));
+        assert!(out.contains(&format!("## [v1.1.0] - {SUPPLIED_DATE}")));
 
         // Simulate subsequent run on a different date by changing the date in the file
-        let simulated_past = out.replace(&format!("## [v1.1.0] - {today}"), "## [v1.1.0] - 1999-12-31");
+        let simulated_past = out.replace(&format!("## [v1.1.0] - {SUPPLIED_DATE}"), "## [v1.1.0] - 1999-12-31");
         fs::write(&path, &simulated_past).unwrap();
 
         // Second update for v1.1.0 should recognize the existing release and leave content unaltered
-        update(&path, "v1.1.0", "New notes.").unwrap();
+        update(&path, "v1.1.0", "New notes.", &supplied_context()).unwrap();
         let after_update = fs::read_to_string(&path).unwrap();
         assert_eq!(after_update, simulated_past);
     }

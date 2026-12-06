@@ -17,6 +17,11 @@ pub(crate) struct ChangelogPlanParams<'a> {
     pub(crate) current: &'a Version,
     pub(crate) next: &'a Version,
     pub(crate) tag: &'a str,
+    /// The date this release stamps, `YYYY-MM-DD`, settled by the caller (#288 S2).
+    ///
+    /// Threaded rather than read here: the entry a bump writes must carry the date the same run
+    /// reported, which a second reading of the wall clock can no longer guarantee across midnight.
+    pub(crate) release_date: &'a str,
     pub(crate) auto_commits: Option<Vec<conventional::ConventionalCommit>>,
     pub(crate) dry_run: bool,
     pub(crate) first_release: bool,
@@ -70,14 +75,13 @@ pub(crate) fn assemble_scope(params: &ChangelogPlanParams<'_>) -> Result<Release
         &mut warnings,
     );
     let repository = git::remote_url(params.repo);
-    let today = changelog::format_date(std::time::SystemTime::now());
     let (next_ver, curr_ver) = (params.next.to_string(), params.current.to_string());
     let context = changelog::assemble_release_context(changelog::AssembleContextParams {
         version: &next_ver,
         prev_version: Some(&curr_ver),
         tag: params.tag,
         prev_tag: latest_tag.as_deref(),
-        date: &today,
+        date: params.release_date,
         repository,
         parsed_commits: &commits,
         raw_commits: raw_commits.as_deref(),
@@ -178,7 +182,7 @@ fn render_changelog_body(
     from_tag: Option<&str>,
     commits: &[conventional::ConventionalCommit],
     raw_commits: Option<&[git::RawCommit]>,
-    context: Option<&changelog::ReleaseContext>,
+    context: &changelog::ReleaseContext,
     plugin_manager: Option<&crate::plugin::PluginManager>,
 ) -> Result<String, Error> {
     if !changelog::supports_package_sections(&config.changelog) {
@@ -220,7 +224,7 @@ fn render_changelog_body(
         &config.changelog,
         &sections,
         &unowned,
-        context,
+        Some(context),
     ))
 }
 
@@ -297,7 +301,7 @@ fn render_entry(params: &mut ChangelogPlanParams<'_>, content: &str) -> Result<(
         latest_tag.as_deref(),
         &commits,
         raw_commits.as_deref(),
-        Some(&context),
+        &context,
         params.plugin_manager,
     )?;
     let updated = changelog::compute_update(
@@ -306,7 +310,7 @@ fn render_entry(params: &mut ChangelogPlanParams<'_>, content: &str) -> Result<(
         &body,
         params.config.changelog.full_template,
         params.config.changelog.header_template.as_deref(),
-        Some(&context),
+        &context,
     )?;
     Ok((updated, warnings))
 }

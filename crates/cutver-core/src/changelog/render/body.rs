@@ -53,19 +53,23 @@ fn plugin_root_dir(cwd: impl FnOnce() -> io::Result<PathBuf>) -> Result<String, 
 }
 
 /// Render the Keep-a-Changelog section body for a release based on `config`, parsed `commits`,
-/// an optional authoritative `ReleaseContext`, and an optional `PluginManager`.
+/// the release `context`, and an optional `PluginManager`.
 ///
 /// A plugin request advertises the process working directory as its workspace root. That is the right
 /// answer only while the process stands in the repository; [`render_body_with_plugin_at`] is the same
 /// render with the root named, which is what an invocation that was pointed at a repository elsewhere
 /// must use.
+///
+/// `context` is required, not optional (#288 S4): it is the only carrier of the release date, and an
+/// optional one had to be filled in from the wall clock, which let the heading and the `{{date}}` body
+/// disagree whenever the two reads straddled midnight.
 pub fn render_body_with_plugin(
     config: &Changelog,
     commits: &[ConventionalCommit],
-    context_override: Option<&ReleaseContext>,
+    context: &ReleaseContext,
     plugin_manager: Option<&PluginManager>,
 ) -> Result<String, Error> {
-    render_body_with_plugin_and_root(config, commits, context_override, plugin_manager, || {
+    render_body_with_plugin_and_root(config, commits, context, plugin_manager, || {
         plugin_root_dir(std::env::current_dir)
     })
 }
@@ -76,17 +80,14 @@ pub fn render_body_with_plugin(
 /// plugin is told about has to travel with the request instead of being read back from the process:
 /// the sandbox mounts already come from `Config::root_dir`, and a request that advertised a different
 /// directory would describe a workspace the plugin cannot open.
-///
-/// Additive on purpose: `render_body_with_plugin` keeps its signature, so the process-directory answer
-/// stays one call away and no published path changes shape.
 pub fn render_body_with_plugin_at(
     config: &Changelog,
     commits: &[ConventionalCommit],
-    context_override: Option<&ReleaseContext>,
+    context: &ReleaseContext,
     plugin_manager: Option<&PluginManager>,
     root: &Path,
 ) -> Result<String, Error> {
-    render_body_with_plugin_and_root(config, commits, context_override, plugin_manager, || {
+    render_body_with_plugin_and_root(config, commits, context, plugin_manager, || {
         Ok(root.to_string_lossy().to_string())
     })
 }
@@ -98,7 +99,7 @@ pub fn render_body_with_plugin_at(
 fn render_body_with_plugin_and_root(
     config: &Changelog,
     commits: &[ConventionalCommit],
-    context_override: Option<&ReleaseContext>,
+    context: &ReleaseContext,
     plugin_manager: Option<&PluginManager>,
     advertised_root: impl FnOnce() -> Result<String, Error>,
 ) -> Result<String, Error> {
@@ -115,29 +116,6 @@ fn render_body_with_plugin_and_root(
             None => manager.resolve_changelog_plugin()?.clone(),
         };
 
-        let fallback_ctx;
-        let context = match context_override {
-            Some(ctx) => ctx,
-            None => {
-                let today = crate::changelog::format_date(std::time::SystemTime::now());
-                fallback_ctx = crate::changelog::context::build_context_with_filter(
-                    "",
-                    None,
-                    "",
-                    None,
-                    &today,
-                    None,
-                    commits,
-                    Vec::new(),
-                    config.include_scopes,
-                    &config.fallback_entry,
-                    config.ignore_release_commits,
-                    &config.ignore_scopes,
-                );
-                &fallback_ctx
-            }
-        };
-
         let root_dir = advertised_root()?;
         let req = context.to_changelog_render_request(root_dir);
         let res = manager.dispatch_changelog(&plugin_name, &req)?;
@@ -146,43 +124,20 @@ fn render_body_with_plugin_and_root(
 
     if config.template.is_some() || config.template_file.is_some() || config.mode == "template" {
         let template_str = load_template_string(config)?;
-        let fallback_ctx;
-        let context = match context_override {
-            Some(ctx) => ctx,
-            None => {
-                let today = crate::changelog::format_date(std::time::SystemTime::now());
-                fallback_ctx = crate::changelog::context::build_context_with_filter(
-                    "",
-                    None,
-                    "",
-                    None,
-                    &today,
-                    None,
-                    commits,
-                    Vec::new(),
-                    config.include_scopes,
-                    &config.fallback_entry,
-                    config.ignore_release_commits,
-                    &config.ignore_scopes,
-                );
-                &fallback_ctx
-            }
-        };
-
         render_template(&template_str, context)
     } else {
-        Ok(render_conventional(config, commits, context_override))
+        Ok(render_conventional(config, commits, Some(context)))
     }
 }
 
 /// Render the Keep-a-Changelog section body for a release based on `config`, parsed `commits`,
-/// and an optional authoritative `ReleaseContext`.
+/// and the release `context`.
 pub fn render_body(
     config: &Changelog,
     commits: &[ConventionalCommit],
-    context_override: Option<&ReleaseContext>,
+    context: &ReleaseContext,
 ) -> Result<String, Error> {
-    render_body_with_plugin(config, commits, context_override, None)
+    render_body_with_plugin(config, commits, context, None)
 }
 
 /// Render the Keep-a-Changelog section body for a release using an authoritative `ReleaseContext`.
@@ -191,7 +146,7 @@ pub fn render_body_with_context(
     commits: &[ConventionalCommit],
     context: &ReleaseContext,
 ) -> Result<String, Error> {
-    render_body(config, commits, Some(context))
+    render_body(config, commits, context)
 }
 
 /// Heading level of a root changelog section: `### Features` in the flat layout, and

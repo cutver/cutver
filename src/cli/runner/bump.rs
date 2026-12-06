@@ -41,10 +41,27 @@ pub fn run_bump(
     output: BumpOutput,
 ) -> i32 {
     let channel = mode.channel.map(Into::into);
+    let release_date = super::release_date();
     let outcome = if mode.defer_publish {
-        bump::run_deferred_publish(config, level, dry_run, skip_preflight, first_release, channel)
+        bump::run_deferred_publish(
+            config,
+            level,
+            dry_run,
+            skip_preflight,
+            first_release,
+            channel,
+            &release_date,
+        )
     } else {
-        bump::run_with_first_release(config, level, dry_run, skip_preflight, first_release, channel)
+        bump::run_with_first_release(
+            config,
+            level,
+            dry_run,
+            skip_preflight,
+            first_release,
+            channel,
+            &release_date,
+        )
     };
     match outcome {
         Ok(summary) => match emit(&summary, &output) {

@@ -65,15 +65,15 @@ the assets are uploaded by the workflow, and this repository renders its own not
 
 ## The draft-then-promote flow
 
-Seven jobs, in dependency order (`tests/release_pipeline_contract.rs`, `JOBS` and `VERIFIED_BEFORE_PUBLISHING`):
+Five jobs, in dependency order (`tests/release_pipeline_contract.rs`, `JOBS` and `VERIFIED_BEFORE_PUBLISHING`):
 
 | Job | What it does to the release |
 | :--- | :--- |
 | `version` | Builds the plugin-enabled CLI (`Build the CLI from this commit`), restores the declared plugin artifacts (`Restore the declared plugin artifacts`), then runs `cutver bump --defer-publish` (`Release (bump only)`). That dispatches `on_pre_bump` only, because `--defer-publish` leaves `on_post_release` to `cutver publish` ([plugin overview](plugin-overview.md):54) — no tag, no crate, no release (`tests/release_pipeline_contract.rs`, `the_version_job_publishes_nothing_irreversible`). |
-| `build`, `build-plugins` | Build and package both artifacts from the release commit. |
-| `smoke`, `smoke-plugins` | Run the packaged binaries. The plugin smoke proves the plugin surface is compiled in, not that the plugin works (`.github/scripts/release-smoke/run-plugins.sh`). |
-| `attest` | Records the `smoke` and `smoke-plugins` verdicts for the release commit (`Record the smoke verdicts`) and uploads them (`Upload the attestations`). |
-| `publish` | The only job that publishes, and it waits for the six jobs above (`publish.needs` in `release.yml`; `tests/release_pipeline_contract.rs`, `the_publish_job_waits_for_every_verification_job`). |
+| `build-plugins` | Builds and packages the one archive set the release carries (`cutver-plugins-<version>-<slug>`) from the release commit. |
+| `smoke-plugins` | Runs the packaged binary on every target. It proves the plugin surface is compiled in, not that a plugin works (`.github/scripts/release-smoke/run-plugins.sh`). |
+| `attest` | Records the `smoke` and `smoke-plugins` verdicts for the release commit (`Record the smoke verdicts`) with the archive its own smoke exercised, and uploads them (`Upload the attestations`). |
+| `publish` | The only job that publishes, and it waits for the four jobs above (`publish.needs` in `release.yml`; `tests/release_pipeline_contract.rs`, `the_publish_job_waits_for_every_verification_job`). |
 
 Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_the_crate_and_the_draft_are_published_after_verification` and `the_release_carries_the_gate_verdicts_it_enforced`):
 

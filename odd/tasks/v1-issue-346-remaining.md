@@ -60,8 +60,10 @@ its own cycle. Nothing in this repository is left.
 
 Gaps 8 and 9 were phase 6 of #326 (`odd/tasks/release-channel-dogfooding.md:7`), and phase 6 was the declared
 feature-freeze trigger: 1.0 could not freeze the contract while a program had to `cd` into the repository it drives and
-while a phase could not declare what it needs. Both landed on 2026-12-05, so **the trigger is satisfied** and the
-remaining freeze work is #346 block 4, below.
+while a phase could not declare what it needs. Both landed on 2026-12-05, so **the trigger is satisfied** and
+#346 itself **closed on 2026-12-05**, handing its last piece — the plugin compatibility policy — to
+`cutver/plugins`. That policy was then decided on 2026-12-06 to live in this repository instead:
+`docs/reference/plugin-compatibility.md`.
 
 ## What remains
 

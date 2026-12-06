@@ -191,7 +191,7 @@ mod tests {
         write(
             &root,
             "cutver.toml",
-            "[project]\nname = \"probe\"\n\n[[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n\
+            "[version]\ncurrent_source = \"Cargo.toml\"\n\n[[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n\
              [plugins.probe]\nruntime = \"wasm\"\nsource = \"probe.wasm\"\ncapabilities = [\"changelog.v1\"]\n\n\
              [plugins.probe.permissions]\nfilesystem = [\"..\"]\n",
         );

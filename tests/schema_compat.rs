@@ -128,6 +128,68 @@ const DOCTOR_KEYS: [&str; 5] = ["ok", "checks", "version_drift", "changelog_drif
 #[cfg(feature = "plugins")]
 const PLUGIN_LIST_KEYS: [&str; 1] = ["plugins"];
 
+/// The keys every object inside `plugin list --json`'s `plugins` array must carry.
+///
+/// Source of truth: `PluginStatus` (`crates/cutver-core/src/plugin/manage/status.rs:26`), whose field
+/// order is the contract, read back from a live run by `tests/plugin_manage.rs:137`. Pinning only the
+/// wrapper said nothing about what a consumer parsing one entry gets: `installed` and `digest` are
+/// the two the human report is built from, and `source`/`declared_hash` are `null`-when-absent rather
+/// than omitted, so one shape parses whether or not the artifact is in the cache.
+#[cfg(feature = "plugins")]
+const PLUGIN_LIST_ENTRY_KEYS: [&str; 6] = ["name", "runtime", "source", "declared_hash", "installed", "digest"];
+
+/// The keys `cutver plugin info --json` must carry.
+///
+/// Source of truth: `RegistryEntryJson` (`crates/cutver-core/src/plugin/registry/info.rs:14`), which
+/// the runner renders as `to_string_pretty(&Versioned::new(&entry))`
+/// (`src/cli/runner/plugin/info.rs:17`). The command fetches the entry over https before it renders
+/// anything, so this document is not observable from a binary run without the network — which a
+/// hermetic suite does not touch (Pillar IV.1) — and the reproduction in this suite is that one
+/// expression over the same public type, so a key removed from or renamed in the type fails here
+/// exactly as it would there.
+#[cfg(feature = "plugins")]
+const PLUGIN_ENTRY_KEYS: [&str; 7] = [
+    "name",
+    "description",
+    "author",
+    "tier",
+    "repository",
+    "capabilities",
+    "releases",
+];
+
+/// The keys every object inside a registry entry's `releases` array must carry.
+///
+/// Source of truth: `RegistryReleaseJson` (`crates/cutver-core/src/plugin/registry/info.rs:26`).
+/// `version` and `sha256` are what `plugin add` installs against, so a consumer that resolves a
+/// release from this surface reads them on a nested object the entry pin above does not reach.
+#[cfg(feature = "plugins")]
+const PLUGIN_RELEASE_KEYS: [&str; 3] = ["version", "url", "sha256"];
+
+/// The keys `cutver plugin search --json` must carry.
+///
+/// Source of truth: the wrapper `SearchJson` (`src/cli/runner/plugin/search.rs:19`), rendered by
+/// `render_search_json` as `to_string_pretty(&Versioned::new(&payload))` (`:23`). It is the same
+/// wrapper `plugin list` uses and it is
+/// kept as its own constant on purpose: each pin has to fail naming the surface it belongs to, and
+/// the two commands evolve in different files. Every object inside the array is a
+/// `RegistryEntryJson`, pinned by [`PLUGIN_ENTRY_KEYS`].
+#[cfg(feature = "plugins")]
+const PLUGIN_SEARCH_KEYS: [&str; 1] = ["plugins"];
+
+/// An index base on a closed loopback port, for the surfaces that fetch before they render.
+///
+/// `search_plugins` skips an entry it cannot fetch, so the command still exits 0 and renders its
+/// document with an empty list: the wrapper is observable without this suite ever reaching the
+/// network or resolving a name.
+#[cfg(feature = "plugins")]
+const CLOSED_LOOPBACK_INDEX: &str = "https://127.0.0.1:1/";
+
+/// `sha256("hello")`, so the fixtures carry a digest of the shape both surfaces promise without the
+/// suite gaining a hashing dependency — the same value `tests/plugin_manage.rs:19` uses.
+#[cfg(feature = "plugins")]
+const PLUGIN_ARTIFACT_SHA256: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
 /// The keys the machine error envelope must carry.
 ///
 /// Source of truth: `docs/internals/machine-contract.md` § Errors, owned by `FailureJson` /
@@ -252,13 +314,28 @@ fn assert_surface(surface: &str, document: &str, baseline: &[&str], prefix: &str
          docs/internals/machine-contract.md. Got: {document}"
     );
 
-    let emitted: BTreeSet<String> = parsed
+    let emitted = keys_of(&parsed, surface, document);
+    assert_keeps_every_key(surface, &emitted, baseline);
+}
+
+/// The keys of a parsed JSON object, failing with the document under test when it is not one.
+fn keys_of(parsed: &Value, surface: &str, document: &str) -> BTreeSet<String> {
+    parsed
         .as_object()
         .unwrap_or_else(|| panic!("{surface} must be a JSON object, got {document:?}"))
         .keys()
         .cloned()
-        .collect();
-    let missing: Vec<&str> = baseline.iter().copied().filter(|key| !emitted.contains(*key)).collect();
+        .collect()
+}
+
+/// The rule the whole suite exists for, over any object of a surface.
+///
+/// It takes the emitted key set rather than the document so the objects a surface *nests* — the entry
+/// of `plugin list --json`, the release of a registry entry — are pinned by the same rule and the
+/// same message as the document that carries them. A surface whose nested objects are unpinned is a
+/// surface a consumer still cannot parse.
+fn assert_keeps_every_key(surface: &str, emitted: &BTreeSet<String>, pinned: &[&str]) {
+    let missing: Vec<&str> = pinned.iter().copied().filter(|key| !emitted.contains(*key)).collect();
     assert!(
         missing.is_empty(),
         "{surface} no longer emits {missing:?}. A consumer that already reads {} silently starts \
@@ -481,6 +558,73 @@ fn changelog_latest_keeps_every_release_context_key_in_schema_version_one() {
     );
 }
 
+/// The release context of the release `show` was asked for, which is the *same* object `latest`
+/// renders: `changelog show` and `changelog latest` differ in which entry they resolve, not in what
+/// they serialize, so the key set is [`CHANGELOG_CONTEXT_KEYS`] and no second copy of it is kept —
+/// two constants with the same 36 strings would drift, and a template that breaks on one breaks on
+/// both.
+///
+/// The fixture carries two tagged releases because `--json` fails closed when the commit range is
+/// unreadable, and the range of the release being shown is its previous tag to its own.
+#[test]
+fn changelog_show_keeps_every_release_context_key_in_schema_version_one() {
+    let guard = FixtureGuard::new("schema-changelog-show");
+    let fixture = guard.fixture();
+    let cutver_toml = r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+
+[git]
+tag_prefix = "v"
+"#;
+    fixture.write("cutver.toml", cutver_toml);
+    fixture.write("package.json", PACKAGE_JSON);
+    fixture.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## [1.2.0] - 2026-02-01\n\n### Features\n- newer work\n\n## [1.1.0] - 2026-01-01\n\n### Fixes\n- older work\n",
+    );
+    init_git_repo(fixture);
+    initial_commit(fixture);
+    run_git_ok(&fixture.dir, &["tag", "v1.1.0"]);
+    run_git_ok(
+        &fixture.dir,
+        &["commit", "--allow-empty", "-q", "-m", "feat: newer work"],
+    );
+    run_git_ok(&fixture.dir, &["tag", "v1.2.0"]);
+
+    let document = stdout_of_success(
+        fixture,
+        &["changelog", "show", "1.2.0", "--json"],
+        "cutver changelog show --json",
+    );
+
+    assert_surface(
+        "`cutver changelog show --json`",
+        &document,
+        &CHANGELOG_CONTEXT_KEYS,
+        PRETTY_PREFIX,
+    );
+
+    // The release it was *asked for*, not the newest one in the file: a consumer that renders the
+    // wrong entry still gets a plausible object, so the two ends are pinned on the real surface.
+    let context: Value = serde_json::from_str(document.trim()).expect("the release context is one JSON object");
+    assert_eq!(
+        context["version"], "1.2.0",
+        "`show` describes the release it was asked for, never the newest entry. Got: {document}"
+    );
+    assert_eq!(
+        context["previous_version"], "1.1.0",
+        "`show` reads the range from the previous tag, and reports it. Got: {document}"
+    );
+}
+
 /// The diagnosis. Drift is data on stdout with exit `2`, so these keys are the entire machine
 /// surface of `doctor`.
 #[test]
@@ -503,6 +647,17 @@ fn plugin_list_keeps_its_plugins_key_in_schema_version_one() {
     // The plugin cache is resolved from the environment; keep it inside the fixture so the test
     // never reads or writes the ambient cache of whoever runs it.
     let cache = fixture.dir.join("plugin-cache");
+    // One configured plugin, because the keys *inside* the array are only observable when the array
+    // has an entry: an empty list pins the wrapper and nothing it carries. The artifact is left out
+    // of the cache on purpose, so this is the `installed: false` / `digest: "unknown"` shape — the
+    // one where a consumer would otherwise hit a `null` it did not expect.
+    fixture.write(
+        "cutver.toml",
+        &format!(
+            "{}\n[plugins.demo]\nruntime = \"wasm\"\nsource = \"demo-0.1.0.wasm\"\nhash = \"{PLUGIN_ARTIFACT_SHA256}\"\n",
+            fixture.read("cutver.toml")
+        ),
+    );
 
     let output = cutver_command(&fixture.dir)
         .env("CUTVER_PLUGIN_CACHE_DIR", &cache)
@@ -525,8 +680,105 @@ fn plugin_list_keeps_its_plugins_key_in_schema_version_one() {
     );
 
     let list: Value = serde_json::from_str(document.trim()).expect("the plugin list is one JSON object");
+    let plugins = list["plugins"].as_array().unwrap_or_else(|| {
+        panic!(
+            "`plugins` stays the array a consumer iterates, never a bare array standing in for the \
+             whole document. Got: {document}"
+        )
+    });
+    let entry = plugins.first().unwrap_or_else(|| {
+        panic!("the fixture configures one plugin, so the list has one entry to pin the keys inside it: {document}")
+    });
+    assert_keeps_every_key(
+        "`cutver plugin list --json`'s entry",
+        &keys_of(entry, "`cutver plugin list --json`'s entry", &document),
+        &PLUGIN_LIST_ENTRY_KEYS,
+    );
+}
+
+/// The registry entry `plugin info` prints, reproduced from the type the runner serializes.
+///
+/// The command fetches over https first, so no hermetic fixture can make it print this document; one
+/// expression in `src/cli/runner/plugin/info.rs` does, and this is that expression over the same
+/// public type and the same envelope.
+#[cfg(feature = "plugins")]
+fn plugin_entry_document() -> String {
+    use cutver::contract::Versioned;
+    use cutver::plugin::registry::{RegistryEntryJson, RegistryReleaseJson};
+
+    let entry = RegistryEntryJson {
+        name: "github-publish",
+        description: "Publish a GitHub release",
+        author: "cutver",
+        tier: "official",
+        repository: "https://github.com/cutver/plugins",
+        capabilities: vec!["on_post_release"],
+        releases: vec![RegistryReleaseJson {
+            version: "0.2.1".to_string(),
+            url: "https://example.invalid/github-publish-0.2.1.wasm",
+            sha256: PLUGIN_ARTIFACT_SHA256,
+        }],
+    };
+    serde_json::to_string_pretty(&Versioned::new(&entry)).expect("the registry entry serializes")
+}
+
+/// The entry `plugin info` describes, which a wrapper reads to decide what it may install.
+#[cfg(feature = "plugins")]
+#[test]
+fn plugin_info_keeps_every_entry_key_in_schema_version_one() {
+    let document = plugin_entry_document();
+
+    assert_surface(
+        "`cutver plugin info --json`",
+        &document,
+        &PLUGIN_ENTRY_KEYS,
+        PRETTY_PREFIX,
+    );
+
+    let entry: Value = serde_json::from_str(document.trim()).expect("the registry entry is one JSON object");
+    let release = entry["releases"][0]
+        .as_object()
+        .unwrap_or_else(|| panic!("`releases` stays the array of objects a consumer resolves against: {document}"));
+    assert_keeps_every_key(
+        "`cutver plugin info --json`'s release",
+        &keys_of(
+            &Value::Object(release.clone()),
+            "`cutver plugin info --json`'s release",
+            &document,
+        ),
+        &PLUGIN_RELEASE_KEYS,
+    );
+}
+
+/// The search result: the wrapper the runner owns (`SearchJson`, private to it), over registry
+/// entries.
+///
+/// The command fetches every entry over https, but `search_plugins` skips an entry it cannot fetch,
+/// so an index base on a closed loopback port still renders the document — empty list, exit 0, no
+/// DNS and no egress. What that run cannot show is the objects inside the array, which are the
+/// `RegistryEntryJson` [`PLUGIN_ENTRY_KEYS`] pins above.
+#[cfg(feature = "plugins")]
+#[test]
+fn plugin_search_keeps_its_plugins_key_in_schema_version_one() {
+    let guard = FixtureGuard::new("schema-plugin-search");
+    let fixture = guard.fixture();
+
+    let document = stdout_of_success(
+        fixture,
+        &["plugin", "search", "--json", "--registry", CLOSED_LOOPBACK_INDEX],
+        "cutver plugin search --json",
+    );
+
+    assert_surface(
+        "`cutver plugin search --json`",
+        &document,
+        &PLUGIN_SEARCH_KEYS,
+        PRETTY_PREFIX,
+    );
+
+    let result: Value = serde_json::from_str(document.trim()).expect("the search result is one JSON object");
     assert!(
-        list["plugins"].is_array(),
+        result["plugins"].is_array(),
         "`plugins` stays the array a consumer iterates, never a bare array standing in for the whole \
          document. Got: {document}"
     );

@@ -36,8 +36,8 @@
       "sourceType": "github"
     },
     "cutver-install": {
-      "commit": "994964b30dd63172a8e16495ffd422db9571cbbb",
-      "computedHash": "dcf23e6c1ee706b0fa2268782c0a6b2346167a90b557e40f495b201f2ba14ce6",
+      "commit": "9348aa0dbabb04f2b84d71d2293ce7d54d3e5f91",
+      "computedHash": "aa566fe9aedea63a307c65aaf88a951a6bc38121e1a34c6c7641b04874f98ca4",
       "skillPath": "skills/cutver-install/SKILL.md",
       "source": "cutver/skills",
       "sourceType": "github"

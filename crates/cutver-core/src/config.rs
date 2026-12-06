@@ -14,7 +14,11 @@ mod types;
 mod validation;
 
 pub use artifact::Artifact;
-pub use deprecations::{DEPRECATIONS, Deprecation, REMOVAL_VERSION, deprecations_in, deprecations_in_document};
+// `Deprecation.kind` is a public field, so `DeprecationKind` is already this module's public API:
+// naming it is what makes a public struct a caller can actually construct.
+pub use deprecations::{
+    DEPRECATIONS, Deprecation, DeprecationKind, REMOVAL_VERSION, deprecations_in, deprecations_in_document,
+};
 pub use discovery::{discover, load};
 pub use gates::Gates;
 pub use git::Git;

@@ -1,7 +1,10 @@
 # Feature: Plugin Invocation Contract v2 (ABI envelope + real WASM fixture)
 
-> **Status**: Shipped in part — the envelope and `PROTOCOL_VERSION = "1"` are in `main`; the changelog-context
-> enrichment and RFC 0001 remain (see *What shipped*)
+> **Status**: Shipped — the envelope and `PROTOCOL_VERSION = "1"`, the changelog-context enrichment
+> (`crates/cutver-pdk/src/changelog.rs`, `crates/cutver-core/src/changelog/context/release.rs`) and RFC 0001
+> are all in `main`. What is **not** here is the compatibility policy that tells an author what breaks and in
+> which release it may break: #346 closed on 2026-12-05 handing that to `cutver/plugins`, where the plugins
+> live (see *What shipped*)
 > **Target Version**: v0.13.0 — the envelope landed in v0.12.0, the protocol field in v0.22.0-alpha.1
 > **RFC**: [0001-wasm-plugin-architecture.md](../../docs/rfcs/0001-wasm-plugin-architecture.md)
 > **Constitutional Law**: [CONTRACT.md](../../CONTRACT.md) (Pillars I, III, IV)
@@ -53,9 +56,16 @@ pub struct PluginInvocation {
 - [x] `PluginDriver::invoke` takes the envelope; `WasmDriver` calls the single `invoke` export; `ProcessDriver` writes the envelope to stdin.
 - [x] Every `PluginManager::dispatch_*` supplies an explicit `operation` for all four capabilities.
 - [x] A real WASM fixture exists and an integration test proves the WASM path end-to-end (request in, rendered out).
-- [ ] `ChangelogRenderRequest` carries `repository`, `compare_url`, `is_prerelease` and `contributors` so changelog plugins can render new-contributor and compare-link sections.
-- [ ] RFC 0001 documents the invocation envelope, the single `invoke` export, and the operation names.
-- [ ] Zero clippy warnings with and without `--features plugins`, canonical formatting, green suite.
+- [x] `ChangelogRenderRequest` carries `repository`, `compare_url`, `is_prerelease` and `contributors` so changelog plugins can render new-contributor and compare-link sections.
+- [x] RFC 0001 documents the invocation envelope, the single `invoke` export, and the operation names.
+- [x] Zero clippy warnings with and without `--features plugins`, canonical formatting, green suite.
+
+**Superseded in part, 2026-12-06.** The three lines above were unchecked and the `## What shipped`
+paragraph below still said "the enrichment half is not", although the enrichment shipped in
+`crates/cutver-pdk/src/changelog.rs:20-41` and RFC 0001 documents the envelope at `:74-92`. The
+document now matches the tree. The one thing this feature did **not** produce — the compatibility policy
+that tells an author what breaks and in which release — was decided on 2026-12-06 to live in
+`docs/reference/plugin-compatibility.md` in this repository, not here.
 
 ---
 
@@ -71,12 +81,14 @@ pub struct PluginInvocation {
 - [x] Task 4b: Close the false-coverage gaps found by independent verification: rename the misnamed registration-only WASM test, make `MockEchoDriver` assert `(capability, operation)`, and add discriminating envelope guards to the three process-plugin integration scripts.
 
 ### Work unit 3 — Changelog context enrichment
-- [ ] Task 5a: Core computes first-time contributors. Add an honest `git::list_authors_before`, carry `first_time_contributors` through `AssembleContextParams` and `ReleaseContext`, and populate it at both release call sites with a fail-safe policy.
-- [ ] Task 5b: Extend `ChangelogRenderRequest` with `repository`, `compare_url`, `is_prerelease` and a `contributors` list carrying `is_first_contribution`, mapped from `ReleaseContext`, with serde defaults for compat.
-- [ ] Task 6: Document the invocation contract and operation names in RFC 0001.
+- [x] Task 5a: Core computes first-time contributors. Add an honest `git::list_authors_before`, carry `first_time_contributors` through `AssembleContextParams` and `ReleaseContext`, and populate it at both release call sites with a fail-safe policy. — in `main`: `crates/cutver-core/src/git/log/authors.rs`, populated at `crates/cutver-core/src/bump/exec/changelog.rs`.
+- [x] Task 5b: Extend `ChangelogRenderRequest` with `repository`, `compare_url`, `is_prerelease` and a `contributors` list carrying `is_first_contribution`, mapped from `ReleaseContext`, with serde defaults for compat. — in `main`: `crates/cutver-pdk/src/changelog.rs`, mapped at `crates/cutver-core/src/changelog/context/release.rs`.
+- [x] Task 6: Document the invocation contract and operation names in RFC 0001. — in `main`: `docs/rfcs/0001-wasm-plugin-architecture.md`.
 
 ### Verification
-- [ ] Task 7: Full verification suite.
+- [x] Task 7: Full verification suite. — the suites this feature owns are green in `main`, and the scope the
+  document is about is closed; the compatibility policy it never produced now lives at
+  `docs/reference/plugin-compatibility.md`.
 
 ---
 
@@ -95,7 +107,9 @@ pub struct PluginInvocation {
 
 ## What shipped
 
-The ABI half is in `main` and pinned; the enrichment half is not.
+The whole contract is in `main` and pinned. What this feature did not produce is the compatibility
+policy — what breaks, and in which release it may break — which now lives at
+`docs/reference/plugin-compatibility.md` in this repository.
 
 | Half | Where, today | Since |
 | :--- | :--- | :--- |

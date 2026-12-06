@@ -126,7 +126,7 @@ pub(super) mod keys;
 
 use keys::{
     ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, HOOKS_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS,
-    PROJECT_KEYS, PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS,
+    PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS,
 };
 
 /// Rejects any key the loader does not know, naming the enclosing table and the
@@ -142,7 +142,6 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
             return Err(first_unknown(value, key));
         }
         match key {
-            "project" => check_section(value, PROJECT_KEYS, "project")?,
             "version" => check_section(value, VERSION_KEYS, "version")?,
             "changelog" => check_section(value, CHANGELOG_KEYS, "changelog")?,
             "git" => check_section(value, GIT_KEYS, "git")?,
@@ -523,23 +522,19 @@ field = "version"
         assert_eq!(cfg.version.strategy, "manual");
     }
 
+    /// 1.0.0 removed the `[version] source` alias, so the spelling is an unknown key now: it is not
+    /// accepted and mapped onto `current_source`, it is refused and named.
     #[test]
-    fn version_source_alias_works() {
-        let toml = r#"
-[version]
-source = "package.json"
-
-[[manifest]]
-path = "Cargo.toml"
-kind = "cargo-package"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-"#;
-        let cfg = load_str(toml).unwrap();
-        assert_eq!(cfg.version.current_source, "package.json");
+    fn the_removed_version_source_alias_is_an_unknown_key() {
+        let removed = "[version]\nsource = \"package.json\"\n\n[[manifest]]\npath = \"package.json\"\nkind = \"json\"\nfield = \"version\"";
+        match load_str(removed) {
+            Err(ConfigError::UnknownKey { table, key }) => {
+                assert_eq!((table.as_str(), key.as_str()), ("version", "source"));
+            }
+            other => panic!("`[version] source` must be an unknown key, got: {other:?}"),
+        }
+        // The canonical key is untouched by the removal.
+        assert!(load_str(&removed.replace("source = ", "current_source = ")).is_ok());
     }
 
     #[test]

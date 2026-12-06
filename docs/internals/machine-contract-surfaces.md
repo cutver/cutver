@@ -30,9 +30,9 @@ included when no sink is named, and `--no-ci` turns it off entirely.
   message with `%`, CR and LF percent-escaped, so it stays one line. It precedes the machine envelope
   when both are emitted; a successful run annotates nothing.
 - A deprecated spelling writes one `::warning::` annotation with the same sentence the human line
-  carries, and the run keeps its exit code: a deprecation is not a failure. The spellings and the
-  release that removes each are in the [configuration reference](../reference/configuration.md#deprecated-keys);
-  a document the loader **rejects** writes the error and no deprecation line, as `doctor --json` does.
+  carries, and the run keeps its exit code: a deprecation is not a failure. 1.0.0 removed the last row
+  ([Removed in 1.0.0](../reference/configuration.md#removed-in-100)), so nothing renders today and
+  `warnings` stays an empty array; a document the loader **rejects** writes the error alone.
 - A sink that cannot be written degrades to a `warning:` line and the exit code still reports the
   release or the publication. Outside CI nothing is opened, annotated or created.
 

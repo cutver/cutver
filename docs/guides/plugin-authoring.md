@@ -175,4 +175,6 @@ characters; either fails closed at parse time.
 
 The design-level contract is in the [plugin architecture RFC](../rfcs/0001-wasm-plugin-architecture.md),
 and the operational side in the [plugin reference](../reference/plugins.md). A plugin replacing a
-manifest format uses the same envelope with the `manifest.v1` DTOs.
+manifest format uses the same envelope with the `manifest.v1` DTOs. What stays compatible across cutver
+releases, and what a `PROTOCOL_VERSION` bump costs, is in
+[Plugin compatibility](../reference/plugin-compatibility.md).

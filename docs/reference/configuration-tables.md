@@ -11,22 +11,9 @@
 
 | Table | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `[version]` | `strategy` | `string` | `"manual"` | `"plugin"` routes version computation to a `versioning.v1` plugin. `"manual"` and `"conventional"` are accepted and have no effect, so the bump level comes from the CLI argument; both are deprecated and a document that writes either one warns ([deprecated keys](configuration.md#deprecated-keys)). |
+| `[version]` | `strategy` | `string` | `"manual"` | `"plugin"` routes version computation to a `versioning.v1` plugin. `"manual"` and `"conventional"` are accepted and have no effect, so the bump level comes from the CLI argument; 1.0.0 removed the rows that warned about them, so neither warns any more ([removed keys](configuration.md#removed-in-100)). |
 | `[version]` | `plugin` | `string` | `None` | With `strategy = "plugin"`, names the `versioning.v1` plugin; omit it when exactly one declares that capability. |
 | `[version]` | `current_source` | `string` | `None` | Path to primary manifest. If omitted, first `[[manifest]]` is used. |
-
----
-
-## `[project]`
-
-Accepted and ignored, and deprecated: the loader parses `[project]`, reads no key in it, and warns
-when a document declares one. The changelog's project name comes from the repository name
-(`crates/cutver-core/src/changelog/context/assemble.rs:195`), so omitting the table changes nothing; the key is removed
-in 1.0.0 ([deprecated keys](configuration.md#deprecated-keys)).
-
-| Key | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `name` | `string` | `None` | Accepted and has no effect: the changelog's project name comes from the repository name, and the loader warns that the key is removed in 1.0.0. |
 
 ---
 

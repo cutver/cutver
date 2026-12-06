@@ -112,8 +112,6 @@ pub struct Config {
     #[serde(skip)]
     pub root_dir: PathBuf,
     #[serde(default)]
-    pub project: Project,
-    #[serde(default)]
     pub version: VersionSection,
     #[serde(default)]
     pub manifest: Vec<Manifest>,
@@ -150,11 +148,6 @@ pub struct Config {
     pub plugins: HashMap<crate::plugin::PluginName, crate::plugin::PluginConfig>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-pub struct Project {
-    pub name: Option<String>,
-}
-
 impl Config {
     /// Returns the primary manifest according to `version.current_source`,
     /// falling back to the first configured manifest.
@@ -168,7 +161,7 @@ impl Config {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct VersionSection {
-    #[serde(alias = "source", default)]
+    #[serde(default)]
     pub current_source: String,
     #[serde(default = "default_strategy")]
     pub strategy: String,
@@ -186,7 +179,6 @@ pub enum ManifestKind {
     Json {
         field: String,
     },
-    #[serde(alias = "toml")]
     CargoPackage,
     Gradle {
         version_name_field: String,
@@ -196,7 +188,6 @@ pub enum ManifestKind {
         pattern: String,
         replacement: String,
     },
-    #[serde(alias = "pyproject-toml")]
     Pyproject {
         #[serde(default)]
         table: Option<String>,
@@ -469,10 +460,16 @@ default_timeout = 60
         );
     }
 
+    /// The two legacy `kind` aliases are gone in 1.0.0: the values are refused by the tag dispatch
+    /// instead of being mapped onto `cargo-package` and `pyproject`.
     #[test]
-    fn pyproject_manifest_alias() {
-        let cfg = load_str(&manifest("pyproject-toml", "")).unwrap();
-        assert_eq!(cfg.manifest[0].kind, ManifestKind::Pyproject { table: None });
+    fn the_removed_manifest_kind_aliases_are_refused() {
+        for kind in ["toml", "pyproject-toml"] {
+            assert!(
+                matches!(load_str(&manifest(kind, "")), Err(ConfigError::Parse(_))),
+                "kind = {kind:?} was accepted"
+            );
+        }
     }
 
     #[test]
@@ -506,21 +503,24 @@ floating_major_tag = true
         assert!(!default_cfg.git.floating_major_tag);
     }
 
+    /// 1.0.0 removed `[project]`: its one key was parsed and read by nothing, and the project name
+    /// comes from the repository. The table is refused as an unknown key, before anything could warn
+    /// about it — the removal the deprecation row announced (`docs/reference/configuration.md`).
     #[test]
-    fn project_config_parsing_and_defaults() {
-        let toml = r#"
-[project]
-name = "my-tool"
-
-[[manifest]]
-path = "Cargo.toml"
-kind = "cargo-package"
-"#;
-        let c = load_str(toml).unwrap();
-        assert_eq!(c.project.name.as_deref(), Some("my-tool"));
-
-        let default_cfg = load_str(&manifest("cargo-package", "")).unwrap();
-        assert_eq!(default_cfg.project.name, None);
+    fn the_removed_project_table_is_an_unknown_key() {
+        match load_str(
+            &manifest("cargo-package", "").replace("[[manifest]]", "[project]\nname = \"x\"\n\n[[manifest]]"),
+        ) {
+            Err(ConfigError::UnknownKey { table, key }) => {
+                assert_eq!((table.as_str(), key.as_str()), ("project", "name"));
+            }
+            other => panic!("`[project] name` must be an unknown key, got: {other:?}"),
+        }
+        // With no key inside it, the table itself is what the answer names.
+        match load_str("[project]\n\n[[manifest]]\npath = \"a\"\nkind = \"cargo-package\"\n") {
+            Err(ConfigError::UnknownRootKey { key }) => assert_eq!(key, "project"),
+            other => panic!("an empty `[project]` must be an unknown top-level key, got: {other:?}"),
+        }
     }
 
     #[test]

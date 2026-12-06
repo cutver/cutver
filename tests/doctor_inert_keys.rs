@@ -1,15 +1,20 @@
-//! The two spellings the host accepts and does nothing with (ADR-0006 rule 4's honesty pass).
+//! What became of the two inert spellings, and the `doctor --json` key set they were reported under.
 //!
-//! ADR-0006 records that `[project] name` is parsed and never read, and that `[version] strategy` is
-//! honoured only when it is `"plugin"`. The maintainer's decision is to mark both inert — not to
-//! remove them and not to make them effective — and the deprecation channel is where a spelling that
-//! keeps working says so (`CONTRACT.md` Pillar IV.2). A reader has to be able to tell a rename from an
-//! accepted-and-ignored spelling, so the sentence names which one it is: a replacement to use, or the
-//! reason nothing happens.
+//! ADR-0006 rule 4's honesty pass marked two spellings the host accepted and did nothing with:
+//! `[project] name` and the two inert `[version] strategy` values. The deprecation rows said both would
+//! be removed in 1.0.0 and this release kept that promise in the only way that is not a second lie —
+//! but the two did not end the same way, because only one of them was a key:
 //!
-//! Both channels carry the same sentence, and neither moves `ok` or the exit code: warnings are not
-//! drift. This file drives the binary, because `tests/e2e_doctor.rs` is `#![cfg(unix)]` and executes
-//! nothing on this host.
+//! - `[project]` and `[project].name` are **gone**: the table is not a key of `cutver.toml` any more,
+//!   and a document that declares it is refused as an unknown key (the project name comes from the
+//!   repository, so there was no replacement to write);
+//! - `strategy` stays a **key**, because `"plugin"` is the one value release code reads
+//!   (`crates/cutver-core/src/bump/plan/resolve.rs:134`), and the two rows were values — `"manual"` and
+//!   `"conventional"` still load, still mean nothing, and no longer warn, because an empty table has
+//!   nothing to say.
+//!
+//! The channel itself is pinned here too: `doctor --json` keeps every key it had, `warnings` among
+//! them, and an empty array is what it carries.
 
 mod common;
 
@@ -20,22 +25,10 @@ use std::process::Output;
 use common::cutver_command;
 use tempfile::TempDir;
 
-/// The three rename sentences, byte for byte as they read before the inert rows existed.
-const SOURCE_MESSAGE: &str = "[version].source is deprecated, use current_source; it will be removed in 1.0.0";
-const KIND_TOML_MESSAGE: &str =
-    r#"[[manifest]].kind = "toml" is deprecated, use "cargo-package"; it will be removed in 1.0.0"#;
-const KIND_PYPROJECT_MESSAGE: &str =
-    r#"[[manifest]].kind = "pyproject-toml" is deprecated, use "pyproject"; it will be removed in 1.0.0"#;
-
-/// The sentences for the spellings that are accepted and have no effect. A warning with no
-/// replacement still says what happens instead, which is what makes it actionable.
-const PROJECT_NAME_MESSAGE: &str = "[project].name is accepted and has no effect (the project name comes from the repository); it will be removed in 1.0.0";
-const STRATEGY_MANUAL_MESSAGE: &str = r#"[version].strategy = "manual" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
-const STRATEGY_CONVENTIONAL_MESSAGE: &str = r#"[version].strategy = "conventional" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
-
 /// Every key `doctor --json` may carry: a warning travels in `warnings`, never under a new name, the
 /// release-notes gate travels in `notes_drift`, which is `null` without `--check-notes`, and the
 /// declared per-phase needs travel in `needs`, `[]` for a document that declares none (#326 gap 8).
+/// 1.0.0 emptied the table behind `warnings` and moved none of this.
 const DOCTOR_KEYS: [&str; 10] = [
     "schemaVersion",
     "ok",
@@ -50,8 +43,6 @@ const DOCTOR_KEYS: [&str; 10] = [
 ];
 
 const PACKAGE_JSON: &str = "{\n  \"name\": \"inert\",\n  \"version\": \"1.2.3\"\n}\n";
-const CARGO_TOML: &str = "[package]\nname = \"inert\"\nversion = \"1.2.3\"\n";
-const PYPROJECT_TOML: &str = "[project]\nname = \"inert\"\nversion = \"1.2.3\"\n";
 
 /// The one manifest most documents here need: a JSON file holding the version.
 const JSON_MANIFEST: &str = r#"[[manifest]]
@@ -60,13 +51,11 @@ kind = "json"
 field = "version"
 "#;
 
-/// A workspace whose `cutver.toml` is `toml`, with every file a document here can name.
+/// A workspace whose `cutver.toml` is `toml`.
 fn workspace(toml: &str) -> TempDir {
     let dir = TempDir::new().expect("a temporary workspace");
     fs::write(dir.path().join("cutver.toml"), toml).expect("writing cutver.toml");
     fs::write(dir.path().join("package.json"), PACKAGE_JSON).expect("writing package.json");
-    fs::write(dir.path().join("Cargo.toml"), CARGO_TOML).expect("writing Cargo.toml");
-    fs::write(dir.path().join("pyproject.toml"), PYPROJECT_TOML).expect("writing pyproject.toml");
     dir
 }
 
@@ -85,8 +74,8 @@ fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).to_string()
 }
 
-/// The deprecation lines stderr carries, in the order they were printed, without the `warning: `
-/// prefix: whole sentences instead of a `contains`, so an extra or missing line is a failure.
+/// The deprecation lines stderr carries, without the `warning: ` prefix: whole sentences instead of a
+/// `contains`, so an extra or missing line is a failure.
 fn warning_lines(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| line.strip_prefix("warning: "))
@@ -104,115 +93,61 @@ fn assert_exit(output: &Output, expected: i32) {
     );
 }
 
-/// `[project] name` is parsed, nothing reads it, and the one warning says exactly that: accepted,
-/// no effect, why, and the release that removes it.
+/// `[project].name` was a key, so the removal is a refusal: the same unknown-key sentence a typo gets,
+/// naming the key and the table, with no warning attached to a document that does not load.
 #[test]
-fn an_inert_project_name_warns_once_and_says_what_happens_instead() {
+fn the_removed_project_name_key_is_refused_as_an_unknown_key() {
     let dir = workspace(&format!("[project]\nname = \"inert\"\n\n{JSON_MANIFEST}"));
 
     let output = plain(dir.path(), &["doctor"]);
 
-    assert_exit(&output, 0);
+    assert_exit(&output, 1);
     let stderr = stderr_of(&output);
-    let warnings = warning_lines(&stderr);
-    assert_eq!(
-        warnings,
-        vec![PROJECT_NAME_MESSAGE.to_string()],
-        "one warning, naming the key once; stderr: {stderr}"
-    );
-    let line = &warnings[0];
-    assert!(line.starts_with("[project].name"), "stderr: {stderr}");
     assert!(
-        line.contains("is accepted"),
-        "the reader must know the spelling still parses; stderr: {stderr}"
+        stderr.contains("unknown configuration key 'name' in [project] table in cutver.toml"),
+        "the removal left an unknown key where a warning used to be; stderr: {stderr}"
     );
-    assert!(
-        line.contains("has no effect"),
-        "an inert spelling is not a rename and must not read like one; stderr: {stderr}"
-    );
-    assert!(
-        line.contains("removed in 1.0.0"),
-        "a warning nobody can act on is not a deprecation; stderr: {stderr}"
-    );
-    assert!(
-        !stdout_of(&output).contains("warning: "),
-        "stdout carries the payload, never the warning; stdout: {}",
-        stdout_of(&output)
-    );
-}
-
-/// Two inert spellings in one document: one warning each, each naming its own key and value.
-#[test]
-fn the_two_inert_spellings_warn_once_each_naming_their_own_key_and_value() {
-    let dir = workspace(&format!(
-        "[version]\nstrategy = \"manual\"\n\n[project]\nname = \"inert\"\n\n{JSON_MANIFEST}"
-    ));
-
-    let output = plain(dir.path(), &["doctor"]);
-
-    assert_exit(&output, 0);
-    assert_eq!(
-        warning_lines(&stderr_of(&output)),
-        vec![PROJECT_NAME_MESSAGE.to_string(), STRATEGY_MANUAL_MESSAGE.to_string()],
-        "two warnings — not one, not three; stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// A document can carry both kinds at once, and the human output has to stay readable: one line per
-/// spelling, each a whole sentence, so `[project].name`, `[version].source` and `strategy` never
-/// share a line or lose their own subject.
-#[test]
-fn two_inert_spellings_and_a_rename_are_three_warnings_naming_their_own_key() {
-    let dir = workspace(&format!(
-        "[version]\nsource = \"package.json\"\nstrategy = \"conventional\"\n\n[project]\nname = \"inert\"\n\n{JSON_MANIFEST}"
-    ));
-
-    let output = plain(dir.path(), &["doctor"]);
-
-    assert_exit(&output, 0);
-    assert_eq!(
-        warning_lines(&stderr_of(&output)),
-        vec![
-            SOURCE_MESSAGE.to_string(),
-            PROJECT_NAME_MESSAGE.to_string(),
-            STRATEGY_CONVENTIONAL_MESSAGE.to_string(),
-        ],
-        "stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// No false warning: `"plugin"` is the one value any code reads (`crates/cutver-core/src/bump/plan/resolve.rs:134`),
-/// and a document with no `[project]` table has no `name` to warn about.
-#[test]
-fn a_strategy_the_host_honours_and_an_absent_project_table_warn_about_neither() {
-    let dir = workspace(&format!("[version]\nstrategy = \"plugin\"\n\n{JSON_MANIFEST}"));
-
-    let output = plain(dir.path(), &["doctor", "--json"]);
-
-    assert_exit(&output, 0);
-    let stderr = stderr_of(&output);
     assert!(
         warning_lines(&stderr).is_empty(),
-        "neither spelling is deprecated here; stderr: {stderr}"
+        "a refused document warns about nothing; stderr: {stderr}"
     );
-    let document: serde_json::Value = serde_json::from_str(&stdout_of(&output)).expect("one JSON object on stdout");
-    assert_eq!(
-        document["warnings"],
-        serde_json::json!([]),
-        "an absent warning is an empty array; stdout: {}",
+    assert!(
+        stdout_of(&output).is_empty(),
+        "the refusal prints no payload; stdout: {}",
         stdout_of(&output)
     );
 }
 
-/// The same sentences reach the machine channel, under the existing key, and change neither `ok`
-/// nor the exit code: a warning is not drift.
+/// The two inert `strategy` values were values, so they are still accepted — and silent, because the
+/// rows that warned about them are what 1.0.0 deleted. `"plugin"` is the only value read anywhere.
 #[test]
-fn doctor_json_carries_the_same_sentences_and_a_warning_is_not_drift() {
-    let dir = workspace(&format!(
-        "[version]\nstrategy = \"manual\"\n\n[project]\nname = \"inert\"\n\n{JSON_MANIFEST}"
-    ));
+fn the_two_inert_strategy_values_still_load_and_warn_about_neither() {
+    for strategy in ["manual", "conventional"] {
+        let dir = workspace(&format!("[version]\nstrategy = \"{strategy}\"\n\n{JSON_MANIFEST}"));
+
+        let output = plain(dir.path(), &["doctor", "--json"]);
+
+        assert_exit(&output, 0);
+        assert!(
+            warning_lines(&stderr_of(&output)).is_empty(),
+            "an empty table has nothing to say about `{strategy}`; stderr: {}",
+            stderr_of(&output)
+        );
+        let document: serde_json::Value = serde_json::from_str(&stdout_of(&output)).expect("one JSON object on stdout");
+        assert_eq!(
+            document["warnings"],
+            serde_json::json!([]),
+            "the machine channel is empty, not absent: {}",
+            stdout_of(&output)
+        );
+    }
+}
+
+/// The channel survives the removal: every `doctor --json` key is still there, the schema version is
+/// still first, a clean run is still `ok: true`, and `warnings` is still an empty array.
+#[test]
+fn doctor_json_carries_every_key_and_an_empty_warnings_array() {
+    let dir = workspace(&format!("[version]\nstrategy = \"manual\"\n\n{JSON_MANIFEST}"));
 
     let output = plain(dir.path(), &["doctor", "--json"]);
 
@@ -223,11 +158,11 @@ fn doctor_json_carries_the_same_sentences_and_a_warning_is_not_drift() {
         "the schema version stays the first key: {stdout}"
     );
     let document: serde_json::Value = serde_json::from_str(&stdout).expect("one JSON object on stdout");
-    assert_eq!(document["ok"], true, "warnings are not drift: {stdout}");
+    assert_eq!(document["ok"], true, "an empty channel is not drift: {stdout}");
     assert_eq!(
         document["warnings"],
-        serde_json::json!([PROJECT_NAME_MESSAGE, STRATEGY_MANUAL_MESSAGE]),
-        "the same sentences, in the same order, as data: {stdout}"
+        serde_json::json!([]),
+        "an absent warning is an empty array; {stdout}"
     );
     let mut keys: Vec<&str> = document
         .as_object()
@@ -240,51 +175,10 @@ fn doctor_json_carries_the_same_sentences_and_a_warning_is_not_drift() {
     expected.sort_unstable();
     assert_eq!(
         keys, expected,
-        "a warning travels in `warnings`; it never adds a key: {stdout}"
+        "emptying the table behind `warnings` moves no key: {stdout}"
     );
     assert!(
         !stdout.contains("warning: "),
         "the human sentence stays on stderr; stdout: {stdout}"
-    );
-    assert_eq!(
-        warning_lines(&stderr_of(&output)),
-        vec![PROJECT_NAME_MESSAGE.to_string(), STRATEGY_MANUAL_MESSAGE.to_string()],
-        "the human line is emitted either way; stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// The rename rows keep their message text: changing the row type must not change a single byte a
-/// reader already learned.
-#[test]
-fn the_three_rename_sentences_are_byte_for_byte_unchanged() {
-    let dir = workspace(
-        r#"[version]
-source = "package.json"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-
-[[manifest]]
-path = "Cargo.toml"
-kind = "toml"
-
-[[manifest]]
-path = "pyproject.toml"
-kind = "pyproject-toml"
-"#,
-    );
-
-    let output = plain(dir.path(), &["doctor", "--json"]);
-
-    assert_exit(&output, 0);
-    let document: serde_json::Value = serde_json::from_str(&stdout_of(&output)).expect("one JSON object on stdout");
-    assert_eq!(
-        document["warnings"],
-        serde_json::json!([SOURCE_MESSAGE, KIND_TOML_MESSAGE, KIND_PYPROJECT_MESSAGE]),
-        "stdout: {}",
-        stdout_of(&output)
     );
 }

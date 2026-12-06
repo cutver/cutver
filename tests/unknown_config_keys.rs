@@ -86,7 +86,7 @@ kind = "cargo-package"
 
 [[manifest]]
 path = "Cargo.toml.toml"
-kind = "toml"
+kind = "cargo-package"
 
 [[manifest]]
 path = "package.json"
@@ -112,7 +112,7 @@ table = "tool.poetry"
 
 [[manifest]]
 path = "pyproject-alt.toml"
-kind = "pyproject-toml"
+kind = "pyproject"
 
 [[manifest]]
 path = "plugin-manifest.txt"

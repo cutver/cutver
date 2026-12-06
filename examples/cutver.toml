@@ -1,8 +1,9 @@
 # cutver.toml — a project that exercises most of what cutver 0.20.0 can do.
 # Every block below is read by the tool. Docs: https://github.com/cutver/cutver/tree/main/docs
 #
-# There is no `[project]` table: `[project] name` is accepted and has no effect, and the changelog's
-# project name comes from the repository name, so this example does not teach a key that does nothing.
+# There is no `[project]` table: 1.0.0 removed it, because its one key was `name` and the changelog's
+# project name comes from the repository name. A file that still declares it is refused as an unknown
+# key, so this example does not teach a table that no longer exists.
 
 [version]
 # Where the current version is read from. Omit it and cutver uses the first [[manifest]].

@@ -1,8 +1,19 @@
-//! The deprecation channel (#272, v1.0 block 2 of #346).
+//! The deprecation channel at 1.0.0: the table is empty, and the six spellings it carried are refused.
 //!
-//! A deprecated spelling keeps working, warns on stderr in exactly one sentence that names both
-//! spellings and the release that removes it, reaches a detected CI as one annotation, and never
-//! touches stdout, the exit code or the difference between "deprecated" and "unknown".
+//! This file used to assert the opposite — six deprecated spellings that kept working and warned. The
+//! 1.0.0 release executes the removal those rows announced (S9): the rows are gone, the loader's
+//! tolerance is gone, and every spelling the table named is an unknown key now. What is pinned here is
+//! both halves at once:
+//!
+//! - the channel still exists — `DEPRECATIONS` is empty, `--json` still carries a `warnings` array, and
+//!   a warning never moves an exit code — because it is the machinery the next rename needs;
+//! - every removed spelling fails closed, naming the key and the table it lives in, before anything
+//!   could warn about a document that does not load.
+//!
+//! The two `[version] strategy` rows were **values**, not keys, so they were not removed with the rest:
+//! `strategy` is still a key, `"manual"` and `"conventional"` still load, and `"plugin"` is still the
+//! only value release code reads. `a_strategy_value_the_host_does_not_read_still_loads_silently` pins
+//! that, because an upgrading reader has to know what happened to them.
 
 mod common;
 
@@ -14,27 +25,22 @@ use common::ci::Sinks;
 use common::cutver_command;
 use tempfile::TempDir;
 
-/// The sentence `[version].source` must warn with, exactly as the maintainer approved its shape:
-/// `warning: <where> is deprecated, use <canonical>; it will be removed in <version>`.
-const SOURCE_MESSAGE: &str = "[version].source is deprecated, use current_source; it will be removed in 1.0.0";
+/// What the loader answers for the removed `[version] source` alias: not a key any more, so the
+/// unknown-key pass refuses the document and names the key and the table it lives in.
+const SOURCE_ERROR: &str = "unknown configuration key 'source' in [version] table in cutver.toml";
 
-/// The same sentence for the `kind` values, which name a value rather than a table key.
-const KIND_TOML_MESSAGE: &str =
-    r#"[[manifest]].kind = "toml" is deprecated, use "cargo-package"; it will be removed in 1.0.0"#;
-const KIND_PYPROJECT_MESSAGE: &str =
-    r#"[[manifest]].kind = "pyproject-toml" is deprecated, use "pyproject"; it will be removed in 1.0.0"#;
+/// The same sentence for `[project].name`, whose table is not accepted either.
+const PROJECT_NAME_ERROR: &str = "unknown configuration key 'name' in [project] table in cutver.toml";
 
-/// The sentences for the spellings the host accepts and does nothing with. They name no
-/// replacement, because there is none: they say why nothing happens instead (ADR-0006 rule 4).
-const PROJECT_NAME_MESSAGE: &str = "[project].name is accepted and has no effect (the project name comes from the repository); it will be removed in 1.0.0";
-const STRATEGY_MANUAL_MESSAGE: &str = r#"[version].strategy = "manual" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
-const STRATEGY_CONVENTIONAL_MESSAGE: &str = r#"[version].strategy = "conventional" is accepted and has no effect (the bump level comes from the command line); it will be removed in 1.0.0"#;
+/// `[project]` with no key inside it leaves no key to name, so the answer names the table as an unknown
+/// top-level key of the document.
+const PROJECT_TABLE_ERROR: &str = "unknown top-level key 'project' in cutver.toml";
 
 const PACKAGE_JSON: &str = "{\n  \"name\": \"deprecations\",\n  \"version\": \"1.2.3\"\n}\n";
 const CARGO_TOML: &str = "[package]\nname = \"deprecations\"\nversion = \"1.2.3\"\n";
 const PYPROJECT_TOML: &str = "[project]\nname = \"deprecations\"\nversion = \"1.2.3\"\n";
 
-/// A workspace whose `cutver.toml` is `config`, with the manifests that document names.
+/// A workspace whose `cutver.toml` is `toml`, with every manifest a document here can name.
 fn workspace(toml: &str) -> TempDir {
     let dir = TempDir::new().expect("a temporary workspace");
     fs::write(dir.path().join("cutver.toml"), toml).expect("writing cutver.toml");
@@ -59,11 +65,6 @@ fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).to_string()
 }
 
-/// Lines of `text` that are exactly `line`, so "warned once" is a count and not a `contains`.
-fn line_count(text: &str, line: &str) -> usize {
-    text.lines().filter(|candidate| *candidate == line).count()
-}
-
 fn assert_exit(output: &Output, expected: i32) {
     assert_eq!(
         output.status.code(),
@@ -74,12 +75,55 @@ fn assert_exit(output: &Output, expected: i32) {
     );
 }
 
-/// The deprecated `[version].source` alias: accepted, and warned about naming both spellings.
+/// Fails closed means all four: a non-zero exit, the sentence on stderr, an empty stdout, and no
+/// warning — a document the loader refuses must not be reported as a document with a deprecation.
+fn assert_fails_closed(output: &Output, expected_code: i32, sentence: &str) {
+    assert_exit(output, expected_code);
+    let stderr = stderr_of(output);
+    assert!(
+        stderr.contains(sentence),
+        "the refusal must name the offending spelling and where it lives ({sentence}); stderr: {stderr}"
+    );
+    assert!(
+        stdout_of(output).is_empty(),
+        "a refused document prints no payload; stdout: {}",
+        stdout_of(output)
+    );
+    assert!(
+        !stderr.contains("warning:"),
+        "a document that does not load cannot carry a deprecation warning; stderr: {stderr}"
+    );
+}
+
+/// The channel's first half: the table the release emptied, and the plumbing that still reads it.
+///
+/// A row re-added here is what turns 1.0.0's removal back into a promise, so the assertion fails on
+/// purpose: adding a spelling back means restoring the loader tolerance that keeps it loading, its
+/// branch in the scan, and the sentence a reader acts on.
 #[test]
-fn a_deprecated_version_key_still_works_and_warns_naming_both_spellings() {
+fn the_table_is_empty_and_the_release_that_emptied_it_was_one_zero_zero() {
+    assert!(
+        cutver::config::DEPRECATIONS.is_empty(),
+        "1.0.0 removed the six spellings this table carried; a row here without the loader's tolerance \
+         would be a deprecation that removes nothing, which is the lie this release corrected: {:?}",
+        cutver::config::DEPRECATIONS
+    );
+    assert_eq!(
+        cutver::config::REMOVAL_VERSION,
+        "1.0.0",
+        "the release the removed rows named is the release that shipped their removal"
+    );
+}
+
+/// A canonical document is silent, and that silence is the channel working: an empty table scans to an
+/// empty answer, so nothing is rendered and nothing reaches either channel.
+#[test]
+fn a_canonical_document_still_loads_and_warns_nothing() {
     let dir = workspace(
         r#"[version]
-source = "package.json"
+current_source = "package.json"
+strategy = "plugin"
+plugin = "probe"
 
 [[manifest]]
 path = "package.json"
@@ -91,67 +135,195 @@ field = "version"
     let output = plain(dir.path(), &["doctor"]);
 
     assert_exit(&output, 0);
-    let stderr = stderr_of(&output);
     assert!(
-        stderr.contains(&format!("warning: {SOURCE_MESSAGE}")),
-        "the warning must name both spellings and the removal release; stderr: {stderr}"
-    );
-    assert!(
-        !stdout_of(&output).contains("deprecated"),
-        "stdout carries the payload, never the warning; stdout: {}",
-        stdout_of(&output)
+        !stderr_of(&output).contains("warning:"),
+        "a canonical document warns about nothing; stderr: {}",
+        stderr_of(&output)
     );
 }
 
-/// The legacy `kind = "toml"`, whose spelling is a value rather than a key.
+/// The removed `[version] source` alias, in its table form.
 #[test]
-fn a_legacy_cargo_manifest_kind_still_works_and_warns() {
+fn the_removed_version_source_key_fails_closed_naming_its_table() {
     let dir = workspace(
         r#"[version]
+source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#,
+    );
+
+    assert_fails_closed(&plain(dir.path(), &["doctor"]), 1, SOURCE_ERROR);
+}
+
+/// The same key in the inline spelling of the same table: the scan used to read both forms, so the
+/// refusal has to reach both forms too.
+#[test]
+fn the_removed_version_source_key_fails_closed_in_an_inline_table() {
+    let dir = workspace(
+        r#"version = { source = "package.json" }
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#,
+    );
+
+    assert_fails_closed(&plain(dir.path(), &["doctor"]), 1, SOURCE_ERROR);
+}
+
+/// `[project] name`, the removed key with no replacement: the project name comes from the repository.
+#[test]
+fn the_removed_project_name_key_fails_closed_naming_its_table() {
+    let dir = workspace(
+        r#"[project]
+name = "probe"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#,
+    );
+
+    assert_fails_closed(&plain(dir.path(), &["doctor"]), 1, PROJECT_NAME_ERROR);
+}
+
+/// `[project]` alone: the table is not a table of `cutver.toml` any more, and because it has no key
+/// inside it, the answer names the table itself as the unknown top-level key.
+#[test]
+fn the_removed_project_table_fails_closed_naming_the_table() {
+    let dir = workspace(
+        r#"[project]
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#,
+    );
+
+    assert_fails_closed(&plain(dir.path(), &["doctor"]), 1, PROJECT_TABLE_ERROR);
+}
+
+/// The two removed `kind` values. They are values, so serde's tag dispatch is what refuses them: the
+/// message names the value, the line the `[[manifest]]` table starts on, and every value that is
+/// accepted, which is what tells a reader what to write instead.
+#[test]
+fn the_removed_manifest_kind_values_fail_closed_naming_the_value_and_its_line() {
+    for (document, value) in [
+        (
+            r#"[version]
 current_source = "Cargo.toml"
 
 [[manifest]]
 path = "Cargo.toml"
 kind = "toml"
 "#,
-    );
-
-    let output = plain(dir.path(), &["doctor"]);
-
-    assert_exit(&output, 0);
-    assert!(
-        stderr_of(&output).contains(&format!("warning: {KIND_TOML_MESSAGE}")),
-        "stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// The legacy `kind = "pyproject-toml"`.
-#[test]
-fn a_legacy_pyproject_manifest_kind_still_works_and_warns() {
-    let dir = workspace(
-        r#"[version]
+            "toml",
+        ),
+        (
+            r#"[version]
 current_source = "pyproject.toml"
 
 [[manifest]]
 path = "pyproject.toml"
 kind = "pyproject-toml"
 "#,
+            "pyproject-toml",
+        ),
+    ] {
+        let dir = workspace(document);
+        let output = plain(dir.path(), &["doctor"]);
+
+        assert_fails_closed(&output, 1, &format!("unknown variant `{value}`"));
+        let stderr = stderr_of(&output);
+        assert!(
+            stderr.contains("TOML parse error at line 4, column 1"),
+            "serde's tag dispatch points at the table the value sits in, so a reader can find it; stderr: {stderr}"
+        );
+        assert!(
+            stderr.contains("`cargo-package`") && stderr.contains("`pyproject`"),
+            "the refusal lists what is accepted instead; stderr: {stderr}"
+        );
+    }
+}
+
+/// The removed `kind` value in a root-level inline array, the second form the old scan read.
+#[test]
+fn the_removed_manifest_kind_fails_closed_in_an_inline_array() {
+    let dir = workspace(
+        r#"manifest = [{ path = "Cargo.toml", kind = "toml" }]
+
+[version]
+current_source = "Cargo.toml"
+"#,
     );
 
-    let output = plain(dir.path(), &["doctor"]);
+    assert_fails_closed(&plain(dir.path(), &["doctor"]), 1, "unknown variant `toml`");
+}
 
-    assert_exit(&output, 0);
-    assert!(
-        stderr_of(&output).contains(&format!("warning: {KIND_PYPROJECT_MESSAGE}")),
-        "stderr: {}",
-        stderr_of(&output)
+/// `strategy` is a key, and its two inert values are values: neither was in the removal. The one value
+/// release code reads is `"plugin"` (`crates/cutver-core/src/bump/plan/resolve.rs:134`), so `"manual"`
+/// and `"conventional"` load, mean nothing, and warn about nothing now that the row is gone.
+#[test]
+fn a_strategy_value_the_host_does_not_read_still_loads_silently() {
+    for strategy in ["manual", "conventional"] {
+        let dir = workspace(&format!(
+            r#"[version]
+strategy = "{strategy}"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#
+        ));
+
+        let output = plain(dir.path(), &["doctor"]);
+
+        assert_exit(&output, 0);
+        assert!(
+            !stderr_of(&output).contains("warning:"),
+            "the table is empty, so no value warns; stderr: {}",
+            stderr_of(&output)
+        );
+    }
+}
+
+/// A key that was never valid stays a different failure from a removed one: both are refused, and the
+/// sentence names the table, the key and the document in the same words. Nothing about the removal
+/// softened the unknown-key rule.
+#[test]
+fn a_typo_is_refused_with_the_same_sentence_a_removed_key_gets() {
+    let dir = workspace(
+        r#"[version]
+current_source = "package.json"
+colour = "deprecations"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+"#,
+    );
+
+    assert_fails_closed(
+        &plain(dir.path(), &["doctor"]),
+        1,
+        "unknown configuration key 'colour' in [version] table in cutver.toml",
     );
 }
 
-/// Under a detected CI the same sentence is also one annotation, and the exit code does not move.
+/// Under a detected CI the refusal is an error annotation, not a warning annotation: the removed key
+/// is a load failure now, and the two channels must not be confused by a runner that only reads the
+/// command stream.
 #[test]
-fn under_ci_the_same_sentence_is_one_warning_annotation() {
+fn a_removed_key_is_an_error_annotation_under_ci_never_a_warning_annotation() {
     let dir = workspace(
         r#"[version]
 source = "package.json"
@@ -166,216 +338,14 @@ field = "version"
 
     let output = common::ci::with_ci(dir.path(), &["doctor"], &sinks);
 
-    assert_exit(&output, 0);
-    let stderr = stderr_of(&output);
-    assert!(
-        stderr.contains(&format!("::warning::{SOURCE_MESSAGE}")),
-        "a detected CI gets the annotation with the same text; stderr: {stderr}"
-    );
-    assert!(
-        stderr.contains(&format!("warning: {SOURCE_MESSAGE}")),
-        "the human line stays, because a reader of the log is not a runner; stderr: {stderr}"
-    );
-    assert!(
-        !stdout_of(&output).contains("::warning::"),
-        "the annotation never reaches stdout; stdout: {}",
-        stdout_of(&output)
-    );
-}
-
-/// The two cases stay distinguishable: a never-valid key still fails closed, and it does not warn.
-#[test]
-fn an_unknown_key_still_fails_closed_and_never_warns() {
-    let dir = workspace(
-        r#"[version]
-source = "package.json"
-
-[project]
-colour = "deprecations"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-"#,
-    );
-
-    let output = plain(dir.path(), &["doctor"]);
-
     assert_exit(&output, 1);
     let stderr = stderr_of(&output);
     assert!(
-        stderr.contains("unknown configuration key 'colour' in [project] table in cutver.toml"),
-        "the unknown-key message is unchanged; stderr: {stderr}"
+        stderr.contains("::error::"),
+        "a refused document is an error for the runner; stderr: {stderr}"
     );
     assert!(
-        !stderr.contains("deprecated"),
-        "a rejected document warns about nothing; stderr: {stderr}"
-    );
-}
-
-/// The legacy key inside an inline `[version]` table: same alias, same sentence, once.
-#[test]
-fn a_version_inline_table_loads_and_warns_once() {
-    let dir = workspace(
-        r#"version = { source = "package.json" }
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-"#,
-    );
-
-    let output = plain(dir.path(), &["doctor"]);
-
-    assert_exit(&output, 0);
-    assert_eq!(
-        line_count(&stderr_of(&output), &format!("warning: {SOURCE_MESSAGE}")),
-        1,
-        "stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// The legacy `kind` inside a root-level inline array of tables.
-#[test]
-fn a_manifest_inline_array_loads_and_warns_once() {
-    let dir = workspace(
-        r#"manifest = [{ path = "Cargo.toml", kind = "toml" }]
-
-[version]
-current_source = "Cargo.toml"
-"#,
-    );
-
-    let output = plain(dir.path(), &["doctor"]);
-
-    assert_exit(&output, 0);
-    assert_eq!(
-        line_count(&stderr_of(&output), &format!("warning: {KIND_TOML_MESSAGE}")),
-        1,
-        "stderr: {}",
-        stderr_of(&output)
-    );
-}
-
-/// Two spellings in one document warn once each: not twice, not zero times.
-#[test]
-fn two_deprecated_spellings_warn_once_each() {
-    let dir = workspace(
-        r#"[version]
-source = "package.json"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-
-[[manifest]]
-path = "Cargo.toml"
-kind = "toml"
-"#,
-    );
-
-    let output = plain(dir.path(), &["doctor"]);
-    let stderr = stderr_of(&output);
-
-    assert_exit(&output, 0);
-    assert_eq!(
-        line_count(&stderr, &format!("warning: {SOURCE_MESSAGE}")),
-        1,
-        "stderr: {stderr}"
-    );
-    assert_eq!(
-        line_count(&stderr, &format!("warning: {KIND_TOML_MESSAGE}")),
-        1,
-        "stderr: {stderr}"
-    );
-    assert_eq!(stderr.matches("deprecated").count(), 2, "stderr: {stderr}");
-}
-
-/// No entry is decorative: each row of the table is detected by its own spelling, and its sentence
-/// says either what replaces it or why it does nothing — plus the release that removes it.
-#[test]
-fn every_table_entry_is_detected_and_warns_with_its_own_sentence() {
-    let documents = [
-        ("[version]\nsource = \"package.json\"\n", SOURCE_MESSAGE),
-        (
-            "[version]\ncurrent_source = \"Cargo.toml\"\n\n[[manifest]]\npath = \"Cargo.toml\"\nkind = \"toml\"\n",
-            KIND_TOML_MESSAGE,
-        ),
-        (
-            "[version]\ncurrent_source = \"pyproject.toml\"\n\n[[manifest]]\npath = \"pyproject.toml\"\nkind = \"pyproject-toml\"\n",
-            KIND_PYPROJECT_MESSAGE,
-        ),
-        ("[project]\nname = \"probe\"\n", PROJECT_NAME_MESSAGE),
-        ("[version]\nstrategy = \"manual\"\n", STRATEGY_MANUAL_MESSAGE),
-        (
-            "[version]\nstrategy = \"conventional\"\n",
-            STRATEGY_CONVENTIONAL_MESSAGE,
-        ),
-    ];
-
-    assert_eq!(
-        documents.len(),
-        cutver::config::DEPRECATIONS.len(),
-        "a new table entry needs a document here that exercises it"
-    );
-
-    for (document, message) in documents {
-        let found = cutver::config::deprecations_in(document).expect("a well-formed document scans");
-        assert_eq!(
-            found.iter().map(|entry| entry.message()).collect::<Vec<_>>(),
-            vec![message.to_string()],
-            "document: {document}"
-        );
-    }
-
-    let canonical = r#"[version]
-current_source = "package.json"
-
-[[manifest]]
-path = "package.json"
-kind = "json"
-field = "version"
-"#;
-    assert!(
-        cutver::config::deprecations_in(canonical)
-            .expect("a well-formed document scans")
-            .is_empty(),
-        "a canonical document carries no deprecation"
-    );
-}
-
-/// The two spellings next to the inert ones stay silent: `"plugin"` is the one `strategy` value the
-/// host honours (`crates/cutver-core/src/bump/plan/resolve.rs:134`), and a document with no `[project]` table declares
-/// no `name`. A warning for either would teach a reader to distrust the channel.
-#[test]
-fn a_honoured_strategy_and_an_absent_project_table_carry_no_deprecation() {
-    for document in [
-        "[version]\nstrategy = \"plugin\"\n",
-        "[version]\ncurrent_source = \"package.json\"\n\n[[manifest]]\npath = \"package.json\"\nkind = \"json\"\nfield = \"version\"\n",
-    ] {
-        assert!(
-            cutver::config::deprecations_in(document)
-                .expect("a well-formed document scans")
-                .is_empty(),
-            "document: {document}"
-        );
-    }
-}
-
-/// An inert value is found in either table form, like the rename above it: the scan reads the parsed
-/// document, not the spelling's position on a line.
-#[test]
-fn an_inline_version_table_carries_the_inert_strategy() {
-    assert_eq!(
-        cutver::config::deprecations_in("version = { strategy = \"conventional\" }\n")
-            .expect("a well-formed document scans")
-            .iter()
-            .map(|entry| entry.message())
-            .collect::<Vec<_>>(),
-        vec![STRATEGY_CONVENTIONAL_MESSAGE.to_string()]
+        !stderr.contains("::warning::") && !stderr.contains("warning:"),
+        "nothing about a document that does not load is a warning; stderr: {stderr}"
     );
 }

@@ -3,6 +3,39 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v1.0.0 — 2026-12-06
+
+> [!WARNING]
+> **Breaking changes**
+
+> - **config**: execute the announced removal and make the 1.0.0 body true in [#469](https://github.com/cutver/cutver/pull/469) ([8ae53b9](https://github.com/cutver/cutver/commit/8ae53b982ecc8cfe8265af36332676d0e51fcd05)) by @Row0902
+>   > **Migration**: execute the announced removal and make the 1.0.0 body true (#469)
+
+> - **release**: stop publishing the lean archive in [#467](https://github.com/cutver/cutver/pull/467) ([70ac04b](https://github.com/cutver/cutver/commit/70ac04b5d05dec7b2e1dc5d6b944332c11527b3b)) by @Row0902
+>   > **Migration**: stop publishing the lean archive (#467)
+
+### ✨ Features
+- **needs**: declare a phase's needs and refuse before it starts in [#465](https://github.com/cutver/cutver/pull/465) ([adc6efb](https://github.com/cutver/cutver/commit/adc6efb80b77109545895f24d8bf895c765713ef)) by @Row0902
+- **cli**: name the repository with --root instead of inheriting it in [#464](https://github.com/cutver/cutver/pull/464) ([39d2133](https://github.com/cutver/cutver/commit/39d2133418e6d9fa0bf69eebffd853b63aa259fa)) by @Row0902
+
+### 🐛 Fixes
+- **policy**: send a refusal's remedy to a route that clears it in [#461](https://github.com/cutver/cutver/pull/461) ([412de36](https://github.com/cutver/cutver/commit/412de36d5e94e843d31d0795e7cf664fed783aff)) by @Row0902
+
+### 📚 Documentation
+- **release**: name the breaking commit the notes gate found in [#471](https://github.com/cutver/cutver/pull/471) ([e894477](https://github.com/cutver/cutver/commit/e894477fe805f8d3fbf32ceb7cad379531e86e70)) by @Row0902
+- **release**: write the 1.0.0 notes in [#468](https://github.com/cutver/cutver/pull/468) ([2e2cd3d](https://github.com/cutver/cutver/commit/2e2cd3d4c7ed26e0587d7068adfda92d3e6309ab)) by @Row0902
+- **odd**: hand over an issue with no work left in this tree in [#466](https://github.com/cutver/cutver/pull/466) ([38ee8dd](https://github.com/cutver/cutver/commit/38ee8dd8af07b3019313a88ed3925231ca65da17)) by @Row0902
+- **contract**: name the schema pin, and hand over what remains of #346 in [#463](https://github.com/cutver/cutver/pull/463) ([ded054a](https://github.com/cutver/cutver/commit/ded054a68922eaaa1eb7fee1301710a8a72a99ac)) by @Row0902
+- **templates**: make every report answer what, why and where, and gate the shape in [#462](https://github.com/cutver/cutver/pull/462) ([8b1046f](https://github.com/cutver/cutver/commit/8b1046f377567bb78071ef90142b271529483da8)) by @Row0902
+- **contract**: classify every clause by level, and give the limits table its missing rows in [#460](https://github.com/cutver/cutver/pull/460) ([d5dd542](https://github.com/cutver/cutver/commit/d5dd542a2c5e0418d8e4d6857ff5911e17c05254)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: declare what publish needs in [#470](https://github.com/cutver/cutver/pull/470) ([903ba08](https://github.com/cutver/cutver/commit/903ba08813add97dab029c720acba9b087b276c1)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v0.23.0...v1.0.0](https://github.com/cutver/cutver/compare/v0.23.0...v1.0.0)
 ## v0.23.0 — 2026-12-04
 
 ### ✨ Features

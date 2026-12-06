@@ -48,16 +48,16 @@ asks the question in. The [first release](getting-started.md) reads the plan bef
 
 ## Do I need WebAssembly or Wasmtime if I only want minimal CI bumps?
 
-No, and you no longer choose between the two at install time: one package name gets you the build with
-the runtime, and the lean one is a download.
+No, and you no longer choose between the two at install time: the release publishes one archive, the build
+with the runtime.
 
 - **`cutver` from Homebrew or Scoop** (`brew install Row0902/tap/cutver`, `scoop install cutver`)
   links the sandboxed WebAssembly plugin engine (`Wasmtime`), so `cutver plugin add/remove/list` works.
   Every package manager installs this build, and the `:plugins` image is its container equivalent.
-- **The lean build** is the `cutver-<version>-<slug>` release archive and `cargo install cutver`: the
-  complete core engine (manifest parsing, SemVer deduction, atomic apply, preflight checks, changelog
-  rendering) with no WebAssembly runtime linked in, so it is materially smaller. Download it directly
-  for a minimal runner; it is a functional subset, not a second product.
+- **The lean build** is what `cargo install cutver` builds: the complete core engine (manifest parsing,
+  SemVer deduction, atomic apply, preflight checks, changelog rendering) with no WebAssembly runtime
+  linked in, so it is materially smaller. It is a functional subset, not a second product, and no
+  release archive carries it — build it from source if you need it.
 
 Neither build has a fixed size to quote here: it differs per target and changes every release. The
 release workflow measures every archive it uploads and writes the bytes and MiB of each one into that
@@ -90,6 +90,6 @@ Per-format guarantees are listed in the
 
 ## Related Documentation
 
-- [Installation Guide](../guides/installation.md): one package name, and the lean asset if you want it.
+- [Installation Guide](../guides/installation.md): one package name, and the lean build from source if you want it.
 - [Getting Started Walkthrough](../guides/getting-started.md): the first release end to end.
 - [Plugin Engine Architecture](../rfcs/0001-wasm-plugin-architecture.md): the microkernel behind the capability slots.

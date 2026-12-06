@@ -36,15 +36,15 @@ and publishing the digest an entry needs — is in [Writing a Plugin](../guides/
 
 ## Building with Plugin Support
 
-Plugin support ships inside the packaged build, so most users never build from source. Releases carry
-`cutver-plugins-<version>-<slug>` archives beside the lean `cutver-<version>-<slug>` ones; the
-`:plugins` image is the container equivalent (`:<version>-plugins`, also `:<major>.<minor>-plugins`).
+Plugin support ships inside the packaged build, so most users never build from source. The release
+carries one archive per target, `cutver-plugins-<version>-<slug>`; the `:plugins` image is the container
+equivalent (`:<version>-plugins`, also `:<major>.<minor>-plugins`).
 
 | Build | How to get it | Result |
 | :--- | :--- | :--- |
 | Packaged, Homebrew or Scoop | `brew install Row0902/tap/cutver`, or `scoop install cutver` | `plugin` command and the WebAssembly runtime; larger, because that runtime is linked in. |
 | Plugin-enabled archive | `cutver-plugins-<version>-<slug>`, or the `:plugins` image | The same build, for a runner that downloads its binary directly. |
-| Lean | `cargo install cutver`, or the `cutver-<version>-<slug>` archive | No `plugin` command and no plugin runtime; materially smaller. |
+| Lean | `cargo install cutver` | No `plugin` command and no plugin runtime; materially smaller. No release archive carries it. |
 | From source, with the runtime | `cargo install cutver --features plugins` | Same build as the archives, compiled locally. |
 
 Both failure modes name the remedy, so a lean binary is never a dead end: `cutver plugin` fails closed

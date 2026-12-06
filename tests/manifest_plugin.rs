@@ -99,8 +99,13 @@ env = ["PATH"]
     let cfg = common::load_config(guard.fixture());
 
     // Verify doctor discovers and reads the plugin manifest version
-    let doctor_drifts = cutver::bump::doctor(&cfg).unwrap();
+    let (doctor_drifts, source_version) = cutver::bump::doctor(&cfg).unwrap();
     assert!(doctor_drifts.is_empty(), "doctor should report no drift");
+    assert_eq!(
+        source_version.to_string(),
+        "1.2.3",
+        "the plugin answered for the version the run reports, and the run hands it on"
+    );
 
     // Execute bump minor
     let summary = bump_run(&cfg, Bump::Minor, false, &[], None, RELEASE_DATE).unwrap();

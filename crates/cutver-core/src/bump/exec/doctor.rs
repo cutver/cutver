@@ -12,7 +12,15 @@ use crate::config::Config;
 use crate::git;
 use crate::plugin::PluginManager;
 
-pub fn doctor(config: &Config) -> Result<Vec<Drift>, Error> {
+/// The drift every manifest carries against the source of truth, and the version that source
+/// declares — one read of the workspace, handed to everything that reports on it.
+///
+/// The version travels beside the drift list instead of being read again by the renderer that reports
+/// on the same document, because with `runtime = "process"` a second read is a second child process:
+/// `cutver doctor` used to pay for its primary manifest twice, once to check every manifest for drift
+/// and once to print the dashboard row (S6, #381). Nothing is cached here — the command asks once
+/// because it already holds the answer, not because a memo recognised the question.
+pub fn doctor(config: &Config) -> Result<(Vec<Drift>, semver::Version), Error> {
     let plugin_manager = Arc::new(PluginManager::from_config(&config.plugins, &config.root_dir)?);
     let (source_entry, _editor, expected) = current_source(config, Some(&plugin_manager))?;
     let template_context = once_cell_lazy_template_context(config, &expected);
@@ -39,7 +47,7 @@ pub fn doctor(config: &Config) -> Result<Vec<Drift>, Error> {
         })
         .collect::<Result<Vec<Option<Drift>>, Error>>()?;
 
-    Ok(drifts.into_iter().flatten().collect())
+    Ok((drifts.into_iter().flatten().collect(), expected))
 }
 
 /// The context a template sink is verified against.

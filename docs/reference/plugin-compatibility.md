@@ -64,7 +64,7 @@ an immediate break and plan it as a major.
 
 ## Where the rule is enforced
 
-`tests/plugin_wire_contract.rs` pins the envelope fields and the refusal of a foreign `protocol` value,
-from the plugin side and the host side. `crates/cutver-pdk` is published as its own crate with its own
-version (`crates/cutver-pdk/Cargo.toml`), so a plugin can depend on the contract without depending on the
-binary.
+`tests/plugin_wire_contract.rs` pins the envelope fields and the refusal of a foreign `protocol` value: the
+refusal is the host's, read from the answer an author writes, and the tests cover `2`, `null`, `true` and
+`["1"]`. `crates/cutver-pdk` is published as its own crate with its own version
+(`crates/cutver-pdk/Cargo.toml`), so a plugin can depend on the contract without depending on the binary.

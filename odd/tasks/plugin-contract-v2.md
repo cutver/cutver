@@ -81,12 +81,14 @@ that tells an author what breaks and in which release — was decided on 2026-12
 - [x] Task 4b: Close the false-coverage gaps found by independent verification: rename the misnamed registration-only WASM test, make `MockEchoDriver` assert `(capability, operation)`, and add discriminating envelope guards to the three process-plugin integration scripts.
 
 ### Work unit 3 — Changelog context enrichment
-- [ ] Task 5a: Core computes first-time contributors. Add an honest `git::list_authors_before`, carry `first_time_contributors` through `AssembleContextParams` and `ReleaseContext`, and populate it at both release call sites with a fail-safe policy.
-- [ ] Task 5b: Extend `ChangelogRenderRequest` with `repository`, `compare_url`, `is_prerelease` and a `contributors` list carrying `is_first_contribution`, mapped from `ReleaseContext`, with serde defaults for compat.
-- [ ] Task 6: Document the invocation contract and operation names in RFC 0001.
+- [x] Task 5a: Core computes first-time contributors. Add an honest `git::list_authors_before`, carry `first_time_contributors` through `AssembleContextParams` and `ReleaseContext`, and populate it at both release call sites with a fail-safe policy. — in `main`: `crates/cutver-core/src/git/log/authors.rs`, populated at `crates/cutver-core/src/bump/exec/changelog.rs`.
+- [x] Task 5b: Extend `ChangelogRenderRequest` with `repository`, `compare_url`, `is_prerelease` and a `contributors` list carrying `is_first_contribution`, mapped from `ReleaseContext`, with serde defaults for compat. — in `main`: `crates/cutver-pdk/src/changelog.rs`, mapped at `crates/cutver-core/src/changelog/context/release.rs`.
+- [x] Task 6: Document the invocation contract and operation names in RFC 0001. — in `main`: `docs/rfcs/0001-wasm-plugin-architecture.md`.
 
 ### Verification
-- [ ] Task 7: Full verification suite.
+- [x] Task 7: Full verification suite. — the suites this feature owns are green in `main`, and the scope the
+  document is about is closed; the compatibility policy it never produced now lives at
+  `docs/reference/plugin-compatibility.md`.
 
 ---
 

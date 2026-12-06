@@ -142,8 +142,11 @@ expiry the deadline kills the process tree. Two consequences for a language that
 - **A module-scope import is paid on every call.** `import pandas` at the top of the file costs its
   seconds each time the host asks a question, against that one budget. Import what the answer needs and
   load the heavy part on the branch that needs it.
-- **The call count is not one.** A `manifest.v1` plugin is invoked twice per file it is offered, a
-  `read` before the `write` (`crates/cutver-core/src/manifest/plugin.rs:29-56`).
+- **The call count is not one.** A file a bump rewrites costs two invocations, a `read` before the
+  `write` (`crates/cutver-core/src/manifest/plugin.rs:34-57`). A `read` whose question this process
+  already answered is not repeated, though: the same document offered twice in one run with the same
+  bytes is read once, so a read-only command such as `cutver doctor` invokes each of its manifests
+  once.
 
 ## What this page does not cover
 

@@ -44,6 +44,20 @@ printf '{"version": "1.2.3"}'
 /// interpreter's own CRLF: the bytes are compared against exactly what the child wrote.
 const PLUGIN_WINDOWS: &str = "@echo off\r\nfindstr . >nul\r\necho run>>calls.log\r\necho cutver-verbose-probe: a working plugin logging to stderr>&2\r\necho {\"version\": \"1.2.3\"}\r\n";
 
+/// The counting fixture with one addition: it keeps the envelope it answered, so a test can prove
+/// *which* document each invocation was for instead of only how many there were (S6, #381).
+const RECORDING_UNIX: &str = r#"#!/bin/sh
+INPUT=$(cat)
+printf 'run\n' >> calls.log
+printf '%s\n' "$INPUT" >> requests.log
+printf '{"version": "1.2.3"}'
+"#;
+
+/// The same recording fixture for Windows: `findstr` both drains the envelope it was handed and
+/// appends it, which is the only way a batch file keeps stdin.
+const RECORDING_WINDOWS: &str =
+    "@echo off\r\nfindstr . >>requests.log\r\necho run>>calls.log\r\necho {\"version\": \"1.2.3\"}\r\n";
+
 /// A plugin that fails after logging, which is the path S3 leaves untouched.
 const FAILING_UNIX: &str = r#"#!/bin/sh
 cat >/dev/null
@@ -130,8 +144,12 @@ fn stderr(output: &Output) -> String {
 }
 
 /// How many times the fixture plugin really ran: the child appends one line per invocation, in the
-/// workspace root it is started in. A command is free to read a manifest more than once, and this
-/// test is about what the host does with each invocation's stderr, not about how many there are.
+/// workspace root it is started in.
+///
+/// The number itself is pinned by
+/// `a_doctor_run_invokes_the_plugin_once_for_the_one_document_it_reports_on` (S6, #381). This helper
+/// only counts, so the tests about what the host does with each invocation's stderr do not have to
+/// restate how many invocations there are.
 fn invocations(guard: &FixtureGuard) -> usize {
     let log = guard.fixture().dir.join("calls.log");
     std::fs::read_to_string(&log)
@@ -162,9 +180,11 @@ fn a_successful_call_writes_nothing_to_stderr_without_the_flag() {
         stdout(&output),
         stderr(&output)
     );
-    assert!(
-        invocations(&guard) > 0,
-        "the fixture must really invoke the plugin, or the silence below proves nothing"
+    assert_eq!(
+        invocations(&guard),
+        1,
+        "the fixture must really invoke the plugin, and one run reads the one document once (S6, \
+         #381), or the silence below proves nothing"
     );
     assert_eq!(
         stderr(&output),
@@ -210,6 +230,109 @@ fn the_flag_forwards_a_successful_calls_stderr_unchanged() {
         stderr(&silent),
         "",
         "and it is the flag, not the call, that put those bytes on stderr"
+    );
+}
+
+/// The envelopes the fixture plugin answered, one line each, in the order it answered them.
+fn recorded_requests(guard: &FixtureGuard) -> Vec<String> {
+    let log = guard.fixture().dir.join("requests.log");
+    let recorded = std::fs::read_to_string(&log).unwrap_or_else(|err| {
+        panic!(
+            "the fixture plugin recorded no request ({} was not written): {err}",
+            log.display()
+        )
+    });
+    recorded
+        .lines()
+        .map(|line| line.trim_end_matches('\r').to_string())
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+/// The `path` a recorded envelope carried, so a failure names the documents the plugin was offered
+/// instead of a wall of JSON.
+fn path_of(request: &str) -> String {
+    request
+        .split("\"path\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or("<no path>")
+        .to_string()
+}
+
+/// The `content` a recorded envelope carried, extracted the same way.
+fn content_of(request: &str) -> String {
+    request
+        .split("\"content\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or("<no content>")
+        .to_string()
+}
+
+/// S6 (#381), the pin the issue says nothing in the suite had: a `cutver doctor` run invokes a
+/// `runtime = "process"` plugin **once per document**, and the run reports on one document.
+///
+/// Two different claims, deliberately separated, because a count alone would not say whether the run
+/// was wrong to read twice:
+///
+/// - every recorded envelope carried the *same* document, so the count is about one file read more
+///   than once and not about `doctor` checking two paths;
+/// - that count is one. A third read is then a decision someone makes here, not an accident nobody
+///   can see.
+#[test]
+fn a_doctor_run_invokes_the_plugin_once_for_the_one_document_it_reports_on() {
+    let guard = workspace(
+        "stderr-verbose-once",
+        if cfg!(windows) {
+            RECORDING_WINDOWS
+        } else {
+            RECORDING_UNIX
+        },
+    );
+
+    let output = run(&guard, &["doctor"]);
+
+    assert!(
+        output.status.success(),
+        "a clean workspace is what this pin counts reads on: stdout={} stderr={}",
+        stdout(&output),
+        stderr(&output)
+    );
+
+    let requests = recorded_requests(&guard);
+    let calls = invocations(&guard);
+    assert_eq!(
+        requests.len(),
+        calls,
+        "every counted invocation recorded the envelope it answered, or the count and the documents \
+         are not about the same calls"
+    );
+
+    let documents: Vec<(String, String)> = requests
+        .iter()
+        .map(|request| (path_of(request), content_of(request)))
+        .collect();
+    assert!(!documents.is_empty(), "the fixture plugin really ran");
+    assert!(
+        documents.iter().all(|(path, _)| path.ends_with("Chart.yaml")),
+        "the plugin was offered the manifest the run reports on, not some other file: {documents:?}"
+    );
+    assert!(
+        documents.iter().all(|(_, content)| content.contains("version: 0.0.0")),
+        "and the bytes it was offered are that file's content: {documents:?}"
+    );
+    assert!(
+        documents.iter().all(|document| *document == documents[0]),
+        "one document, read more than once: every invocation carried the same path and the same \
+         content, so the extra spawn buys no new information: {documents:?}"
+    );
+    assert_eq!(
+        calls, 1,
+        "S6: one `runtime = \"process\"` plugin invocation per document per `cutver doctor` run. \
+         A plugin's `read` answer is a function of `path` and `content` \
+         (`docs/guides/plugin-capabilities.md`), so a second invocation of the same document asks a \
+         question this process already has the answer to: {documents:?}"
     );
 }
 

@@ -236,14 +236,17 @@ fn commit_entry_optional_fields_are_omitted_from_the_wire() {
 
 #[test]
 fn response_shape_is_stable() {
+    // `###` and not `##`: a category body belongs one level under the host's anchor, and the host
+    // renders whatever body it receives verbatim (#167). This literal is the example an author reads,
+    // so it must not teach a level that would make the plugin take the entry heading over.
     let response = ChangelogRenderResponse {
-        body: "## Features\n".to_string(),
+        body: "### Features\n".to_string(),
     };
 
-    // A plain escaped string, not a raw one: the JSON contains `"##`, and Rust 2024
+    // A plain escaped string, not a raw one: the JSON contains `"###`, and Rust 2024
     // reserves sequences of two or more `#` after a literal.
     assert_eq!(
         serde_json::to_string(&response).expect("response serializes"),
-        "{\"body\":\"## Features\\n\"}"
+        "{\"body\":\"### Features\\n\"}"
     );
 }

@@ -35,8 +35,10 @@ release that announces its replacement.
   compatibility question: it is a decode error at install or load time.
 - **`protocol` is the only breaking switch.** A host that reads a declaration it cannot handle refuses
   with `ProtocolMismatch`, naming the host's version and the plugin's
-  (`crates/cutver-core/src/plugin/dto.rs:43-56`). A non-string declaration counts as a mismatch too,
-  because reading `"protocol": 2` as absent would tell the author nothing.
+  (`crates/cutver-core/src/plugin/dto.rs:43-56`). The comparison is textual, so the value is stringified
+  first: `"protocol": 1` is accepted as `"1"`, while `2`, `null`, `true` and `["1"]` are refused. Write it
+  as a string; the integer happens to match, which is a coincidence of the comparison and not a second
+  spelling this contract blesses.
 
 ## What a version bump costs, and the promise around it
 

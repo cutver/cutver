@@ -56,9 +56,16 @@ pub struct PluginInvocation {
 - [x] `PluginDriver::invoke` takes the envelope; `WasmDriver` calls the single `invoke` export; `ProcessDriver` writes the envelope to stdin.
 - [x] Every `PluginManager::dispatch_*` supplies an explicit `operation` for all four capabilities.
 - [x] A real WASM fixture exists and an integration test proves the WASM path end-to-end (request in, rendered out).
-- [ ] `ChangelogRenderRequest` carries `repository`, `compare_url`, `is_prerelease` and `contributors` so changelog plugins can render new-contributor and compare-link sections.
-- [ ] RFC 0001 documents the invocation envelope, the single `invoke` export, and the operation names.
-- [ ] Zero clippy warnings with and without `--features plugins`, canonical formatting, green suite.
+- [x] `ChangelogRenderRequest` carries `repository`, `compare_url`, `is_prerelease` and `contributors` so changelog plugins can render new-contributor and compare-link sections.
+- [x] RFC 0001 documents the invocation envelope, the single `invoke` export, and the operation names.
+- [x] Zero clippy warnings with and without `--features plugins`, canonical formatting, green suite.
+
+**Superseded in part, 2026-12-06.** The three lines above were unchecked and the `## What shipped`
+paragraph below still said "the enrichment half is not", although the enrichment shipped in
+`crates/cutver-pdk/src/changelog.rs:20-41` and RFC 0001 documents the envelope at `:74-92`. The
+document now matches the tree. The one thing this feature did **not** produce — the compatibility policy
+that tells an author what breaks and in which release — was decided on 2026-12-06 to live in
+`docs/reference/plugin-compatibility.md` in this repository, not here.
 
 ---
 
@@ -98,7 +105,9 @@ pub struct PluginInvocation {
 
 ## What shipped
 
-The ABI half is in `main` and pinned; the enrichment half is not.
+The whole contract is in `main` and pinned. What this feature did not produce is the compatibility
+policy — what breaks, and in which release it may break — which now lives at
+`docs/reference/plugin-compatibility.md` in this repository.
 
 | Half | Where, today | Since |
 | :--- | :--- | :--- |

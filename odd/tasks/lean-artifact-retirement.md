@@ -112,3 +112,25 @@ other notes file is; this section is the reviewed text it must carry.
   their messages rewritten, so no assertion claims a matrix that no longer exists. Contract
   tests: `lean_dependency_graph` 7, `release_metadata_ownership` 2,
   `release_pipeline_contract` 51, all passing after the change.
+- **L7 (defect T3 missed).** `docs/guides/plugin-github-publish.md:67-76` enumerates the release
+  jobs and still said "Seven jobs" while naming `build` and `smoke` as jobs. Caught by a sweep for
+  pages that list the pipeline, not by the doc walk — which only enforces line ceilings and links.
+  Fixed in `docs(release): describe the five-job pipeline`: five jobs, one build, one smoke, and
+  `publish` waits for four. Doc contract tests green (`ci_workflow_contract` 8,
+  `documentation_examples` 2, `documentation_links` 2, `cli_reference_parity` 1).
+- **L8 (verification unavailable, and what stood in for it).** The independent `gentle-ai-verify`
+  run failed with `child exit unconfirmed after 1000ms; capacity quarantined` — an infrastructure
+  failure, not a verdict. It was **not retried** (policy: report an unavailable verifier, never
+  retry or swap executors), so **risk items 3 and 5 remain unverified by an independent reader** and
+  this change must not be reported as independently verified. Inline checks done instead, recorded
+  as the parent's own evidence rather than as verification:
+  - the only `nullglob`/`GITHUB_STEP_SUMMARY` loop left is inside `build-plugins`
+    (`release.yml:370-382`), and it measures a `dist/` its own packaging step filled;
+  - `sha256sum cutver-plugins-*` (`:632`) matches the archives `build-plugins` uploads, and fails
+    loudly rather than writing an empty file if they are absent;
+  - `pattern: asset-*` (`:626`) still matches `asset-plugins-*`, and no step references `asset-<slug>`;
+  - `attest` downloads `asset-plugins-linux-x86_64` (`:487`) produced by `smoke-plugins`, and its
+    unpack glob is `extract/cutver-plugins-*/cutver` (`:456-458`) — no `extract/cutver-*/` remains;
+  - no current document enumerates seven jobs or two artifacts; the remaining hits are
+    `docs/adr/0006` (history, and "two artifacts" there means two binaries, not two archives) and
+    `.github/releases/v0.22.*` (history).

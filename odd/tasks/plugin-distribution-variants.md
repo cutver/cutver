@@ -3,6 +3,12 @@
 > Issue: [cutver/cutver#169](https://github.com/cutver/cutver/issues/169) · Branch:
 > `feat/plugin-distribution-variants` · Base: `main` @ `417b1b8`
 
+> **Superseded, 2026-12-06.** The distribution half of this document no longer holds: the tap, the
+> bucket and the winget manifests consume `cutver-plugins-*` only, and the release stopped publishing
+> the lean archive altogether. See `odd/tasks/lean-artifact-retirement.md` (S1, L4). Decision A — a
+> lean default so nobody pays 4× — survives for the *build* (`cargo install cutver`) and for the
+> default container image, and not for any release asset. Kept as history, not as a plan.
+
 ## Goal
 
 The release publishes both artifact sets, but the two package-manager channels — the Homebrew tap and

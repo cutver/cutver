@@ -56,8 +56,12 @@ Feature owner: maintainer. Branch: `chore/retire-lean-artifact`.
   (`container.yml` has a lean job that owns `latest`; `Containerfile:11-13` takes
   `CUTVER_FEATURES`), and `cargo install cutver` keeps producing a lean binary. This change
   retires a *release asset*, not a build. The in-tree `.agents/skills/cutver-install/SKILL.md`
-  is a synced copy of `cutver/skills`, so its one stale sentence is corrected there in the
-  same wave rather than locally, where the next sync would overwrite it.
+  is a synced copy of `cutver/skills` and it is corrected **here**. Reversed from the first
+  decision ("correct it there, not locally"): a shipped catalog telling an agent to choose between
+  two archives is a live defect for every session that reads it in this repository, and waiting on
+  a sibling repository to remove it is waiting on nothing. Named risk: if a future sync runs
+  sibling → local and `cutver/skills` has not received the same edit, this correction reverts
+  silently, so `cutver/skills` is a required follow-up, not an optional one.
 
 ## Tasks
 
@@ -134,3 +138,10 @@ other notes file is; this section is the reviewed text it must carry.
   - no current document enumerates seven jobs or two artifacts; the remaining hits are
     `docs/adr/0006` (history, and "two artifacts" there means two binaries, not two archives) and
     `.github/releases/v0.22.*` (history).
+- **L9 (the three debts the exploration left, paid).** `docs/internals/machine-contract-surfaces.md`
+  carried a sample payload whose artifact declaration was described as "lean binaries"; it now says
+  "release archives", which is what `dist/` holds. `.agents/skills/cutver-install/SKILL.md` no longer
+  offers a choice between two archives (see the S9 reversal above). And
+  `odd/tasks/plugin-distribution-variants.md` — the document that recorded Decision A and the tap and
+  bucket plan — gained a supersession banner, because a future session reading it as a live plan would
+  reinstate exactly what this change removes.

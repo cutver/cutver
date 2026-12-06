@@ -17,18 +17,10 @@ use cutver::plugin::{PluginConfig, PluginName};
 
 const PLUGIN: &str = "github-publish";
 /// Every job id in the file, in declaration order.
-const JOBS: [&str; 7] = [
-    "version",
-    "build",
-    "build-plugins",
-    "smoke",
-    "smoke-plugins",
-    "attest",
-    "publish",
-];
-/// The jobs whose green result the publish job waits on: the bump, both builds, both smokes and the
-/// job that records those smokes as gate attestations.
-const VERIFIED_BEFORE_PUBLISHING: [&str; 6] = ["version", "build", "build-plugins", "smoke", "smoke-plugins", "attest"];
+const JOBS: [&str; 5] = ["version", "build-plugins", "smoke-plugins", "attest", "publish"];
+/// The jobs whose green result the publish job waits on: the bump, the plugin build, its smoke and
+/// the job that records that smoke as a gate attestation.
+const VERIFIED_BEFORE_PUBLISHING: [&str; 4] = ["version", "build-plugins", "smoke-plugins", "attest"];
 
 fn repo_text(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
@@ -851,7 +843,7 @@ fn the_publish_job_waits_for_every_verification_job() {
 #[test]
 fn the_built_artifacts_come_from_the_release_commit() {
     let workflow = repo_text(".github/workflows/release.yml");
-    for id in ["build", "build-plugins", "smoke", "smoke-plugins"] {
+    for id in ["build-plugins", "smoke-plugins"] {
         let slice = job(&workflow, id);
         let checkout = slice
             .find("uses: actions/checkout@v7")
@@ -2229,9 +2221,9 @@ fn the_version_job_checkout_persists_the_app_token_in_that_job() {
     let workflow = repo_text(".github/workflows/release.yml");
     let start = workflow.find("\n  version:\n").expect("the version job must exist");
     let end = workflow[start + 1..]
-        .find("\n  build:\n")
+        .find("\n  build-plugins:\n")
         .map(|i| start + 1 + i)
-        .expect("the build job marks the end of the version job");
+        .expect("the build-plugins job marks the end of the version job");
     let job = &workflow[start..end];
 
     let token_at = job

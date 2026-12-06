@@ -115,8 +115,9 @@ closed naming the flag. Authoring starts at [Writing a Plugin](docs/guides/plugi
 ## Installation
 
 Every package manager installs one build: `cutver`, with the WebAssembly runtime and the `plugin` commands.
-The lean build — the same tool without the runtime — ships as a release asset for a runner that must stay
-small, and `cargo install cutver --features plugins` builds the plugin-enabled one.
+The release publishes exactly one archive per target, `cutver-plugins-<version>-<slug>`, and that is the
+build it carries. From source, `cargo install cutver` builds the lean core and
+`cargo install cutver --features plugins` the plugin-enabled one.
 
 | Platform | Install |
 | :--- | :--- |
@@ -124,9 +125,9 @@ small, and `cargo install cutver --features plugins` builds the plugin-enabled o
 | Windows (Scoop) | `scoop install cutver` |
 | macOS / Linux (Homebrew) | `brew install Row0902/tap/cutver` |
 | Rust (Cargo) | `cargo install cutver --features plugins` |
-| Containers | `docker pull ghcr.io/cutver/cutver:plugins` |
+| Containers | `docker pull ghcr.io/cutver/cutver:latest` (the plugin build; `:plugins` is the same image) |
 
-The [Installation Guide](docs/guides/installation.md) covers every package manager, the lean releases, the bucket
+The [Installation Guide](docs/guides/installation.md) covers every package manager, the release archives, the bucket
 and tap setup, and how to verify an install. Once it is installed, `cutver init` discovers your manifests and
 writes `cutver.toml`, the starter changelog and the release template; [Getting Started](docs/guides/getting-started.md)
 walks the first release from there.

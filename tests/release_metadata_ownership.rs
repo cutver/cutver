@@ -79,8 +79,9 @@ fn only_the_release_workflow_owns_the_release_metadata() {
 /// #260 (acceptance 1, 2, 3): the backfill path is gone, so the packaging steps exist once.
 ///
 /// The AC counts `Package (unix)` as one definition; the honest count is one definition *per
-/// artifact matrix* inside `release.yml` — the CLI and the plugin build. What must not come back is
-/// a second workflow carrying its own copy, because that copy has no smoke and rewrites the release.
+/// artifact matrix* inside `release.yml` — today the plugin build is the only matrix whose archives
+/// the release publishes. What must not come back is a second workflow carrying its own copy,
+/// because that copy has no smoke and rewrites the release.
 #[test]
 fn the_packaging_steps_live_only_in_the_release_workflow() {
     assert!(
@@ -111,8 +112,8 @@ fn the_packaging_steps_live_only_in_the_release_workflow() {
         );
     }
     assert!(
-        in_release >= 2,
-        "`release.yml` must keep one packaging step per artifact matrix (CLI and plugins), found \
-         {in_release}: a matrix that lost its packaging step ships no binary"
+        in_release >= 1,
+        "`release.yml` must keep the packaging step of the artifact matrix it publishes (the plugin \
+         build), found {in_release}: a matrix that lost its packaging step ships no binary"
     );
 }

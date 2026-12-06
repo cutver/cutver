@@ -15,7 +15,7 @@ workflow steps call `cutver` itself.
 - **[`cutver/setup`](https://github.com/cutver/setup)**: downloads the `cutver` release archive matching the runner platform (`ubuntu-latest`, `macos-latest`, `windows-latest`), verifies it against the release's `SHA256SUMS`, and adds it to `$PATH`.
   - Pin it by commit, not by the floating major tag: `uses: cutver/setup@<40-character-sha>`. A tag can move; a commit cannot, and this step installs the binary the workflow then runs. This repository's own workflow does that (`release.yml`, `Smoke test fresh Cutver installation`).
   - `version` selects the release (default `latest`; pin a version when the runner must be reproducible).
-  - `plugins: true` installs the plugin-enabled build; the default is the lean core, which hides the `plugin` subcommand and has no plugin runtime.
+  - `plugins: true` installs the plugin-enabled archive, which is the only one every current release publishes. Leave it out and the action resolves the lean core, which those releases no longer carry.
   - `cache: false` bypasses the runner tool cache and downloads again.
   - `github-token` is used only to resolve `latest`; it defaults to `${{ github.token }}`.
   - `verify-checksum` defaults to `true`. With it on, the archive's digest is compared against the line `SHA256SUMS` carries for that file, and a mismatch fails the step naming the expected and the actual digest. A release with no `SHA256SUMS`, or one that does not list the file, also fails unless you set `verify-checksum: false` — which is only for releases published before the checksum existed, and it extracts the archive unverified.

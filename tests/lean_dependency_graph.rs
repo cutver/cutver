@@ -210,50 +210,37 @@ fn the_release_reports_artifact_size_and_never_gates_on_it() {
          neither the number nor the evidence that replaced it"
     );
 
-    // Both build jobs report, and each table says which build it came from: the defect being fixed
-    // was one number standing in for two builds and three targets.
-    let split = release
-        .find("\n  build-plugins:")
-        .expect("the release workflow must keep a lean `build` job and a `build-plugins` job");
-    let (lean_job, plugins_job) = release.split_at(split);
-    for (job, body, label) in [
-        ("build", lean_job, "Lean build"),
-        ("build-plugins", plugins_job, "Plugin-enabled build"),
-    ] {
-        let reporter = blocks
-            .iter()
-            .find(|block| body.contains(block[0]) && block.iter().any(|line| line.contains("GITHUB_STEP_SUMMARY")))
-            .unwrap_or_else(|| {
-                panic!(
-                    "{RELEASE} must report sizes in the `{job}` job; no step there writes \
-                     $GITHUB_STEP_SUMMARY"
-                )
-            });
-        assert!(
-            reporter.iter().any(|line| line.contains("wc -c")),
-            "the `{job}` size step must measure with `wc -c` (`stat` and `ls -l` disagree across the \
-             three runners); it reads {reporter:?}"
-        );
-        assert!(
-            reporter.iter().any(|line| line.trim() == "shell: bash"),
-            "the `{job}` size step must set `shell: bash`: the Windows runner defaults to `pwsh`, where \
-             `wc` does not exist, and the step must still report rather than fail"
-        );
-        assert!(
-            reporter.iter().any(|line| line.contains(label)),
-            "the `{job}` size table must name the build (`{label}`): one figure covering both builds \
-             is the confusion the docs carried; it reads {reporter:?}"
-        );
-        // Report only. A comparison here, or an exit status derived from the number, is the merge
-        // gate the clause removed.
-        for line in reporter {
-            for gate in ["-gt", "-ge", "-lt", "-le", "exit ", "threshold"] {
-                assert!(
-                    !line.contains(gate),
-                    "the `{job}` size step must report and nothing else, but it reads {line:?}: a \
-                     threshold is the merge gate Pillar VI.4 removed, so size is never a pass/fail"
-                );
-            }
+    // One archive set ships, so exactly one job reports, and its table says which build it came
+    // from: the defect being fixed was one number standing in for two builds and three targets.
+    let reporter = reporters
+        .iter()
+        .copied()
+        .find(|block| block.iter().any(|line| line.contains("Plugin-enabled build")))
+        .unwrap_or_else(|| {
+            panic!(
+                "{RELEASE} must report the published archive's size under a heading that names the \
+                 build; no size step there says `Plugin-enabled build`"
+            )
+        });
+    assert!(
+        reporter.iter().any(|line| line.contains("wc -c")),
+        "the size step must measure with `wc -c` (`stat` and `ls -l` disagree across the three \
+         runners); it reads {reporter:?}"
+    );
+    assert!(
+        reporter.iter().any(|line| line.trim() == "shell: bash"),
+        "the size step must set `shell: bash`: the Windows runner defaults to `pwsh`, where `wc` \
+         does not exist, and the step must still report rather than fail"
+    );
+    // Report only. A comparison here, or an exit status derived from the number, is the merge gate
+    // the clause removed.
+    for line in reporter {
+        for gate in ["-gt", "-ge", "-lt", "-le", "exit ", "threshold"] {
+            assert!(
+                !line.contains(gate),
+                "the size step must report and nothing else, but it reads {line:?}: a threshold is \
+                 the merge gate Pillar VI.4 removed, so size is never a pass/fail"
+            );
         }
     }
 
@@ -355,7 +342,10 @@ fn every_asset_uploading_job_reports_after_packaging() {
             "job `{id}`: the report must measure the archives the job uploads, in `dist/`; it reads {step:?}"
         );
     }
-    assert_eq!(checked, 2, "both build jobs upload `dist/*`; found {checked}");
+    assert_eq!(
+        checked, 1,
+        "exactly one job publishes an archive set (`asset-plugins-*`); found {checked}"
+    );
 }
 
 /// S1: a gate is not a word. `[ "$bytes" \> 4000000 ]` is a threshold carrying none of the names the

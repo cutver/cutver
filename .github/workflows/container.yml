@@ -29,6 +29,8 @@ env:
 jobs:
   build-pull-request:
     name: Build Image On Pull Request
+    # The pull-request trigger reaches every job in this file, and the publishing path writes to the
+    # registry and resolves a release tag. This is the only job a pull request runs.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -41,8 +43,8 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       # A broken build input has to fail here, on the pull request, not on the release that
-      # cannot be retracted. Lean image only: the plugin image differs by Cargo features alone,
-      # and `ci.yml` already compiles that feature set on both platforms.
+      # cannot be retracted. There is one image now and the `Containerfile` default is the build
+      # the release publishes, so this rehearsal compiles the same feature set users pull.
       - name: Build the image without pushing
         uses: docker/build-push-action@v7
         with:
@@ -54,7 +56,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  build-and-push:
+  build-and-push-plugins:
     name: Build & Publish OCI Image
     # The pull-request trigger reaches this job too, and everything here writes to the
     # registry or resolves a release tag. Only `build-pull-request` runs on a pull request.
@@ -93,6 +95,9 @@ jobs:
           tags: |
             type=raw,value=rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # No `build-args:` here: the `Containerfile` defaults to the plugin-enabled feature set, and
+      # one default is one place to change it. Every published image and this rehearsal compile the
+      # same set (`tests/container_build_inputs.rs` pins the default and the absence of an override).
       - name: Build and push multi-arch image
         id: build
         uses: docker/build-push-action@v7
@@ -107,121 +112,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  build-and-push-plugins:
-    name: Build & Publish Plugins OCI Image
-    # The pull-request trigger reaches this job too, and everything here writes to the
-    # registry or resolves a release tag. Only `build-pull-request` runs on a pull request.
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      digest: ${{ steps.build.outputs.digest }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # `docker/metadata-action` adds a `latest` tag by itself on semver tag
-          # events. The lean job owns `latest`; without this the plugin-enabled
-          # image raced it and won, so the default tag pulled the plugin stack.
-          flavor: |
-            latest=false
-          # Same rehearsal rule as the lean image, distinct ref: both images share
-          # one repository, so a shared rehearsal tag would overwrite the other.
-          tags: |
-            type=raw,value=rehearsal-plugins-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Build and push multi-arch plugins image
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./Containerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          load: false
-          build-args: |
-            CUTVER_FEATURES=--features plugins
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  smoke:
-    name: Smoke Image ${{ matrix.platform }}
-    # The pull-request trigger reaches this job too, and everything here writes to the
-    # registry or resolves a release tag. Only `build-pull-request` runs on a pull request.
-    if: github.event_name != 'pull_request'
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        platform:
-          - linux/amd64
-          - linux/arm64
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Determine expected version
-        id: version
-        run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-          if [ -z "$version" ]; then
-            echo "::error::could not determine version from Cargo.toml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Run release smoke inside the image
-        run: |
-          set -euo pipefail
-          image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.digest }}"
-          docker run --rm \
-            --platform "${{ matrix.platform }}" \
-            -v "$PWD:/repo:ro" \
-            --entrypoint /bin/sh \
-            "$image" /repo/.github/scripts/release-smoke/run.sh /usr/local/bin/cutver "${{ steps.version.outputs.version }}"
-
   smoke-plugins:
-    name: Smoke Plugins Image ${{ matrix.platform }}
+    name: Smoke Image ${{ matrix.platform }}
     # The pull-request trigger reaches this job too, and everything here writes to the
     # registry or resolves a release tag. Only `build-pull-request` runs on a pull request.
     if: github.event_name != 'pull_request'
@@ -274,11 +166,11 @@ jobs:
             "$image" /repo/.github/scripts/release-smoke/run-plugins.sh /usr/local/bin/cutver "${{ steps.version.outputs.version }}"
 
   promote:
-    name: Promote Verified Digests To Release Tags
+    name: Promote Verified Digest To Release Tags
     # The pull-request trigger reaches this job too, and everything here writes to the
     # registry or resolves a release tag. Only `build-pull-request` runs on a pull request.
     if: github.event_name != 'pull_request'
-    needs: [build-and-push, smoke, build-and-push-plugins, smoke-plugins]
+    needs: [build-and-push-plugins, smoke-plugins]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -295,19 +187,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract release tags for the CLI image
+      - name: Extract release tags
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # A prerelease publishes exactly its own version (ADR-0005, D3). `{{version}}` stays
-          # unconditional, because that is the one tag a prerelease must carry; every other rule
-          # carries `enable=` on the release's own flag, which `docker/metadata-action` evaluates
-          # per rule and skips when false. `latest` keeps its guard and gains the condition after it,
-          # parenthesised because `||` must bind before the `&&`. On `workflow_dispatch` and on a
-          # `main` push there is no release payload, so `github.event.release` is absent, an absent
-          # property is null, and null is falsy — `!null` is true — so those two paths emit exactly
-          # the tags they emitted before this gate.
+          # One image answers to both tag series: the plain release tags and the `-plugins` series are
+          # applied to the same digest in one step, so `:latest` and `:plugins` are the same bytes.
+          #
+          # `latest` is declared as an explicit rule below and the automatic one is off, so one tag
+          # cannot come from two sources and slip past the prerelease gate.
+          flavor: |
+            latest=false
+          # A prerelease publishes exactly its own version (ADR-0005, D3). `{{version}}` and
+          # `{{version}}-plugins` stay unconditional, because those are the one tag each series must
+          # carry; every other rule carries `enable=` on the release's own flag, which
+          # `docker/metadata-action` evaluates per rule and skips when false. `latest` keeps its guard
+          # and gains the condition after it, parenthesised because `||` must bind before the `&&`.
+          # On `workflow_dispatch` and on a `main` push there is no release payload, so
+          # `github.event.release` is absent, an absent property is null, and null is falsy — `!null`
+          # is true — so those two paths emit exactly the tags they emitted before this gate.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ !github.event.release.prerelease }}
@@ -315,46 +214,18 @@ jobs:
             type=raw,value=latest,enable=${{ (github.event_name == 'release' || github.ref == 'refs/heads/main') && !github.event.release.prerelease }}
             type=ref,event=branch
             type=sha,enable=${{ !github.event.release.prerelease }}
-
-      - name: Retag the smoked CLI digest into the release tags
-        env:
-          SOURCE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.digest }}
-        run: |
-          # Retag the verified digest, never rebuild: the bytes that passed the smoke are the bytes
-          # that get released.
-          set -euo pipefail
-          mapfile -t tags <<< "${{ steps.meta.outputs.tags }}"
-          args=()
-          for tag in "${tags[@]}"; do
-            if [ -n "$tag" ]; then
-              args+=(--tag "$tag")
-            fi
-          done
-          docker buildx imagetools create "${args[@]}" "$SOURCE"
-
-      - name: Extract release tags for the plugins image
-        id: meta-plugins
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # `latest` belongs to the lean image: the plugin stack must never win the
-          # default tag.
-          flavor: |
-            latest=false
-          # Same rule for the plugin image: it owns no bare `{{major}}` tag, but the floating `:plugins`
-          # and a partial-version tag are stable-only too. See the CLI image's comment for why an absent
-          # release payload evaluates as stable.
-          tags: |
             type=semver,pattern={{version}}-plugins
             type=semver,pattern={{major}}.{{minor}}-plugins,enable=${{ !github.event.release.prerelease }}
             type=raw,value=plugins,enable=${{ !github.event.release.prerelease }}
 
-      - name: Retag the smoked plugins digest into the release tags
+      - name: Retag the smoked digest into both tag series
         env:
           SOURCE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push-plugins.outputs.digest }}
         run: |
+          # Retag the verified digest, never rebuild: the bytes that passed the smoke are the bytes
+          # that get released, under the plain tags and under the `-plugins` tags alike.
           set -euo pipefail
-          mapfile -t tags <<< "${{ steps.meta-plugins.outputs.tags }}"
+          mapfile -t tags <<< "${{ steps.meta.outputs.tags }}"
           args=()
           for tag in "${tags[@]}"; do
             if [ -n "$tag" ]; then

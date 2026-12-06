@@ -109,7 +109,7 @@ is evidence, not a report of something that happened.
   "manifests": [{ "path": "Cargo.toml", "from": "0.19.0", "to": "0.20.0" }],
   "preflight": [{ "name": "test", "command": "cargo test", "skipped": false }],
   "phases": [{ "name": "validate", "mutates": false, "steps": ["…"] }],
-  "artifacts": [{ "glob": "dist/*.tar.gz", "at_least": 8, "description": "lean binaries", "matched": 8 }],
+  "artifacts": [{ "glob": "dist/*.tar.gz", "at_least": 8, "description": "release archives", "matched": 8 }],
   "gates": [{ "name": "ci", "conclusion": "success", "commit": "abc1234", "verified_at": "2026-11-18", "run": null }],
   "needs": [{ "phase": "publish", "kind": "env", "name": "CARGO_REGISTRY_TOKEN", "status": "unmet" }],
   "blockers": []

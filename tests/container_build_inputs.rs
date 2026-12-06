@@ -437,13 +437,7 @@ fn the_image_is_built_on_pull_requests_without_pushing() {
     // The pull-request trigger reaches every job in this file, and the publishing path writes to
     // the registry and resolves release tags. Each of those jobs has to say it skips a pull
     // request, or the first pull request pushes a rehearsal tag nobody asked for.
-    for id in [
-        "build-and-push",
-        "build-and-push-plugins",
-        "smoke",
-        "smoke-plugins",
-        "promote",
-    ] {
+    for id in ["build-and-push-plugins", "smoke-plugins", "promote"] {
         let publishing = workflow_job(&workflow, id);
         assert!(
             publishing.contains(&"    if: github.event_name != 'pull_request'"),
@@ -478,6 +472,68 @@ fn the_root_dockerfile_is_gone_and_nothing_points_at_it() {
                 !line.contains("Dockerfile"),
                 "{}:{} still points at the deleted `Dockerfile`: {}",
                 repo_relative(&file),
+                number + 1,
+                line.trim()
+            );
+        }
+    }
+}
+
+/// T9 (S11): the default build carries the WebAssembly runtime, and `CUTVER_FEATURES` stays as the
+/// explicit way to ask for the lean core.
+///
+/// Three halves, because a default alone proves nothing. The `Containerfile` has to default to the
+/// runtime; every `cargo build` in it has to consume the argument, or the default reaches no
+/// compilation; and no workflow may override it with a lean value, because that image would still be
+/// published under `:latest` and `:plugins` and every other check in this suite would pass.
+#[test]
+fn the_image_defaults_to_the_plugin_enabled_build_and_no_workflow_overrides_it() {
+    let containerfile = repo_text("Containerfile");
+    assert!(
+        containerfile
+            .lines()
+            .any(|line| line.trim() == r#"ARG CUTVER_FEATURES="--features plugins""#),
+        "the Containerfile must default `CUTVER_FEATURES` to `--features plugins`: the published image \
+         is the plugin-enabled build, so a lean default ships a binary without the runtime under \
+         `:latest` and `:plugins`"
+    );
+
+    let builds: Vec<&str> = containerfile
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#') && line.contains("cargo build"))
+        .collect();
+    assert!(
+        !builds.is_empty(),
+        "the Containerfile must compile the crate, or the feature set above is a comment"
+    );
+    for build in builds {
+        assert!(
+            build.contains("$CUTVER_FEATURES"),
+            "every `cargo build` in the Containerfile must pass `$CUTVER_FEATURES`, or the default \
+             feature set never reaches the compiler: {}",
+            build.trim()
+        );
+    }
+
+    let mut workflows = Vec::new();
+    walk(&repo_root().join(".github").join("workflows"), "yml", &mut workflows);
+    let scanned: Vec<String> = workflows.iter().map(|path| repo_relative(path)).collect();
+    assert!(
+        scanned.iter().any(|name| name == ".github/workflows/container.yml"),
+        "the workflow sweep must include the container workflow, or it checks nothing: {scanned:?}"
+    );
+    for workflow in workflows {
+        let name = repo_relative(&workflow);
+        let text = repo_text(&name);
+        for (number, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with('#') || !line.contains("CUTVER_FEATURES") {
+                continue;
+            }
+            assert!(
+                line.contains("--features plugins"),
+                "{name}:{} overrides the image feature set with `{}`: only the plugin-enabled build is \
+                 published, and a lean override here ships a binary without the runtime under \
+                 `:latest` and `:plugins`",
                 number + 1,
                 line.trim()
             );

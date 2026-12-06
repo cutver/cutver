@@ -6,10 +6,10 @@ A package manager gives you `cutver` with the WebAssembly runtime already linked
 `cutver plugin add/remove/list` works out of the box. There is no second name to choose between: the
 plugin build is the functional superset, and a package manager is the "just make it work" channel.
 
-A **lean build** — the core engine alone, no WebAssembly runtime linked in at all, materially smaller —
-still ships as a release asset on the [releases page](https://github.com/cutver/cutver/releases), for
-minimal CI runners that download their binary directly. Package managers do not install it, and
-`cargo install cutver` is the lean build too.
+A **lean build** — the core engine alone, no WebAssembly runtime linked in at all, materially smaller — is
+what `cargo install cutver` gives you, and it is the shape the project's own CI compiles as the
+dependency-shape guard. It is not published: every release archive is the plugin-enabled build, and the
+releases page carries nothing else.
 
 Sizes are not quoted here because they are per-target and change every release: the release workflow
 measures every archive it uploads and writes the bytes and MiB of each one into that run's job summary.
@@ -64,12 +64,11 @@ cargo install cutver --features plugins
 ## OCI Containers (Docker / Podman)
 
 ```bash
-# Lean image
 docker pull ghcr.io/cutver/cutver:latest
-
-# With plugin runtime
-docker pull ghcr.io/cutver/cutver:plugins
 ```
+
+There is one image, and it is the plugin-enabled build: the WebAssembly runtime is linked in, so
+`cutver plugin add/remove/list` works inside it and `:plugins` is that same image under its other name.
 
 The `:latest` tag follows `main` and stable release tags, so it can be ahead of the latest stable
 release; a prerelease image carries only its own version and moves neither `latest` nor a major tag, so
@@ -89,7 +88,7 @@ cutver --version
 cutver doctor
 ```
 
-A lean build — the `cutver-<version>-<slug>` release archive, or a `cargo install cutver` — cannot run
+A lean build — `cargo install cutver` without `--features plugins` — cannot run
 a `cutver plugin <subcommand>`: it prints that this build was compiled without the `plugins` feature,
 names the fix, and exits `1`. (`cutver plugin --help` still prints help.) Install a packaged build
 instead of looking for a bypass flag — there is none. A `kind = "plugin"` manifest is a different
@@ -101,4 +100,4 @@ failure, named in [the manifest reference](../reference/manifests.md).
 
 - [Getting Started Walkthrough](getting-started.md): the first release end to end.
 - [Container Integration Guide](../integrations/containers.md): Podman, Docker, `wslc`, and GitLab CI.
-- [Installing and Managing Plugins](../reference/plugins.md): one package name, the lean build, digests, and cache location.
+- [Installing and Managing Plugins](../reference/plugins.md): one package name, the lean build from source, digests, and cache location.

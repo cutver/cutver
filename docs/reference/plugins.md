@@ -5,17 +5,17 @@ events to sandboxed WebAssembly plugins. `cutver plugin` installs one from the r
 it, and writes the configuration entry that makes `cutver` load it.
 
 > **Gotcha**: the runtime is a build flag, not a config option, and `cargo install cutver` is the lean
-> build: no `plugin` command, no WebAssembly runtime. Every package manager, the `:plugins` image and
-> the `cutver-plugins-*` archives ship the runtime; no flag makes it appear in a binary compiled
-> without it.
+> build: no `plugin` command, no WebAssembly runtime. Every package manager, the container image
+> (`:latest` is the plugin-enabled build) and the `cutver-plugins-*` archives ship the runtime; no flag
+> makes it appear in a binary compiled without it.
 
 ---
 
 ## Quick Path
 
 1. Get a binary that links the runtime: `brew install Row0902/tap/cutver`, `scoop install cutver`, the
-   `:plugins` image, or `cargo install cutver --features plugins` (older versions: a
-   `cutver-plugins-*` archive).
+   container image (`:latest` or `:plugins`), or `cargo install cutver --features plugins` (older
+   versions: a `cutver-plugins-*` archive).
 2. Install the official `github-releases` plugin:
    ```bash
    cutver plugin add github-releases
@@ -36,15 +36,15 @@ and publishing the digest an entry needs — is in [Writing a Plugin](../guides/
 
 ## Building with Plugin Support
 
-Plugin support ships inside the packaged build, so most users never build from source. Releases carry
-`cutver-plugins-<version>-<slug>` archives beside the lean `cutver-<version>-<slug>` ones; the
-`:plugins` image is the container equivalent (`:<version>-plugins`, also `:<major>.<minor>-plugins`).
+Plugin support ships inside the packaged build, so most users never build from source. The release
+carries one archive per target, `cutver-plugins-<version>-<slug>`; the container image is that same
+build, and `:latest` and `:plugins` both name it (`:<version>-plugins` also tags it).
 
 | Build | How to get it | Result |
 | :--- | :--- | :--- |
 | Packaged, Homebrew or Scoop | `brew install Row0902/tap/cutver`, or `scoop install cutver` | `plugin` command and the WebAssembly runtime; larger, because that runtime is linked in. |
-| Plugin-enabled archive | `cutver-plugins-<version>-<slug>`, or the `:plugins` image | The same build, for a runner that downloads its binary directly. |
-| Lean | `cargo install cutver`, or the `cutver-<version>-<slug>` archive | No `plugin` command and no plugin runtime; materially smaller. |
+| Plugin-enabled archive | `cutver-plugins-<version>-<slug>`, or the container image (`:latest`, `:plugins`) | The same build, for a runner that downloads its binary directly. |
+| Lean | `cargo install cutver` | No `plugin` command and no plugin runtime; materially smaller. No release archive carries it. |
 | From source, with the runtime | `cargo install cutver --features plugins` | Same build as the archives, compiled locally. |
 
 Both failure modes name the remedy, so a lean binary is never a dead end: `cutver plugin` fails closed

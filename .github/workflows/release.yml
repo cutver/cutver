@@ -262,135 +262,6 @@ jobs:
           name: release-notes
           path: RELEASE_NOTES.md
 
-  build:
-    name: Build ${{ matrix.target }}
-    needs: version
-    if: needs.version.outputs.released == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            slug: linux-x86_64
-            archive: tar.gz
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            slug: linux-musl-x86_64
-            archive: tar.gz
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            slug: linux-arm64
-            archive: tar.gz
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-musl
-            slug: linux-musl-arm64
-            archive: tar.gz
-            use_cross: true
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            slug: macos-x86_64
-            archive: tar.gz
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            slug: macos-arm64
-            archive: tar.gz
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            slug: windows-x86_64
-            archive: zip
-          - os: windows-latest
-            target: aarch64-pc-windows-msvc
-            slug: windows-arm64
-            archive: zip
-    runs-on: ${{ matrix.os }}
-    steps:
-      # The tag does not exist while these jobs run: the release commit is the only ref there is.
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.commit }}
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Install musl tools
-        if: matrix.target == 'x86_64-unknown-linux-musl'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-
-      - name: Install aarch64 gcc compiler
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
-
-      - name: Install cross
-        if: matrix.use_cross == true
-        uses: taiki-e/install-action@cross
-
-      - name: Build (cross)
-        if: matrix.use_cross == true
-        run: cross build --locked --release --target ${{ matrix.target }}
-
-      - name: Build
-        if: matrix.use_cross != true
-        run: cargo build --locked --release --target ${{ matrix.target }}
-        env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'aarch64-linux-gnu-gcc' || '' }}
-
-      - name: Package (unix)
-        if: matrix.archive == 'tar.gz'
-        run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
-          OUT="cutver-${VERSION}-${{ matrix.slug }}"
-          mkdir "$OUT"
-          cp target/${{ matrix.target }}/release/cutver "$OUT/"
-          tar -czf "${OUT}.tar.gz" "$OUT"
-          mkdir -p dist
-          mv "${OUT}.tar.gz" dist/
-
-      - name: Package (windows)
-        if: matrix.archive == 'zip'
-        shell: pwsh
-        run: |
-          $tag = "${{ needs.version.outputs.tag }}"
-          $version = $tag.Substring(1)
-          $out = "cutver-$version-${{ matrix.slug }}"
-          New-Item -ItemType Directory -Path $out | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/cutver.exe" "$out/"
-          Compress-Archive -Path $out -DestinationPath "$out.zip"
-          New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Move-Item "$out.zip" dist/
-
-      # Report only: `CONTRACT.md` Pillar VI.4 keeps the measurement and drops the number, because
-      # size is a channel cost (container layers, download) and a startup cost, not a merge gate. So
-      # this step writes what it measured and derives nothing else from it: no threshold, no exit
-      # status. `wc -c` is the one size primitive the three runners share — GNU `stat` and BSD `stat`
-      # disagree on flags and output, and `ls -l` column layout is not stable — and it needs `bash`
-      # on the Windows runner, where the default shell is `pwsh`.
-      - name: Report artifact size (lean build)
-        shell: bash
-        run: |
-          {
-            echo "### Lean build — \`${{ matrix.target }}\`"
-            echo
-            echo "| Artifact | Bytes | MiB |"
-            echo "| :--- | ---: | ---: |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          shopt -s nullglob
-          for artifact in dist/*; do
-            bytes=$(wc -c < "$artifact")
-            mib=$(awk -v bytes="$bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')
-            echo "| \`$(basename "$artifact")\` | $bytes | $mib |" >> "$GITHUB_STEP_SUMMARY"
-          done
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: asset-${{ matrix.slug }}
-          path: dist/*
-
   build-plugins:
     name: Build plugins ${{ matrix.target }}
     needs: version
@@ -516,82 +387,6 @@ jobs:
           name: asset-plugins-${{ matrix.slug }}
           path: dist/*
 
-  smoke:
-    name: Smoke ${{ matrix.slug }}
-    needs: [version, build]
-    if: needs.version.outputs.released == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - slug: linux-x86_64
-            runner: ubuntu-latest
-            archive: tar.gz
-          - slug: linux-musl-x86_64
-            runner: ubuntu-latest
-            archive: tar.gz
-          - slug: linux-arm64
-            runner: ubuntu-24.04-arm
-            archive: tar.gz
-          - slug: linux-musl-arm64
-            runner: ubuntu-24.04-arm
-            archive: tar.gz
-          - slug: macos-x86_64
-            runner: macos-15-intel
-            archive: tar.gz
-          - slug: macos-arm64
-            runner: macos-latest
-            archive: tar.gz
-          - slug: windows-x86_64
-            runner: windows-latest
-            archive: zip
-          - slug: windows-arm64
-            runner: windows-11-arm
-            archive: zip
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.commit }}
-
-      - name: Download asset artifact
-        uses: actions/download-artifact@v5
-        with:
-          name: asset-${{ matrix.slug }}
-          path: dist
-
-      - name: Extract archive (unix)
-        if: matrix.archive == 'tar.gz'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p extract
-          tar -xzf dist/*.tar.gz -C extract
-
-      - name: Extract archive (windows)
-        if: matrix.archive == 'zip'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path extract -Force | Out-Null
-          Get-ChildItem dist -Filter *.zip | ForEach-Object {
-            Expand-Archive -Path $_.FullName -DestinationPath extract -Force
-          }
-
-      - name: Run release smoke
-        shell: bash
-        run: |
-          set -euo pipefail
-          set -- extract/cutver-*/cutver
-          if [ ! -f "$1" ]; then
-            set -- extract/cutver-*/cutver.exe
-          fi
-          if [ ! -f "$1" ]; then
-            echo "::error::could not locate cutver binary in the extracted artifact"
-            exit 1
-          fi
-          sh .github/scripts/release-smoke/run.sh "$1" "${{ needs.version.outputs.version }}"
-
   smoke-plugins:
     name: Smoke plugins ${{ matrix.slug }}
     needs: [version, build-plugins]
@@ -671,10 +466,11 @@ jobs:
   # The gate channel, written where `cutver publish` reads it. The two verdicts say the smoke matrix
   # ran for the release commit, and nothing else records that: without them the guarantee lives only
   # in the `needs:` graph above, where a reordered job or a re-run of publish alone can skip it. The
-  # binary that attests is the linux artifact the smoke job already exercised, not a fresh compile.
+  # binary that attests is the plugin-enabled linux artifact the plugins smoke already exercised, not
+  # a fresh compile: it is the only archive the release carries.
   attest:
     name: Attest the release gates
-    needs: [version, smoke, smoke-plugins]
+    needs: [version, smoke-plugins]
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -688,7 +484,7 @@ jobs:
       - name: Download the smoke-tested binary
         uses: actions/download-artifact@v5
         with:
-          name: asset-linux-x86_64
+          name: asset-plugins-linux-x86_64
           path: ${{ runner.temp }}/asset
 
       - name: Record the smoke verdicts
@@ -696,7 +492,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/unpacked"
           tar -xzf "$RUNNER_TEMP"/asset/*.tar.gz -C "$RUNNER_TEMP/unpacked"
-          bin="$(ls "$RUNNER_TEMP"/unpacked/cutver-*/cutver)"
+          bin="$(ls "$RUNNER_TEMP"/unpacked/cutver-plugins-*/cutver)"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           for gate in smoke smoke-plugins; do
             "$bin" attest "$gate" --commit "$COMMIT" --conclusion success --run "$run_url"
@@ -717,7 +513,7 @@ jobs:
 
   publish:
     name: Upload release assets
-    needs: [version, build, build-plugins, smoke, smoke-plugins, attest]
+    needs: [version, build-plugins, smoke-plugins, attest]
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -727,8 +523,8 @@ jobs:
       # This job is the only place the release is published, and `cutver publish` is what makes it
       # irreversible: it creates the tag, pushes it, moves the floating major tag, runs
       # `[publish].commands` (cargo publish) and dispatches `on_post_release`, which creates the
-      # draft release. It therefore runs only after build, build-plugins, smoke and smoke-plugins
-      # are green, and it authenticates as the release app for the same ruleset reason as the
+      # draft release. It therefore runs only after the plugin build and its smoke are green, and
+      # it authenticates as the release app for the same ruleset reason as the
       # version job: the tag push reaches `main`, which only that app may bypass. The token is
       # mandatory here too — a fallback would only move the rejection to the push, after the tag
       # has already landed.
@@ -833,7 +629,7 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cd dist
-          sha256sum cutver-* > SHA256SUMS
+          sha256sum cutver-plugins-* > SHA256SUMS
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@v3
@@ -995,10 +791,10 @@ jobs:
           TAG="${{ needs.version.outputs.tag }}"
           VERSION="${TAG#v}"
 
-          # S8: `cutver` installs the plugin-enabled build. A package manager is the "just make it
-          # work" channel, and asking a user to know what a WASM plugin is before choosing a formula
-          # was a support question invented here. The lean build keeps shipping as a release asset,
-          # measured and smoked exactly as before — it is simply not what a formula gives you.
+          # S8: a package manager is the "just make it work" channel, and asking a user to know what
+          # a WASM plugin is before choosing a formula was a support question invented here. The
+          # plugin-enabled archive is also the only one the release publishes, so the tap, the bucket
+          # and the winget manifests all read the same file.
           SHA_PLUGIN_MACOS_ARM=$(grep "cutver-plugins-${VERSION}-macos-arm64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
           SHA_PLUGIN_MACOS_INTEL=$(grep "cutver-plugins-${VERSION}-macos-x86_64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
           SHA_PLUGIN_LINUX_INTEL=$(grep "cutver-plugins-${VERSION}-linux-musl-x86_64.tar.gz" dist/SHA256SUMS | awk '{print $1}')
@@ -1180,9 +976,12 @@ jobs:
       - name: Smoke test fresh Cutver installation
         # Pinned by commit, not by the floating `v1` tag: this step installs the binary users get, so
         # whatever runs here has to be a commit someone reviewed, not whatever `v1` points at today.
+        # `plugins: true` is mandatory, not a preference: the lean archive is no longer published, so
+        # the action's default resolution would ask for an asset this release does not carry.
         uses: cutver/setup@f5750f14d73e8b98fd94227ea1ef631493504616
         with:
           version: ${{ needs.version.outputs.tag }}
+          plugins: "true"
           cache: "false"
           github-token: ${{ secrets.GITHUB_TOKEN }}
 

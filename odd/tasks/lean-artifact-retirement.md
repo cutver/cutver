@@ -207,3 +207,16 @@ other notes file is; this section is the reviewed text it must carry.
   and nothing in the protection list needs editing. Two traces it flagged: a scratch directory in the
   OS temp (deleted) and `.agents/skills/cutver-containers/SKILL.md`, whose bullet still described a
   separate plugin image — corrected in both the synced copy and its sibling source.
+- **L14 (both sibling repositories pushed, and the lock repinned).** `cutver/skills` is on `main` at
+  `994964b` — which also published `8f9d1a9` (`feat(cutver-actions): pin setup by commit`), pending since
+  18 November — and `cutver/setup` at `70ed754`. The repin ran as
+  `npx skills update --project -y --source cutver/skills`: **all eight** `computedHash` entries were
+  stale, not only the two this branch touched, and seven of the eight installed copies were rewritten
+  from the published source. Every copy now matches its sibling byte for byte; the local `cutver-install`
+  edit from `c5a0439` was superseded by the corrected source, which is the outcome the S9 reversal was
+  for. `computedHash` is **not** a plain sha256 of `SKILL.md` (checked: raw and LF-normalised digests of
+  an untouched skill match neither its old nor its new hash), which is why the lock is only ever
+  repinned by the installer. Flagged, not acted on: the installer's audit prints
+  `[SKILLS_AUDIT_FLAGGED] … Socket: 1 alert … gptAnomaly … CRITICAL` for `cutver-install`
+  (`https://skills.sh/cutver/skills/cutver-install`). That is a third-party heuristic on prompt text,
+  the installer continued, and the finding is recorded here for the maintainer rather than dismissed.

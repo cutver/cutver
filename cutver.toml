@@ -2,8 +2,10 @@
 # A comment here says why this repository deviates from a default. What a key does lives in
 # docs/reference/configuration-tables.md, which is the contract and is maintained there.
 #
-# There is no `[project]` table: its only key, `name`, is accepted and has no effect, and the
-# changelog's project name already comes from the repository name (ADR-0006 rule 4).
+# There is no `[project]` table: 1.0.0 removed it. Its only key, `name`, was accepted and had no
+# effect — the changelog's project name comes from the repository name — and the removal is what the
+# deprecation channel announced (`docs/reference/configuration.md`, section "Removed in 1.0.0"). A
+# file that still declares it is refused, so this comment cannot drift back into "accepted".
 
 [[manifest]]
 path = "Cargo.toml"
@@ -52,6 +54,15 @@ default_timeout = 1200
 # matrix passed for the release commit. They live outside the workflow's `needs:` graph on purpose,
 # so reordering a job or re-running `publish` alone still cannot skip the smoke.
 require = ["smoke", "smoke-plugins"]
+
+[needs.publish]
+# `cargo publish`, the only `[publish] commands` entry, authenticates with this and nothing else does.
+# Declaring it makes `cutver publish` refuse before the tag when the secret is absent, instead of
+# failing inside `cargo publish` with the tag already pushed — the case `--resume --commit` exists for.
+# The release workflow exports it on its publish step (`.github/workflows/release.yml`), so the
+# release is unaffected; a local `cutver plan` reports it as a blocker while the variable is unset,
+# which is the honest reading (`cutver plan --json` still exits `0`).
+env = ["CARGO_REGISTRY_TOKEN"]
 
 [publish]
 # The root package only: `cutver-pdk` carries its own version, and bumping the CLI is not evidence

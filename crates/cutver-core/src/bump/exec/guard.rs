@@ -16,6 +16,10 @@ use crate::config::gates::{self, Attestation, GateName};
 use crate::git;
 use crate::policy::{self, Policy, PolicyVerdict};
 
+/// Flat pass-through to `InterpolationContext::build`, which carries the same shape and the
+/// same allowance (`changelog/context/assemble.rs`). Grouping these into a struct would move
+/// the argument list, not shorten it.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_context(
     repo: &Path,
     current: &Version,

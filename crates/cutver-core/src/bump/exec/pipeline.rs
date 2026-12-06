@@ -82,6 +82,9 @@ pub fn run_deferred_publish(
     )
 }
 
+/// The three public entry points differ only in what they settle before the run starts, so this
+/// private seam takes those decisions as arguments instead of duplicating the body three times.
+#[allow(clippy::too_many_arguments)]
 fn run_staged(
     config: &Config,
     bump_kind: impl Into<BumpLevel>,

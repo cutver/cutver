@@ -3,6 +3,25 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v1.0.1 — 2026-12-07
+
+### 🐛 Fixes
+- **plugin**: read a document once per doctor run in [#474](https://github.com/cutver/cutver/pull/474) ([97f2b99](https://github.com/cutver/cutver/commit/97f2b9960c8582c0199892bc91f978e6f93bc869)) by @Row0902
+- **bump**: take the release date from the caller instead of the clock in [#472](https://github.com/cutver/cutver/pull/472) ([99b708a](https://github.com/cutver/cutver/commit/99b708accac910260f2f2a9bdbd8710a3d6abfca)) by @Row0902
+
+### 📚 Documentation
+- **release**: write the 1.0.1 notes in [#477](https://github.com/cutver/cutver/pull/477) ([3e02aa7](https://github.com/cutver/cutver/commit/3e02aa7b3310af41f8b7c459794ec76acd95cabb)) by @Row0902
+- **odd**: close the 1.0.x stabilization cycle in [#476](https://github.com/cutver/cutver/pull/476) ([239f3ce](https://github.com/cutver/cutver/commit/239f3ce27fa60d48bac34f7322079ada5ac07f45)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: revert the manual 1.0.1 bump in [#480](https://github.com/cutver/cutver/pull/480) ([f09d8fa](https://github.com/cutver/cutver/commit/f09d8fa7a2de1cf16d40b7e61e09a1bc6b2470b9)) by @Row0902
+- **needs**: prove a need unmet with a variable the host cannot export in [#478](https://github.com/cutver/cutver/pull/478) ([d63511b](https://github.com/cutver/cutver/commit/d63511b32bf53525ecdfcd9f0e2d96d09998d342)) by @Row0902
+- **changelog**: pin that a plugin-shaped entry is found again in [#475](https://github.com/cutver/cutver/pull/475) ([f44b89a](https://github.com/cutver/cutver/commit/f44b89a51533ec563a63b3963d2606e1eaa925d2)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v1.0.0...v1.0.1](https://github.com/cutver/cutver/compare/v1.0.0...v1.0.1)
 ## v1.0.0 — 2026-12-06
 
 > [!WARNING]

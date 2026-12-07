@@ -19,6 +19,11 @@ fixture against a config table the host had removed. Fixing the defects did not 
 - **S4** — The debt this cycle declared is paid: `bump::doctor` returns a named `Diagnosis { drifts,
   version }` instead of `(Vec<Drift>, Version)`, and a live `format = "plugin"` process dispatch is covered
   on a non-unix host.
+- **S6** — The closing phase refuses to start unless the floating major tag can move: the force push is
+  probed before the bump writes anything, the way `[needs.publish]` already refuses a missing token.
+- **S7** — The closing phase (release tag, floating tag, `[publish] commands`, release object, assets,
+  promotion) completes as one unit or not at all. A failure inside it leaves a state that can be finished,
+  not one that must be published in pieces.
 - **S5** — Each gate is proven by making it fail: a mutation that the gate catches is the gate's own test.
   A gate that has never been red is a claim, not a check.
 
@@ -32,6 +37,8 @@ fixture against a config table the host had removed. Fixing the defects did not 
   `cutver` calls on release). No code in this repository.
 - **T4** — S4. Route: writer, two commits; the first changes a published signature, so it pays S1's cost.
 - **T5** — S5. Route: inline, per gate, as each lands.
+- **T6** — S6. Route: writer. Where: the closing phase's preflight, beside the `[needs.publish]` check.
+- **T7** — S7. Route: writer, after the cause of the `v1` rejection is known.
 
 ## Evidence, per finding
 
@@ -63,8 +70,20 @@ Verified at the moment of writing, and to be re-verified rather than trusted:
 - `main` carries the stabilization cycle: `#472` (release date), `#474` (one plugin read per document),
   `#475` (plugin-entry lookup pin), `#478` (hermetic needs test), `#480` (revert of the manual bump).
 - `cutver-core` **0.5.0** is on crates.io; the crate's version must move again before a signature change ships.
-- `v1.0.1` was being cut by `release.yml` (dispatch, `bump=patch`) when this was written. Check the run,
-  then the tag, then the release assets, then crates.io — in that order, by query, not by assumption.
+- **`v1.0.1` is half cut, on purpose, and that state is the fifth finding.** Measured, by query: `main` is
+  `30dbd4c` and the tag `v1.0.1` exists, while crates.io is still at 1.0.0 and no release object exists.
+  What happened: `git push origin +refs/tags/v1:refs/tags/v1` was rejected by the remote with
+  `! [remote rejected] v1 -> v1 (failed)` and no policy message, so the phase stopped before
+  `[publish] commands`. This was the first release in which `v1` had to **move** — it was created at 1.0.0 as
+  an annotated tag — so that path had never run. The floating tag was then moved by API to the `v1.0.1` tag
+  object, and a job re-run still cannot finish: `cutver publish` now refuses because the release tag it would
+  create already exists, and `--resume --commit` runs `[publish] commands` only behind a `publish-1` success
+  attestation, which the docs reserve for repeating a step rather than authorizing a first one.
+- **The owner's rule governs the recovery**, verbatim: "nada se puede publicar si todo no está correcto … todo
+  tiene que salir junto". So the crate must not be published alone to "finish" this, and an earlier idea in
+  this document — make the floating tag non-fatal so the rest proceeds — is **withdrawn**: aborting there was
+  correct. The defect is that the release could start without knowing the floating tag was immovable, and that
+  it cannot be completed as a unit afterwards.
 - The release **recipe** is a dispatch, never a local `cutver bump`: the workflow owns the bump, and `main`'s
   ruleset requires `CI gate` and `Exactly one type label`, so a local push is declined. Recorded in Engram
   as `cutver/release/recipe`.

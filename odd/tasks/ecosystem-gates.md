@@ -96,6 +96,11 @@ Verified at the moment of writing, and to be re-verified rather than trusted:
   procesos en todo lo que comprende cutver para hacerlo lo más estable y confiable posible."
 - **L2** — The four findings above were recorded as they happened, each with its measurement, so this
   document is not a reconstruction.
+- **L4** (owner, decision) — **Fix the pipeline first, then finish `v1.0.1`.** The release stays half cut and
+  frozen meanwhile: no tag is deleted, no revert, and the crate is **not** published alone. The first job of
+  the next session is S6 and S7, and only then the release is completed — or re-cut from 1.0.0 if the fix
+  makes that the cheaper coherent path. A third option was offered and rejected: publishing the crate and
+  creating the release by hand, which breaks the rule that the whole launch comes out together.
 - **L3** — Declared out of scope here: `#360` (`init` does not cover the shipped surface), `#267` (one
   authority for version normalization), `#163` (plugin JSON Schema), `#29` (Helm), and `cutver-mcp` (`#324`).
   `#324` is sequenced after S1 on purpose: an MCP is an adapter over the CLI contract, and this cycle showed

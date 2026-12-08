@@ -100,7 +100,7 @@ fn a_release_without_its_own_notes_is_refused_before_anything_runs() {
     let before = fixture.read("package.json");
     let head_before = head(fixture);
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(code, Some(1), "a missing notes file must fail the bump: {stderr}");
     assert!(
@@ -126,7 +126,7 @@ fn a_notes_file_that_is_only_whitespace_is_refused_like_a_missing_one() {
     commit(fixture, "feat(cli): add a flag (#12)");
     notes(fixture, "v1.2.4", "  \n\t\n");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(code, Some(1), "a blank notes file must fail the bump: {stderr}");
     assert!(
@@ -144,7 +144,7 @@ fn the_release_passes_once_the_pending_notes_name_its_pull_request() {
     commit(fixture, "feat(cli): add a flag (#12)");
     notes(fixture, "v1.2.4", "# v1.2.4\n\n- the flag (#12)\n");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(code, Some(0), "named notes must let the release through: {stderr}");
     assert_eq!(tags(fixture), "v1.2.4\n", "the tag is cut");
@@ -160,7 +160,7 @@ fn a_breaking_commit_the_pending_notes_never_name_is_refused_until_it_is_named()
     let breaking = commit(fixture, "feat(api)!: drop the legacy endpoint (#20)");
     notes(fixture, "v1.2.4", "# v1.2.4\n\n- unrelated work\n");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(code, Some(1), "an unnamed breaking commit must fail the bump: {stderr}");
     assert!(
@@ -174,7 +174,7 @@ fn a_breaking_commit_the_pending_notes_never_name_is_refused_until_it_is_named()
         "v1.2.4",
         &format!("# v1.2.4\n\n- drop the legacy endpoint ({breaking})\n"),
     );
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
     assert_eq!(code, Some(0), "naming the commit releases it: {stderr}");
     assert_eq!(tags(fixture), "v1.2.3\nv1.2.4\n");
 }
@@ -190,7 +190,7 @@ fn the_pending_range_starts_at_the_previous_tag_and_not_at_the_first_commit() {
     commit(fixture, "fix(cli): keep the output stable (#21)");
     notes(fixture, "v1.2.4", "# v1.2.4\n\n- keep the output stable (#21)\n");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(
         code,
@@ -207,7 +207,7 @@ fn a_pending_release_below_the_floor_is_out_of_scope() {
     let fixture = guard.fixture();
     commit(fixture, "feat(api)!: drop the legacy endpoint (#20)");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(
         code,
@@ -224,7 +224,7 @@ fn the_table_absent_keeps_bumping_as_before() {
     let fixture = guard.fixture();
     commit(fixture, "feat(cli): add a flag (#12)");
 
-    let (code, _stdout, stderr) = run(&fixture.dir, &["bump", "patch"]);
+    let (code, _stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch"]);
 
     assert_eq!(
         code,
@@ -243,7 +243,7 @@ fn the_dry_run_refuses_for_the_reason_the_release_would_refuse() {
     commit(fixture, "feat(cli): add a flag (#12)");
     let head_before = head(fixture);
 
-    let (code, stdout, stderr) = run(&fixture.dir, &["bump", "patch", "--dry-run", "--json"]);
+    let (code, stdout, stderr) = run(&fixture.dir, &["release", "bump", "patch", "--dry-run", "--json"]);
 
     assert_eq!(
         code,

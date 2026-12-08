@@ -51,7 +51,7 @@ fn stderr_of(output: &std::process::Output) -> String {
 /// TOML those bytes parse to. The parse is the point — a key or a table is a shape a reader does not
 /// see in a substring match.
 fn scaffold(fixture: &Fixture) -> (String, Value) {
-    let out = cutver(fixture, &["init"]);
+    let out = cutver(fixture, &["config", "init"]);
     assert_eq!(out.status.code(), Some(0), "`cutver init` failed:\n{}", stderr_of(&out));
 
     let text = fixture.read("cutver.toml");
@@ -325,7 +325,7 @@ fn no_template_still_drops_the_template_from_the_plan_and_from_the_changelog() {
     let fixture = guard.fixture();
     fixture.write("Cargo.toml", CARGO_TOML);
 
-    let out = cutver(fixture, &["init", "--no-template", "--json"]);
+    let out = cutver(fixture, &["config", "init", "--no-template", "--json"]);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 
     let plan: serde_json::Value =
@@ -371,7 +371,7 @@ fn dry_run_still_reports_the_file_list_without_writing() {
     let fixture = guard.fixture();
     fixture.write("Cargo.toml", CARGO_TOML);
 
-    let planned = cutver(fixture, &["init", "--dry-run", "--json"]);
+    let planned = cutver(fixture, &["config", "init", "--dry-run", "--json"]);
     assert_eq!(planned.status.code(), Some(0), "stderr:\n{}", stderr_of(&planned));
     let document: serde_json::Value =
         serde_json::from_str(stdout_of(&planned).trim()).expect("`init --dry-run --json` prints one object");
@@ -414,7 +414,7 @@ fn update_still_appends_a_new_manifest_and_touches_nothing_else() {
     fixture.write("Cargo.toml", CARGO_TOML);
     let (before, _) = scaffold(fixture);
     assert_eq!(
-        cutver(fixture, &["init", "--update"]).status.code(),
+        cutver(fixture, &["config", "init", "--update"]).status.code(),
         Some(0),
         "an update with nothing new is a successful no-op"
     );
@@ -428,7 +428,7 @@ fn update_still_appends_a_new_manifest_and_touches_nothing_else() {
         "crates/nested/Cargo.toml",
         "[package]\nname = \"nested\"\nversion = \"1.2.3\"\n",
     );
-    let out = cutver(fixture, &["init", "--update"]);
+    let out = cutver(fixture, &["config", "init", "--update"]);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 
     let after = fixture.read("cutver.toml");

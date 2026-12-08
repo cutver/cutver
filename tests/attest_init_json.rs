@@ -66,13 +66,13 @@ fn cutver(dir: &Path, args: &[&str]) -> Output {
 }
 
 fn attest(fixture: &Fixture, args: &[&str]) -> Output {
-    let mut full = vec!["attest"];
+    let mut full = vec!["gate", "attest"];
     full.extend(args.iter().copied());
     cutver(&fixture.dir, &full)
 }
 
 fn init(fixture: &Fixture, args: &[&str]) -> Output {
-    let mut full = vec!["init"];
+    let mut full = vec!["config", "init"];
     full.extend(args.iter().copied());
     cutver(&fixture.dir, &full)
 }

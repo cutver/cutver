@@ -105,7 +105,16 @@ fn publish_request(tag: &str, commit: Option<String>) -> PublishRequest {
 /// way the job spells it, relative to the repository it runs in (#302).
 fn publish_from_worktree(fixture: &Fixture, notes: &str, commit: &str) -> std::process::Output {
     cutver_command(&fixture.dir)
-        .args(["publish", "--tag", "v1.3.0", "--commit", commit, "--notes-file", notes])
+        .args([
+            "release",
+            "publish",
+            "--tag",
+            "v1.3.0",
+            "--commit",
+            commit,
+            "--notes-file",
+            notes,
+        ])
         .output()
         .expect("failed to execute cutver publish")
 }
@@ -116,7 +125,16 @@ fn publish_from_stdin(fixture: &Fixture, notes: &str, commit: &str) -> std::proc
     use std::io::Write;
     use std::process::Stdio;
     let mut child = cutver_command(&fixture.dir)
-        .args(["publish", "--tag", "v1.3.0", "--commit", commit, "--notes-file", "-"])
+        .args([
+            "release",
+            "publish",
+            "--tag",
+            "v1.3.0",
+            "--commit",
+            commit,
+            "--notes-file",
+            "-",
+        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1265,7 +1283,7 @@ fn a_publish_command_that_outlives_its_timeout_keeps_its_failure() {
 /// `cutver publish` spelled as an argument list, so the flag surface is what these cases exercise.
 fn publish_cli(fixture: &Fixture, args: &[&str]) -> std::process::Output {
     cutver_command(&fixture.dir)
-        .args(["publish"])
+        .args(["release", "publish"])
         .args(args)
         .output()
         .expect("failed to execute cutver publish")
@@ -1274,7 +1292,7 @@ fn publish_cli(fixture: &Fixture, args: &[&str]) -> std::process::Output {
 /// `cutver attest publish-<n> …`, the one thing that makes a resume willing to repeat a step (D4).
 fn attest_step(fixture: &Fixture, gate: &str, commit: &str) {
     let out = cutver_command(&fixture.dir)
-        .args(["attest", gate, "--commit", commit, "--conclusion", "success"])
+        .args(["gate", "attest", gate, "--commit", commit, "--conclusion", "success"])
         .output()
         .expect("failed to execute cutver attest");
     assert!(

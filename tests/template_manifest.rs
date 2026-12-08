@@ -95,7 +95,7 @@ fn bump_generates_a_template_sink_from_the_release_context() {
     run_git_ok(&fixture.dir, &["tag", "v1.0.0"]);
     feature_commit(fixture);
 
-    let output = run_cutver(fixture, &["bump", "minor"]);
+    let output = run_cutver(fixture, &["release", "bump", "minor"]);
     assert_succeeded(&output, "bump with a template sink");
 
     assert_eq!(
@@ -196,7 +196,7 @@ fn doctor_reports_drift_when_the_sink_no_longer_matches_its_template() {
     run_git_ok(&fixture.dir, &["tag", "v1.0.0"]);
     feature_commit(fixture);
 
-    let output = run_cutver(fixture, &["bump", "minor"]);
+    let output = run_cutver(fixture, &["release", "bump", "minor"]);
     assert_succeeded(&output, "bump");
     let generated = fixture.read("src/version.ts");
 
@@ -261,7 +261,7 @@ fn dry_run_previews_a_sink_without_writing_it() {
     initial_commit(fixture);
     commit(fixture, "feat: dry run a sink");
 
-    let output = run_cutver(fixture, &["bump", "minor", "--dry-run"]);
+    let output = run_cutver(fixture, &["release", "bump", "minor", "--dry-run"]);
     assert_succeeded(&output, "a dry run with a template sink");
 
     assert!(

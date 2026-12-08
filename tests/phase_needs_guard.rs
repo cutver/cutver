@@ -148,7 +148,7 @@ fn bump_refuses_an_unmet_env_need_before_anything_is_written() {
     let fixture = guard.fixture();
     let before = commit_count(fixture);
 
-    let output = run(&fixture.dir, &["bump", "patch"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch"], &[]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -194,7 +194,7 @@ fn a_met_env_need_lets_the_same_bump_proceed() {
     let fixture = guard.fixture();
     let before = commit_count(fixture);
 
-    let output = run(&fixture.dir, &["bump", "patch"], &[(UNSET_NEED, "a-token")]);
+    let output = run(&fixture.dir, &["release", "bump", "patch"], &[(UNSET_NEED, "a-token")]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert_eq!(commit_count(fixture), before + 1, "the release commit was created");
@@ -223,7 +223,7 @@ fn a_deferred_bump_refuses_an_unmet_push_need_before_the_tag_exists() {
     let fixture = guard.fixture();
     let before = commit_count(fixture);
 
-    let output = run(&fixture.dir, &["bump", "patch", "--defer-publish"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch", "--defer-publish"], &[]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -253,7 +253,7 @@ fn publish_refuses_an_unmet_publish_need_without_creating_the_tag() {
     // The release is prepared with the need met: the deferred bump commits and stops before the tag.
     let prepared = run(
         &fixture.dir,
-        &["bump", "patch", "--defer-publish"],
+        &["release", "bump", "patch", "--defer-publish"],
         &[(UNSET_NEED, "a-token")],
     );
     assert_eq!(
@@ -268,7 +268,11 @@ fn publish_refuses_an_unmet_publish_need_without_creating_the_tag() {
     );
     let head = head_sha(fixture);
 
-    let output = run(&fixture.dir, &["publish", "--tag", "v1.2.4", "--commit", &head], &[]);
+    let output = run(
+        &fixture.dir,
+        &["release", "publish", "--tag", "v1.2.4", "--commit", &head],
+        &[],
+    );
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -286,7 +290,7 @@ fn publish_refuses_an_unmet_publish_need_without_creating_the_tag() {
     // exception the guard is given, pinned here so it cannot silently become a refusal.
     let rehearsal = run(
         &fixture.dir,
-        &["publish", "--tag", "v1.2.4", "--commit", &head, "--dry-run"],
+        &["release", "publish", "--tag", "v1.2.4", "--commit", &head, "--dry-run"],
         &[],
     );
     assert_eq!(
@@ -300,7 +304,7 @@ fn publish_refuses_an_unmet_publish_need_without_creating_the_tag() {
     // S8: the same command with the need met publishes exactly as it always did.
     let published = run(
         &fixture.dir,
-        &["publish", "--tag", "v1.2.4", "--commit", &head],
+        &["release", "publish", "--tag", "v1.2.4", "--commit", &head],
         &[(UNSET_NEED, "a-token")],
     );
     assert_eq!(
@@ -342,7 +346,7 @@ env = [\"{UNSET_NEED}\"]
 
     let prepared = run(
         &fixture.dir,
-        &["bump", "patch", "--defer-publish"],
+        &["release", "bump", "patch", "--defer-publish"],
         &[(UNSET_NEED, "a-token")],
     );
     assert_eq!(
@@ -353,7 +357,11 @@ env = [\"{UNSET_NEED}\"]
     );
     let head = head_sha(fixture);
 
-    let output = run(&fixture.dir, &["publish", "--tag", "v1.2.4", "--commit", &head], &[]);
+    let output = run(
+        &fixture.dir,
+        &["release", "publish", "--tag", "v1.2.4", "--commit", &head],
+        &[],
+    );
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -386,7 +394,7 @@ fn a_bump_refusal_of_an_unmet_push_need_claims_no_commit_or_tag() {
     let head = head_sha(fixture);
     let before = commit_count(fixture);
 
-    let output = run(&fixture.dir, &["bump", "patch"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch"], &[]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -426,7 +434,7 @@ fn a_dry_run_refuses_no_declared_need() {
     let fixture = guard.fixture();
     let before = commit_count(fixture);
 
-    let output = run(&fixture.dir, &["bump", "patch", "--dry-run"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch", "--dry-run"], &[]);
 
     assert_eq!(
         output.status.code(),
@@ -446,7 +454,7 @@ fn a_path_need_names_the_declared_spelling_and_never_the_resolved_path() {
     let guard = fixture("guard-path", "[needs.bump]\npath = [\"secrets/bump-token.txt\"]\n");
     let fixture = guard.fixture();
 
-    let output = run(&fixture.dir, &["bump", "patch"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch"], &[]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -463,7 +471,7 @@ fn a_path_need_names_the_declared_spelling_and_never_the_resolved_path() {
     fixture.write("secrets/bump-token.txt", "a token the phase reads\n");
     run_git_ok(&fixture.dir, &["add", "-A"]);
     run_git_ok(&fixture.dir, &["commit", "-m", "chore: add the secret", "-q"]);
-    let output = run(&fixture.dir, &["bump", "patch"], &[]);
+    let output = run(&fixture.dir, &["release", "bump", "patch"], &[]);
 
     assert_eq!(
         output.status.code(),
@@ -500,8 +508,8 @@ fn a_met_declaration_changes_nothing_an_undeclared_project_does() {
     );
 
     let env = [(SET_NEED, "a-token")];
-    let with_needs = run(&declared_fixture.dir, &["bump", "patch"], &env);
-    let without_needs = run(&undeclared_fixture.dir, &["bump", "patch"], &env);
+    let with_needs = run(&declared_fixture.dir, &["release", "bump", "patch"], &env);
+    let without_needs = run(&undeclared_fixture.dir, &["release", "bump", "patch"], &env);
 
     assert_eq!(
         with_needs.status.code(),
@@ -586,7 +594,7 @@ fn plan_reports_an_unmet_need_as_a_blocker_and_still_exits_zero() {
     );
     let fixture = guard.fixture();
 
-    let output = run(&fixture.dir, &["plan", "--json", "patch"], &[]);
+    let output = run(&fixture.dir, &["release", "plan", "--json", "patch"], &[]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let document: serde_json::Value = serde_json::from_str(stdout_of(&output).trim())

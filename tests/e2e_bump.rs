@@ -99,7 +99,7 @@ check = "true""#,
 
     // Verify workspace-relative paths in CLI dry-run output
     let output = cutver_command(&guard.fixture().dir)
-        .args(["bump", "minor", "--dry-run"])
+        .args(["release", "bump", "minor", "--dry-run"])
         .output()
         .expect("failed to execute cutver bump --dry-run");
     assert!(output.status.success());
@@ -475,7 +475,7 @@ edition = "2024"
 
     // Run cutver init to scaffold default config and template
     let init_out = cutver_command(&fixture.dir)
-        .arg("init")
+        .args(["config", "init"])
         .output()
         .expect("failed to execute cutver init");
     assert!(init_out.status.success());
@@ -498,7 +498,7 @@ edition = "2024"
     );
 
     let bump_out = cutver_command(&fixture.dir)
-        .args(["bump", "minor"])
+        .args(["release", "bump", "minor"])
         .output()
         .expect("failed to execute cutver bump");
     assert!(
@@ -1067,7 +1067,7 @@ fn bump_dry_run_reports_the_channel_it_would_release_on() {
     let fixture = guard.fixture();
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "minor", "--dry-run", "--json", "--channel", "alpha"])
+        .args(["release", "bump", "minor", "--dry-run", "--json", "--channel", "alpha"])
         .output()
         .expect("failed to execute cutver bump --dry-run --json");
     assert!(
@@ -1082,7 +1082,7 @@ fn bump_dry_run_reports_the_channel_it_would_release_on() {
     assert_eq!(report["released"], false, "a dry run publishes nothing: {report}");
 
     let tree = cutver_command(&fixture.dir)
-        .args(["bump", "minor", "--dry-run", "--channel", "alpha"])
+        .args(["release", "bump", "minor", "--dry-run", "--channel", "alpha"])
         .output()
         .expect("failed to execute cutver bump --dry-run");
     let stdout = String::from_utf8_lossy(&tree.stdout);
@@ -1111,7 +1111,7 @@ fn a_promotion_request_on_a_release_reports_a_no_op_and_writes_nothing() {
     let fixture = guard.fixture();
 
     let dry = cutver_command(&fixture.dir)
-        .args(["bump", "--dry-run", "--channel", "stable"])
+        .args(["release", "bump", "--dry-run", "--channel", "stable"])
         .output()
         .expect("failed to execute cutver bump --dry-run --channel stable");
     assert!(
@@ -1131,7 +1131,7 @@ fn a_promotion_request_on_a_release_reports_a_no_op_and_writes_nothing() {
 
     let head_before = head_of(fixture);
     let real = cutver_command(&fixture.dir)
-        .args(["bump", "--channel", "stable"])
+        .args(["release", "bump", "--channel", "stable"])
         .output()
         .expect("failed to execute cutver bump --channel stable");
     assert!(
@@ -1152,7 +1152,7 @@ fn a_promotion_request_on_a_release_reports_a_no_op_and_writes_nothing() {
     // The machine surface of the same run: it says it did not release, and reports the version, the
     // tag and the empty commit it really has (#326 D1a, one authority with the CI channel).
     let json = cutver_command(&fixture.dir)
-        .args(["bump", "--channel", "stable", "--json"])
+        .args(["release", "bump", "--channel", "stable", "--json"])
         .output()
         .expect("failed to execute cutver bump --channel stable --json");
     assert!(

@@ -24,6 +24,20 @@ pub fn cutver_command(dir: impl AsRef<Path>) -> Command {
     command
 }
 
+/// Runs `cutver` in the fixture's directory and parses the one JSON object it prints on stdout.
+///
+/// The argv arrives whole, so an invocation stays on the line the test wrote it on however many words
+/// its noun and verb take: `tests/e2e_plan.rs` reads six documents whose call would otherwise have to
+/// wrap, and that suite is at its recorded line budget (`tests/source_line_budget.rs`).
+pub fn cutver_json(fixture: &Fixture, args: &[&str]) -> serde_json::Value {
+    let output = cutver_command(&fixture.dir)
+        .args(args)
+        .output()
+        .expect("failed to execute the cutver binary");
+    let text = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(text.trim()).unwrap_or_else(|err| panic!("stdout must be one JSON object: {text:?}: {err}"))
+}
+
 /// A per-test working tree.
 ///
 /// Pillar IV.1: each fixture owns a `tempfile::TempDir`, so two tests scheduled concurrently never

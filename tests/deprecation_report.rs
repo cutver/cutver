@@ -155,7 +155,7 @@ kind = "cargo-package"
 fn init_update_reports_nothing_to_migrate_and_warns_nothing() {
     let dir = workspace(CANONICAL);
 
-    let output = plain(dir.path(), &["init", "--update"]);
+    let output = plain(dir.path(), &["config", "init", "--update"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(
@@ -178,7 +178,7 @@ fn init_update_reports_nothing_to_migrate_and_warns_nothing() {
 fn init_update_reports_no_deprecation_and_refuses_nothing() {
     let dir = workspace(REMOVED_SOURCE);
 
-    let output = plain(dir.path(), &["init", "--update"]);
+    let output = plain(dir.path(), &["config", "init", "--update"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let stderr = stderr_of(&output);

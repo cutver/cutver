@@ -285,7 +285,7 @@ path = ["secrets/publish-token.txt"]
     let doctor = run(&fixture.dir, &["doctor", "--json"], &env);
     assert_eq!(doctor.status.code(), Some(0), "stderr: {}", stderr_of(&doctor));
 
-    let plan = run(&fixture.dir, &["plan", "--json", "patch"], &env);
+    let plan = run(&fixture.dir, &["release", "plan", "--json", "patch"], &env);
     assert_eq!(plan.status.code(), Some(0), "stderr: {}", stderr_of(&plan));
 
     let planned = json_of(&plan);
@@ -309,7 +309,7 @@ path = ["secrets/publish-token.txt"]
 fn a_document_that_declares_nothing_adds_no_key_to_the_plan() {
     let guard = fixture("needs-plan-absent", "");
 
-    let output = run(&guard.fixture().dir, &["plan", "--json", "patch"], &[]);
+    let output = run(&guard.fixture().dir, &["release", "plan", "--json", "patch"], &[]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let raw = stdout_of(&output);

@@ -20,7 +20,7 @@ fn test_open_print_url_repo_default() {
     assert!(res.success());
 
     let output = cutver_command(&fixture.dir)
-        .args(["open", "--print-url"])
+        .args(["repo", "open", "--print-url"])
         .output()
         .expect("failed to execute cutver open");
 
@@ -46,7 +46,7 @@ fn test_open_print_url_version_release() {
 
     // Test with bare version "0.9.1"
     let output = cutver_command(&fixture.dir)
-        .args(["open", "0.9.1", "--print-url"])
+        .args(["repo", "open", "0.9.1", "--print-url"])
         .output()
         .expect("failed to execute cutver open");
 
@@ -56,7 +56,7 @@ fn test_open_print_url_version_release() {
 
     // Test with prefixed version "v0.9.1"
     let output2 = cutver_command(&fixture.dir)
-        .args(["open", "v0.9.1", "--print-url"])
+        .args(["repo", "open", "v0.9.1", "--print-url"])
         .output()
         .expect("failed to execute cutver open");
 
@@ -82,7 +82,7 @@ fn test_open_print_url_compare_range() {
 
     // Test "compare" keyword
     let output = cutver_command(&fixture.dir)
-        .args(["open", "compare", "--print-url"])
+        .args(["repo", "open", "compare", "--print-url"])
         .output()
         .expect("failed to execute cutver open compare");
 
@@ -92,7 +92,7 @@ fn test_open_print_url_compare_range() {
 
     // Test range "v1.0.0...v1.1.0"
     let output_range = cutver_command(&fixture.dir)
-        .args(["open", "v1.0.0...v1.1.0", "--print-url"])
+        .args(["repo", "open", "v1.0.0...v1.1.0", "--print-url"])
         .output()
         .expect("failed to execute cutver open range");
 
@@ -138,7 +138,7 @@ fn test_open_missing_remote_fails_cleanly() {
     initial_commit(fixture);
 
     let output = cutver_command(&fixture.dir)
-        .args(["open", "--print-url"])
+        .args(["repo", "open", "--print-url"])
         .output()
         .expect("failed to execute cutver open");
 
@@ -166,7 +166,7 @@ fn test_open_respects_browser_env() {
     // Using "true" command as a dummy browser that immediately succeeds
     let output = cutver_command(&fixture.dir)
         .env("BROWSER", "true")
-        .args(["open"])
+        .args(["repo", "open"])
         .output()
         .expect("failed to execute cutver open");
 

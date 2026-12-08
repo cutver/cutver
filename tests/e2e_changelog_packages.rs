@@ -19,7 +19,7 @@ impl Workspace<'_> {
 
     fn bump(&self) -> std::process::Output {
         cutver_command(&self.fixture().dir)
-            .args(["bump", "minor"])
+            .args(["release", "bump", "minor"])
             .output()
             .expect("failed to execute cutver bump")
     }

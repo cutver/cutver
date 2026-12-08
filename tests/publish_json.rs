@@ -81,7 +81,7 @@ fn publish(dir: &Path, args: &[&str]) -> Output {
         .env_remove("NO_COLOR")
         .env_remove("CLICOLOR")
         .env_remove("CLICOLOR_FORCE")
-        .arg("publish")
+        .args(["release", "publish"])
         .args(args)
         .output()
         .expect("failed to execute the cutver binary")
@@ -171,7 +171,7 @@ fn released_workspace(name: &str, push: bool) -> (FixtureGuard, Fixture) {
         &["remote", "add", "origin", remote.dir.to_str().expect("a utf-8 path")],
     );
     let prepared = cutver_command(&guard.fixture().dir)
-        .args(["bump", "minor", "--defer-publish"])
+        .args(["release", "bump", "minor", "--defer-publish"])
         .output()
         .expect("failed to execute cutver bump");
     assert_eq!(

@@ -411,7 +411,7 @@ check = "true""#,
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "fix: off-by-one bug"]);
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "auto", "--dry-run"])
+        .args(["release", "bump", "auto", "--dry-run"])
         .output()
         .expect("failed to execute cutver binary");
 

@@ -210,7 +210,7 @@ fn a_plan_over_a_dirty_tree_changes_no_file() {
     let head_before = head(fixture);
     let tags_before = local_tags(fixture);
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -260,7 +260,7 @@ fn the_plan_document_has_the_documented_keys_in_order() {
     let guard = fixture("plan-document", &armed_config());
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let raw = stdout_of(&output);
@@ -378,7 +378,7 @@ fn blockers_are_data_and_a_blocked_plan_still_exits_zero() {
     let on_branch = branch(fixture);
     assert_ne!(on_branch, "release-only", "the fixture is not on the required branch");
 
-    let json = cutver_in(fixture, &["plan", "--json"]);
+    let json = cutver_in(fixture, &["release", "plan", "--json"]);
     assert_eq!(json.status.code(), Some(0), "stderr: {}", stderr_of(&json));
 
     let plan = parse(&json);
@@ -403,7 +403,7 @@ fn blockers_are_data_and_a_blocked_plan_still_exits_zero() {
         "the required branch is reported with its remedy: {blockers:?}"
     );
 
-    let human = cutver_in(fixture, &["plan"]);
+    let human = cutver_in(fixture, &["release", "plan"]);
     assert_eq!(human.status.code(), Some(0), "the human path exits 0 too");
     let rendered = stdout_of(&human);
     assert!(
@@ -420,7 +420,7 @@ fn a_blocker_free_plan_agrees_with_the_dry_run() {
     let guard = fixture("plan-parity", &config);
     let fixture = guard.fixture();
 
-    let plan_output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let plan_output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
     assert_eq!(
         plan_output.status.code(),
         Some(0),
@@ -434,7 +434,7 @@ fn a_blocker_free_plan_agrees_with_the_dry_run() {
         "a clean tree on any branch is a blocker-free plan: {plan}"
     );
 
-    let dry_run = cutver_in(fixture, &["bump", "--dry-run", "--json", "minor"]);
+    let dry_run = cutver_in(fixture, &["release", "bump", "--dry-run", "--json", "minor"]);
     assert_eq!(dry_run.status.code(), Some(0), "stderr: {}", stderr_of(&dry_run));
     let release = parse(&dry_run);
     assert_eq!(
@@ -490,14 +490,14 @@ fn a_first_release_reports_the_level_it_was_given() {
     let guard = fixture("plan-first-release-level", &armed_config());
     let fixture = guard.fixture();
 
-    let named = parse(&cutver_in(fixture, &["plan", "--json", "--first-release", "minor"]));
+    let named = cutver_json(fixture, &["release", "plan", "--json", "--first-release", "minor"]);
     assert_eq!(named["level"], "minor", "a named level stays named: {named}");
     assert_eq!(
         named["tag"], "v1.2.3",
         "a first release tags the version it has: {named}"
     );
 
-    let deduced = parse(&cutver_in(fixture, &["plan", "--json", "--first-release", "auto"]));
+    let deduced = cutver_json(fixture, &["release", "plan", "--json", "--first-release", "auto"]);
     assert_eq!(
         deduced["level"], "initial",
         "only `auto` reports the promotion: {deduced}"
@@ -523,7 +523,7 @@ fn a_plan_that_cannot_render_its_entry_fails_closed() {
     run_git_ok(&fixture.dir, &["add", "."]);
     run_git_ok(&fixture.dir, &["commit", "-m", "chore: record the 1.3.0 entry"]);
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     assert!(
@@ -549,7 +549,7 @@ fn a_plan_that_cannot_render_its_entry_fails_closed() {
         "the plan says why it has no entry to report: {message}"
     );
 
-    let human = cutver_in(fixture, &["plan", "minor"]);
+    let human = cutver_in(fixture, &["release", "plan", "minor"]);
     assert_eq!(human.status.code(), Some(1));
     assert!(
         stderr_of(&human).starts_with("Error:"),
@@ -569,7 +569,7 @@ fn a_plugin_driven_version_is_refused_instead_of_dispatched() {
     let guard = fixture("plan-plugin-strategy", &config);
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan"]);
+    let output = cutver_in(fixture, &["release", "plan"]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
@@ -623,7 +623,7 @@ glob = "artifacts/**/*.whl"
     fixture.write("dist/macos.tar.gz", "b");
     fixture.write("artifacts/linux/x86_64/pkg.whl", "c");
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -654,7 +654,7 @@ fn a_plan_over_a_dirty_tree_without_assets_never_blocks_on_artifacts() {
     let fixture = guard.fixture();
     fixture.write("wip.txt", "uncommitted work\n");
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -685,7 +685,7 @@ fn a_channel_turns_the_bumped_version_into_a_prerelease() {
     let guard = fixture("plan-channel-alpha", &armed_config());
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor", "--channel", "alpha"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor", "--channel", "alpha"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -701,7 +701,7 @@ fn the_stable_channel_releases_the_version_it_cuts() {
     let guard = fixture("plan-channel-stable", &armed_config());
     let fixture = guard.fixture();
 
-    let plan = parse(&cutver_in(fixture, &["plan", "--json", "minor", "--channel", "stable"]));
+    let plan = cutver_json(fixture, &["release", "plan", "--json", "minor", "--channel", "stable"]);
 
     assert_eq!(plan["next_version"], "1.3.0", "{plan}");
     assert_eq!(plan["tag"], "v1.3.0", "{plan}");
@@ -714,7 +714,7 @@ fn the_plan_tree_names_the_channel_the_release_lands_on() {
     let guard = fixture("plan-channel-tree", &armed_config());
     let fixture = guard.fixture();
 
-    let human = stdout_of(&cutver_in(fixture, &["plan", "minor", "--channel", "alpha"]));
+    let human = stdout_of(&cutver_in(fixture, &["release", "plan", "minor", "--channel", "alpha"]));
 
     assert!(
         human.contains("Release Plan: 1.2.3 -> 1.3.0-alpha.1"),
@@ -733,7 +733,7 @@ fn an_unknown_channel_is_refused_before_a_plan_is_computed() {
     let guard = fixture("plan-channel-unknown", &armed_config());
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan", "minor", "--channel", "gamma"]);
+    let output = cutver_in(fixture, &["release", "plan", "minor", "--channel", "gamma"]);
 
     assert_eq!(
         output.status.code(),
@@ -757,7 +757,7 @@ fn a_channel_plan_still_writes_nothing() {
     let before = snapshot(&fixture.dir);
     let head_before = head(fixture);
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor", "--channel", "beta"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor", "--channel", "beta"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert_eq!(
@@ -811,7 +811,7 @@ fn a_channel_on_its_own_prerelease_moves_only_the_counter() {
     let guard = released_fixture("plan-promote-counter", "1.2.0-alpha.1", &armed_config());
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan", "--json", "patch", "--channel", "alpha"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "patch", "--channel", "alpha"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -830,7 +830,7 @@ fn another_channel_starts_its_own_counter_on_the_same_base_version() {
     let guard = released_fixture("plan-promote-switch", "1.2.0-alpha.3", &armed_config());
     let fixture = guard.fixture();
 
-    let plan = parse(&cutver_in(fixture, &["plan", "--json", "patch", "--channel", "beta"]));
+    let plan = cutver_json(fixture, &["release", "plan", "--json", "patch", "--channel", "beta"]);
 
     assert_eq!(plan["next_version"], "1.2.0-beta.1", "{plan}");
     assert_eq!(plan["tag"], "v1.2.0-beta.1", "{plan}");
@@ -846,7 +846,7 @@ fn stable_promotes_a_prerelease_to_its_own_release_version() {
     let guard = released_fixture("plan-promote-stable", "1.2.0-rc.1", &config);
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["plan", "--json", "patch", "--channel", "stable"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "patch", "--channel", "stable"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -893,7 +893,7 @@ fn a_request_that_yields_the_current_version_is_a_reported_no_op() {
     let fixture = guard.fixture();
     run_git_ok(&fixture.dir, &["tag", "-a", "v1.2.3", "-m", "release 1.2.3"]);
 
-    let output = cutver_in(fixture, &["plan", "--json", "--channel", "stable"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "--channel", "stable"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -925,7 +925,7 @@ fn a_request_that_yields_the_current_version_is_a_reported_no_op() {
         "the release tag that exists is what a promotion re-run finds: {blockers:?}"
     );
 
-    let human = stdout_of(&cutver_in(fixture, &["plan", "--channel", "stable"]));
+    let human = stdout_of(&cutver_in(fixture, &["release", "plan", "--channel", "stable"]));
     assert!(
         human.contains("Release Plan: 1.2.3 -> 1.2.3"),
         "the tree reports the version it would leave the workspace on: {human}"
@@ -938,7 +938,7 @@ fn a_request_that_yields_the_current_version_is_a_reported_no_op() {
     // release path of a no-op: `tests/e2e_bump.rs` is unix-gated, so it runs it in CI only.
     let before = snapshot(&fixture.dir);
     let head_before = head(fixture);
-    let dry_run = cutver_in(fixture, &["bump", "--dry-run", "--channel", "stable"]);
+    let dry_run = cutver_in(fixture, &["release", "bump", "--dry-run", "--channel", "stable"]);
     assert_eq!(dry_run.status.code(), Some(0), "stderr: {}", stderr_of(&dry_run));
     let rehearsed = stdout_of(&dry_run);
     assert!(
@@ -964,7 +964,7 @@ fn a_named_level_still_cuts_with_the_stable_channel() {
     let guard = fixture("plan-stable-named-level", &armed_config());
     let fixture = guard.fixture();
 
-    let plan = parse(&cutver_in(fixture, &["plan", "--json", "minor", "--channel", "stable"]));
+    let plan = cutver_json(fixture, &["release", "plan", "--json", "minor", "--channel", "stable"]);
 
     assert_eq!(plan["next_version"], "1.3.0", "{plan}");
     assert_eq!(plan["tag"], "v1.3.0", "{plan}");
@@ -977,7 +977,7 @@ fn a_prerelease_channel_on_a_stable_version_starts_its_counter_on_the_bumped_bas
     let guard = fixture("plan-stable-to-beta", &armed_config());
     let fixture = guard.fixture();
 
-    let plan = parse(&cutver_in(fixture, &["plan", "--json", "minor", "--channel", "beta"]));
+    let plan = cutver_json(fixture, &["release", "plan", "--json", "minor", "--channel", "beta"]);
 
     assert_eq!(plan["next_version"], "1.3.0-beta.1", "{plan}");
     assert_eq!(plan["tag"], "v1.3.0-beta.1", "{plan}");
@@ -1009,7 +1009,7 @@ fn a_prerelease_plan_names_no_floating_major_tag() {
     let floating_before = tag_target(fixture, "v0");
     let tags_before = local_tags(fixture);
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor", "--channel", "alpha"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor", "--channel", "alpha"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -1024,7 +1024,7 @@ fn a_prerelease_plan_names_no_floating_major_tag() {
         "the phase list obeys the same rule as the document: {plan}"
     );
 
-    let human = stdout_of(&cutver_in(fixture, &["plan", "minor", "--channel", "alpha"]));
+    let human = stdout_of(&cutver_in(fixture, &["release", "plan", "minor", "--channel", "alpha"]));
     assert!(
         human.contains("Release Plan: 0.21.0 -> 0.22.0-alpha.1"),
         "the tree reports the release it would cut: {human}"
@@ -1061,7 +1061,7 @@ fn a_stable_plan_still_names_the_floating_major_tag() {
     run_git_ok(&fixture.dir, &["tag", "-a", "v0.21.0", "-m", "release 0.21.0"]);
     run_git_ok(&fixture.dir, &["tag", "-a", "v0", "-m", "v0"]);
 
-    let output = cutver_in(fixture, &["plan", "--json", "minor"]);
+    let output = cutver_in(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     let plan = parse(&output);
@@ -1075,7 +1075,7 @@ fn a_stable_plan_still_names_the_floating_major_tag() {
         "a stable release still schedules the move: {plan}"
     );
 
-    let human = stdout_of(&cutver_in(fixture, &["plan", "minor"]));
+    let human = stdout_of(&cutver_in(fixture, &["release", "plan", "minor"]));
     assert!(
         human.contains("floating tag: v0"),
         "the tree still names the tag a stable release moves: {human}"

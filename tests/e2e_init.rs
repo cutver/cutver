@@ -16,7 +16,7 @@ fn init_empty_dir_creates_starter_config() {
     let guard = FixtureGuard::new("init-empty");
     let fixture = guard.fixture();
 
-    let output = run_cutver(&fixture.dir, &["init"]);
+    let output = run_cutver(&fixture.dir, &["config", "init"]);
     assert!(
         output.status.success(),
         "cutver init failed: {}",
@@ -52,7 +52,7 @@ edition = "2024"
 "#,
     );
 
-    let output = run_cutver(&fixture.dir, &["init"]);
+    let output = run_cutver(&fixture.dir, &["config", "init"]);
     assert!(
         output.status.success(),
         "cutver init failed: {}",
@@ -135,7 +135,7 @@ android {
 "#,
     );
 
-    let output = run_cutver(&fixture.dir, &["init"]);
+    let output = run_cutver(&fixture.dir, &["config", "init"]);
     assert!(
         output.status.success(),
         "cutver init failed: {}",
@@ -163,7 +163,7 @@ fn init_fails_when_cutver_toml_exists_without_force() {
 
     fixture.write("cutver.toml", "# custom existing\n");
 
-    let output = run_cutver(&fixture.dir, &["init"]);
+    let output = run_cutver(&fixture.dir, &["config", "init"]);
     assert!(
         !output.status.success(),
         "cutver init should fail when cutver.toml exists"
@@ -191,7 +191,7 @@ edition = "2024"
 "#,
     );
 
-    let output = run_cutver(&fixture.dir, &["init", "--force"]);
+    let output = run_cutver(&fixture.dir, &["config", "init", "--force"]);
     assert!(
         output.status.success(),
         "cutver init --force failed: {}",
@@ -240,7 +240,7 @@ edition = "2024"
 "#,
     );
 
-    let output = run_cutver(&fixture.dir, &["init", "--update"]);
+    let output = run_cutver(&fixture.dir, &["config", "init", "--update"]);
     assert!(
         output.status.success(),
         "cutver init --update failed: {}",
@@ -258,7 +258,7 @@ edition = "2024"
     assert!(updated_toml.contains("path = \"crates/nested/Cargo.toml\""));
 
     // Second update should report already up to date
-    let second_output = run_cutver(&fixture.dir, &["init", "-u"]);
+    let second_output = run_cutver(&fixture.dir, &["config", "init", "-u"]);
     assert!(second_output.status.success());
     let second_stdout = String::from_utf8_lossy(&second_output.stdout);
     assert!(second_stdout.contains("already up to date"));
@@ -269,7 +269,7 @@ fn init_default_scaffolds_rich_template() {
     let guard = FixtureGuard::new("init-default-template");
     let fixture = guard.fixture();
 
-    let output = run_cutver(&fixture.dir, &["init"]);
+    let output = run_cutver(&fixture.dir, &["config", "init"]);
     assert!(
         output.status.success(),
         "cutver init failed: {}",
@@ -306,7 +306,7 @@ fn init_no_template_flag_skips_scaffolding() {
     let guard = FixtureGuard::new("init-no-template");
     let fixture = guard.fixture();
 
-    let output = run_cutver(&fixture.dir, &["init", "--no-template"]);
+    let output = run_cutver(&fixture.dir, &["config", "init", "--no-template"]);
     assert!(
         output.status.success(),
         "cutver init --no-template failed: {}",
@@ -328,7 +328,7 @@ fn init_nt_alias_skips_scaffolding() {
     let guard = FixtureGuard::new("init-nt-alias");
     let fixture = guard.fixture();
 
-    let output = run_cutver(&fixture.dir, &["init", "-nt"]);
+    let output = run_cutver(&fixture.dir, &["config", "init", "-nt"]);
     assert!(
         output.status.success(),
         "cutver init -nt failed: {}",

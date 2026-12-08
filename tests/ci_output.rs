@@ -60,7 +60,7 @@ field = "version"
 fn ci_needs_github_actions_and_a_named_file_together() {
     let workspace = TempDir::new().expect("a temporary workspace");
     let sinks = Sinks::new("detect");
-    let failing = ["bump", "--json"];
+    let failing = ["release", "bump", "--json"];
 
     let actions_only = cutver_command(workspace.path())
         .env("GITHUB_ACTIONS", "true")
@@ -102,13 +102,13 @@ fn the_flags_force_the_channel_on_and_off() {
     let fixture = guard.fixture();
     let forced = Sinks::new("ci-flags-forced");
 
-    let on = without_github_actions(&fixture.dir, &["plan", "minor", "--ci"], &forced);
+    let on = without_github_actions(&fixture.dir, &["release", "plan", "minor", "--ci"], &forced);
     assert_eq!(on.status.code(), Some(0), "stderr:\n{}", stderr_of(&on));
     assert!(forced.output().exists(), "`--ci` writes `$GITHUB_OUTPUT` on its own");
     assert!(forced.summary().exists(), "`--ci` writes the step summary too");
 
     let suppressed = Sinks::new("ci-flags-suppressed");
-    let off = with_ci(&fixture.dir, &["plan", "minor", "--no-ci"], &suppressed);
+    let off = with_ci(&fixture.dir, &["release", "plan", "minor", "--no-ci"], &suppressed);
     assert_eq!(off.status.code(), Some(0), "stderr:\n{}", stderr_of(&off));
     assert!(!suppressed.output().exists(), "`--no-ci` opens no output file");
     assert!(!suppressed.summary().exists(), "`--no-ci` writes no summary");
@@ -119,7 +119,7 @@ fn the_flags_force_the_channel_on_and_off() {
         .env("GITHUB_ACTIONS", "true")
         .env("GITHUB_OUTPUT", failing.output())
         .env("GITHUB_STEP_SUMMARY", failing.summary())
-        .args(["bump", "--no-ci"])
+        .args(["release", "bump", "--no-ci"])
         .output()
         .expect("failed to execute the cutver binary");
     assert_eq!(annotated.status.code(), Some(1));
@@ -210,7 +210,7 @@ fn bump_fills_both_sinks_with_what_it_released() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("sinks-bump");
 
-    let out = with_ci(&fixture.dir, &["bump", "minor"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "bump", "minor"], &sinks);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let commit = head_commit(fixture);
@@ -234,7 +234,11 @@ fn a_prerelease_bump_reports_the_channel_its_version_carries() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("sinks-bump-alpha");
 
-    let out = with_ci(&fixture.dir, &["bump", "minor", "--channel", "alpha"], &sinks);
+    let out = with_ci(
+        &fixture.dir,
+        &["release", "bump", "minor", "--channel", "alpha"],
+        &sinks,
+    );
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let commit = head_commit(fixture);
@@ -265,7 +269,7 @@ fn a_no_op_bump_fills_both_sinks_with_no_release() {
     let sinks = Sinks::new("sinks-no-op");
     let head_before = head_commit(fixture);
 
-    let out = with_ci(&fixture.dir, &["bump", "--channel", "stable"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "bump", "--channel", "stable"], &sinks);
 
     assert_eq!(
         out.status.code(),
@@ -309,7 +313,7 @@ fn a_dry_run_omits_the_commit_it_does_not_have() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("outputs-dry-run");
 
-    let out = with_ci(&fixture.dir, &["bump", "minor", "--dry-run"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "bump", "minor", "--dry-run"], &sinks);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     assert_eq!(
@@ -326,7 +330,7 @@ fn plan_appends_its_four_keys_and_writes_the_brief() {
     let sinks = Sinks::new("sinks-plan");
     fs::write(sinks.output(), "earlier=kept\n").expect("the sink is seeded");
 
-    let out = with_ci(&fixture.dir, &["plan", "minor"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "plan", "minor"], &sinks);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let commit = head_commit(fixture);
@@ -370,7 +374,7 @@ fn publishing_repo(name: &str) -> (FixtureGuard, Fixture) {
 
 /// The preparing bump, outside the channel: these tests are about the closing phase.
 fn prepare(fixture: &Fixture) {
-    let out = plain(&fixture.dir, &["bump", "minor", "--defer-publish"]);
+    let out = plain(&fixture.dir, &["release", "bump", "minor", "--defer-publish"]);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 }
 
@@ -382,9 +386,9 @@ fn publish_fills_both_sinks_with_what_it_published() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("sinks-publish");
 
-    let prepared = with_ci(&fixture.dir, &["bump", "minor", "--defer-publish"], &sinks);
+    let prepared = with_ci(&fixture.dir, &["release", "bump", "minor", "--defer-publish"], &sinks);
     assert_eq!(prepared.status.code(), Some(0), "stderr:\n{}", stderr_of(&prepared));
-    let out = with_ci(&fixture.dir, &["publish", "--tag", "v1.3.0"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "publish", "--tag", "v1.3.0"], &sinks);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 
     let commit = head_commit(fixture);
@@ -415,9 +419,13 @@ fn a_dry_run_publishes_nothing_and_reports_nothing_done() {
     let sinks = Sinks::new("publish-dry-run");
     prepare(fixture);
 
-    let off = plain(&fixture.dir, &["publish", "--tag", "v1.3.0", "--dry-run"]);
+    let off = plain(&fixture.dir, &["release", "publish", "--tag", "v1.3.0", "--dry-run"]);
     assert_eq!(off.status.code(), Some(0), "stderr:\n{}", stderr_of(&off));
-    let on = with_ci(&fixture.dir, &["publish", "--tag", "v1.3.0", "--dry-run"], &sinks);
+    let on = with_ci(
+        &fixture.dir,
+        &["release", "publish", "--tag", "v1.3.0", "--dry-run"],
+        &sinks,
+    );
     assert_eq!(on.status.code(), Some(0), "stderr:\n{}", stderr_of(&on));
     assert!(!off.stdout.is_empty(), "the dry run printed something to compare");
     assert_eq!(off.stdout, on.stdout, "CI adds no byte to `publish --dry-run`");
@@ -439,7 +447,7 @@ fn a_real_publish_reports_the_tag_it_pushed() {
     let sinks = Sinks::new("publish-pushed");
     prepare(fixture);
 
-    let out = with_ci(&fixture.dir, &["publish", "--tag", "v1.3.0"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "publish", "--tag", "v1.3.0"], &sinks);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 
     let commit = head_commit(fixture);
@@ -463,7 +471,7 @@ fn an_unwritable_sink_does_not_fail_a_finished_publish() {
         .env("GITHUB_ACTIONS", "true")
         .env("GITHUB_OUTPUT", &unwritable)
         .env("GITHUB_STEP_SUMMARY", sinks.summary())
-        .args(["publish", "--tag", "v1.3.0"])
+        .args(["release", "publish", "--tag", "v1.3.0"])
         .output()
         .expect("failed to execute the cutver binary");
 
@@ -500,7 +508,7 @@ fn a_refused_publish_writes_no_output_and_no_summary() {
     let sinks = Sinks::new("publish-refused");
     prepare(fixture);
 
-    let out = with_ci(&fixture.dir, &["publish", "--tag", "v9.9.9"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "publish", "--tag", "v9.9.9"], &sinks);
 
     assert_eq!(out.status.code(), Some(1), "stdout:\n{}", stdout_of(&out));
     assert!(!sinks.output().exists(), "a refused run writes no output file");
@@ -521,7 +529,7 @@ fn the_summary_is_a_heading_and_bullets_over_a_bounded_block() {
     }
     fixture.write("CHANGELOG.md", &changelog);
 
-    let out = with_ci(&fixture.dir, &["plan", "minor"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "plan", "minor"], &sinks);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let summary = sinks.summary_text();
@@ -552,7 +560,7 @@ fn a_failed_plan_writes_no_output_and_no_summary() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("summary-failed");
 
-    let out = with_ci(&fixture.dir, &["plan", "minor"], &sinks);
+    let out = with_ci(&fixture.dir, &["release", "plan", "minor"], &sinks);
 
     assert_eq!(out.status.code(), Some(1), "stdout:\n{}", stdout_of(&out));
     assert!(!sinks.output().exists(), "a failed run writes no output file");
@@ -575,7 +583,7 @@ fn a_failure_annotates_stderr_with_the_human_text() {
     let workspace = TempDir::new().expect("a temporary workspace");
     let sinks = Sinks::new("annotate-human");
 
-    let out = with_ci(workspace.path(), &["bump"], &sinks);
+    let out = with_ci(workspace.path(), &["release", "bump"], &sinks);
 
     assert_eq!(out.status.code(), Some(1));
     let stderr = stderr_of(&out);
@@ -605,7 +613,7 @@ fn the_annotation_precedes_the_machine_envelope_and_never_touches_stdout() {
     let workspace = TempDir::new().expect("a temporary workspace");
     let sinks = Sinks::new("annotate-envelope");
 
-    let out = with_ci(workspace.path(), &["bump", "--json"], &sinks);
+    let out = with_ci(workspace.path(), &["release", "bump", "--json"], &sinks);
 
     assert_eq!(out.status.code(), Some(1));
     assert!(
@@ -632,12 +640,12 @@ fn only_a_failure_on_a_detected_ci_annotates() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("annotate-clean");
 
-    let clean = with_ci(&fixture.dir, &["plan", "minor"], &sinks);
+    let clean = with_ci(&fixture.dir, &["release", "plan", "minor"], &sinks);
     assert_eq!(clean.status.code(), Some(0), "stderr:\n{}", stderr_of(&clean));
     assert!(stderr_of(&clean).is_empty(), "a clean run has nothing to annotate");
 
     let workspace = TempDir::new().expect("a temporary workspace");
-    let human = plain(workspace.path(), &["bump"]);
+    let human = plain(workspace.path(), &["release", "bump"]);
     assert_eq!(human.status.code(), Some(1));
     let stderr = stderr_of(&human);
     assert!(
@@ -656,15 +664,19 @@ fn stdout_is_byte_identical_with_and_without_ci() {
     let fixture = guard.fixture();
     let sinks = Sinks::new("stdout-bytes");
 
-    let off = plain(&fixture.dir, &["plan", "minor", "--json"]);
-    let on = with_ci(&fixture.dir, &["plan", "minor", "--json"], &sinks);
+    let off = plain(&fixture.dir, &["release", "plan", "minor", "--json"]);
+    let on = with_ci(&fixture.dir, &["release", "plan", "minor", "--json"], &sinks);
     assert_eq!(off.status.code(), on.status.code(), "the exit code is unchanged");
     assert!(!off.stdout.is_empty(), "the plan printed something to compare");
     assert_eq!(off.stdout, on.stdout, "CI adds no byte to `plan --json`");
 
     // `--dry-run` mutates nothing, so the same workspace can answer twice.
-    let off = plain(&fixture.dir, &["bump", "minor", "--dry-run", "--json"]);
-    let on = with_ci(&fixture.dir, &["bump", "minor", "--dry-run", "--json"], &sinks);
+    let off = plain(&fixture.dir, &["release", "bump", "minor", "--dry-run", "--json"]);
+    let on = with_ci(
+        &fixture.dir,
+        &["release", "bump", "minor", "--dry-run", "--json"],
+        &sinks,
+    );
     assert_eq!(off.status.code(), on.status.code(), "the exit code is unchanged");
     assert!(!off.stdout.is_empty(), "the bump printed something to compare");
     assert_eq!(off.stdout, on.stdout, "CI adds no byte to `bump --json`");
@@ -685,12 +697,12 @@ fn outside_ci_nothing_is_created_opened_or_annotated() {
     let sinks = Sinks::new("no-ci-side-effects");
     let before = snapshot(&fixture.dir);
 
-    let out = without_github_actions(&fixture.dir, &["plan", "minor"], &sinks);
+    let out = without_github_actions(&fixture.dir, &["release", "plan", "minor"], &sinks);
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     assert!(!stderr_of(&out).contains("::error::"), "a success annotates nothing");
 
     let workspace = TempDir::new().expect("a temporary workspace");
-    let failing = without_github_actions(workspace.path(), &["bump"], &sinks);
+    let failing = without_github_actions(workspace.path(), &["release", "bump"], &sinks);
     assert_eq!(failing.status.code(), Some(1));
     assert!(
         !stderr_of(&failing).contains("::error::"),

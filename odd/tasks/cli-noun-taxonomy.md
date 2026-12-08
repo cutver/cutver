@@ -84,6 +84,23 @@ replacement.
 | T5 | `.github/workflows`, `.agents/skills/*`, `examples/` | S4 | worker | pending |
 | T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table | S6 | parent | pending |
 | T7 | ~~The `doctor` row for a deprecated spelling~~ | S3 | dropped | — |
+| T8 | The hints the binary prints: `doctor`'s "or run", the plan tree's `deferred:` line, the CI step-summary headings, the gate and init next steps, and the three doc lines that quote them | S4 | worker | `07e5c7a` |
+| T9 | A `bash` fence may not spell a moved verb, because the shim accepts it and `External` parses it | S7 | parent | `a6f73b6` |
+| T10 | The `Where:`/`Fix:` remediation text in the engine — the strings a user reads and copies when a release is refused | S4 | worker | pending |
+
+T10 is bounded on purpose. A bounded grep of `src/cli` and `crates/cutver-core/src` finds two classes of
+`cutver <old>` in the engine, and only one reaches a user:
+
+**In scope, the printed refusal text** — six files:
+
+- `crates/cutver-core/src/bump/exec/guard.rs:96, 112, 140` — `GATE_SITE` and the two `Fix:` lines naming `cutver attest {gate}`
+- `crates/cutver-core/src/bump/exec/publish/resume.rs:32, 42, 46, 93, 134, 144` — `RESUME_SITE`, four refusals and the `cutver attest {gate}` remedy
+- `crates/cutver-core/src/bump/plan/resolve.rs:140` and `bump/plan.rs:197` — the ``run `cutver bump --dry-run` `` remedy
+- `crates/cutver-core/src/bump/types.rs:101, 122, 131, 291` — the notes and channel refusals, and the line `tests/ci_output.rs:571` pins
+- `crates/cutver-core/src/config/types.rs:53` and `crates/cutver-core/src/init/scaffold/runner.rs:22, 26` — the "no cutver.toml found" remedy and the `--update`/`--force` refusals
+- `src/cli/runner/publish.rs:73, 161` and its pin `src/cli/runner/publish/tests.rs:26`
+
+**Out of scope, the doc comments** — `//!` and `///` in the same crates and in `src/cli/runner/{plan,publish}.rs`, `bump/exec/{changelog,needs,notes,pipeline}.rs`, `bump/exec/command/publish.rs`, `bump/plan/{document,finish}.rs`. They name a module after the command it implements and are never printed. Migrating thirty-odd of them is a mechanical sweep with no user-visible effect and a review cost that is not paid back; S4's unit is the string a reader meets, and this is the line between the two.
 
 ## Log
 
@@ -123,3 +140,18 @@ mechanically: `perf-iter-over-index` wants iterators over index loops, and `comm
 `src/cli/args/normalize.rs` indexes on purpose because it has to skip a flag's value; and
 `api-non-exhaustive` cannot apply to the clap `Commands` enum without fighting the derive. Both are
 skips with a reason, not defections.
+
+**L8** (2026-12-08, stop point). The chain stops here at the maintainer's request, after T1–T5 and T8–T9
+landed and T10 was scoped but not started. What the tree proves: the whole workspace suite green, `fmt`
+clean, the gate run once on this branch. What it does **not** prove: T10's six files still print the 1.x
+spelling in a `Where:` or a `Fix:`, and their pins pass precisely because those strings were not
+touched — so the branch is coherent and incomplete, never half-written.
+
+Open for the next session, in order: T10 (bounded above, one work unit), then the `2.0.0` release notes,
+which wait on one maintainer decision — whether `2.0.0` carries only this taxonomy or the attestation
+signing of ADR-0009 as well — then the gate and the PR for the whole chain.
+
+Known debt carried out of this cycle, not fixed: the eight `cutver-*` entries in `skills-lock.json`
+record a `computedHash` for content that T5 replaced, and nothing in the repository verifies the lock
+against the installed `SKILL.md` files. A `skills` sync would restore the pre-migration text and
+silently undo T5's work in the documentation other agents read.

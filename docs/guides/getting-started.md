@@ -45,7 +45,7 @@ cutver doctor
 
 Suggested fix:
   • Align version numbers manually across all files.
-  • Or run 'cutver bump patch' to synchronize all manifests in one step.
+  • Or run 'cutver release bump patch' to synchronize all manifests in one step.
 ```
 
 ## 3. Read the Plan
@@ -110,7 +110,7 @@ cutver release bump --defer-publish
 │   └── tag: v0.2.0 [DEFERRED]
 └── Publish
     ├── push: true
-    └── deferred: cutver publish --tag v0.2.0
+    └── deferred: cutver release publish --tag v0.2.0
 ```
 
 That `[DEFERRED]` marker is the whole point: no tag is created, no floating major tag moves, no `[publish]` command runs and no `on_post_release` plugin is dispatched. The release commit is on the remote branch — this page's project declares `[publish] push = true`, which the scaffold leaves to you — so a build can smoke the artifacts it produced, and a smoke failure publishes nothing.

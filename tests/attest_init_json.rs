@@ -744,9 +744,9 @@ fn without_the_flag_init_prints_the_summary_it_always_printed() {
         "  1. Validate your configuration:".to_string(),
         "     cutver doctor".to_string(),
         "  2. Read the release before it happens:".to_string(),
-        "     cutver plan".to_string(),
+        "     cutver release plan".to_string(),
         "  3. Cut it in two phases, so the artifacts can be verified in between:".to_string(),
-        "     cutver bump --defer-publish".to_string(),
+        "     cutver release bump --defer-publish".to_string(),
     ]
     .join("\n")
         + "\n";
@@ -785,9 +785,9 @@ kind = "cargo-package"
         "  1. Validate your configuration:".to_string(),
         "     cutver doctor".to_string(),
         "  2. Read the release before it happens:".to_string(),
-        "     cutver plan".to_string(),
+        "     cutver release plan".to_string(),
         "  3. Cut it in two phases, so the artifacts can be verified in between:".to_string(),
-        "     cutver bump --defer-publish".to_string(),
+        "     cutver release bump --defer-publish".to_string(),
     ]
     .join("\n")
         + "\n";

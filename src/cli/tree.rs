@@ -131,7 +131,7 @@ fn render_git_node(summary: &Summary, theme: &Theme, is_last: bool) -> Vec<Strin
 }
 
 /// States what actually exists: a tag that was created, one a dry run skipped, or one a deferred
-/// run left to `cutver publish` (#259).
+/// run left to `cutver release publish` (#259).
 fn render_tag_line(summary: &Summary, theme: &Theme) -> String {
     let tag = theme.accent(&summary.tag);
     match (summary.deferred, summary.tag_skipped) {
@@ -142,7 +142,7 @@ fn render_tag_line(summary: &Summary, theme: &Theme) -> String {
 }
 
 /// Renders one tree section: a title followed by its leaves. Shared by the release plan and the
-/// `cutver publish` outcome so both use the same glyphs.
+/// `cutver release publish` outcome so both use the same glyphs.
 pub(crate) fn render_section_with_items(title: &str, items: &[String], is_last: bool) -> Vec<String> {
     if items.is_empty() {
         return Vec::new();
@@ -204,7 +204,7 @@ fn append_deferred_publication(summary: &Summary, theme: &Theme, child_prefix: &
     } else if summary.publish_push {
         lines.push(format!("{child_prefix}├── push: true"));
     }
-    let finish = format!("cutver publish --tag {}", summary.tag);
+    let finish = format!("cutver release publish --tag {}", summary.tag);
     lines.push(format!("{child_prefix}└── deferred: {}", theme.accent(&finish)));
 }
 
@@ -311,7 +311,7 @@ pub fn print_tree_summary(summary: &Summary) {
     println!("{}", render_release_plan(summary, &theme));
 }
 
-/// Renders `cutver plan`: the very tree the dry run prints, because it is the very release, then the
+/// Renders `cutver release plan`: the very tree the dry run prints, because it is the very release, then the
 /// blockers a real `bump` would abort on (#326 S7).
 ///
 /// Reusing [`render_release_plan`] instead of a second renderer is what keeps a plan and a rehearsal
@@ -345,7 +345,7 @@ pub(crate) fn render_plan(plan: &ReleasePlan, theme: &Theme) -> String {
     }
     out.push_str(&format!(
         "\n\n{}",
-        theme.muted("`cutver plan` exits 0 anyway: the release decision is the caller's.")
+        theme.muted("`cutver release plan` exits 0 anyway: the release decision is the caller's.")
     ));
     out
 }

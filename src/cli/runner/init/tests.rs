@@ -1,4 +1,4 @@
-//! The bytes `cutver init` prints, held where they are produced.
+//! The bytes `cutver config init` prints, held where they are produced.
 //!
 //! The channel is a rendering of `cutver::init::InitOutcome` (#438, S8), so the summary is built as a
 //! string and compared as a string: a byte that moved, a blank line that went missing, a `✔` that
@@ -89,9 +89,9 @@ Next steps:
   1. Validate your configuration:
      cutver doctor
   2. Read the release before it happens:
-     cutver plan
+     cutver release plan
   3. Cut it in two phases, so the artifacts can be verified in between:
-     cutver bump --defer-publish
+     cutver release bump --defer-publish
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -117,9 +117,9 @@ Next steps:
   1. Validate your configuration:
      cutver doctor
   2. Read the release before it happens:
-     cutver plan
+     cutver release plan
   3. Cut it in two phases, so the artifacts can be verified in between:
-     cutver bump --defer-publish
+     cutver release bump --defer-publish
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -146,7 +146,7 @@ Would create files:
   ✔ CHANGELOG.md
   ✔ .github/templates/cutver/RELEASE.md
 
-No files were written. Run 'cutver init' to write them.
+No files were written. Run 'cutver config init' to write them.
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -165,7 +165,7 @@ A starter configuration would have been created. Declare your manifests under [[
 Would create files:
   ✔ cutver.toml
 
-No files were written. Run 'cutver init' to write them.
+No files were written. Run 'cutver config init' to write them.
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -184,9 +184,9 @@ Next steps:
   1. Validate your configuration:
      cutver doctor
   2. Read the release before it happens:
-     cutver plan
+     cutver release plan
   3. Cut it in two phases, so the artifacts can be verified in between:
-     cutver bump --defer-publish
+     cutver release bump --defer-publish
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -213,7 +213,7 @@ fn an_update_dry_run_prints_the_conditional_and_only_the_command_that_writes() {
 
   ✔ crates/nested/Cargo.toml (cargo-package)
 
-No files were written. Run 'cutver init --update' to write them.
+No files were written. Run 'cutver config init --update' to write them.
 ";
 
     assert_eq!(render_human(&outcome), expected);
@@ -253,7 +253,7 @@ fn the_machine_channel_reports_a_rehearsal_and_an_empty_update_as_data() {
 }
 
 /// The freshness rule applied to a command's own output: the first-run page sends the reader to
-/// `plan` and then to a two-phase release, so `cutver init` may not still recommend the single-command
+/// `plan` and then to a two-phase release, so `cutver config init` may not still recommend the single-command
 /// dry run. Without this, the page and the CLI drift apart silently and the more authoritative of the
 /// two — the binary the reader just ran — teaches the older flow.
 #[test]
@@ -264,11 +264,11 @@ fn the_next_steps_recommend_the_flow_the_first_run_page_teaches() {
         "the first step validates the configuration: {printed}"
     );
     assert!(
-        printed.contains("cutver plan"),
+        printed.contains("cutver release plan"),
         "reading the plan comes before anything mutates, which is what the first-run page teaches: {printed}"
     );
     assert!(
-        printed.contains("cutver bump --defer-publish"),
+        printed.contains("cutver release bump --defer-publish"),
         "the last step is the two-phase release, so the artifacts can be verified between the commit \
          and the tag: {printed}"
     );

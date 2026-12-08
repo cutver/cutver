@@ -159,7 +159,7 @@ pub fn render_version_drift(drifts: &[Drift], root_dir: Option<&Path>, theme: &T
         "  {} Align version numbers manually across all files.",
         theme.bullet()
     );
-    let bump_cmd = theme.accent("cutver bump patch");
+    let bump_cmd = theme.accent("cutver release bump patch");
     let _ = writeln!(
         out,
         "  {} Or run '{bump_cmd}' to synchronize all manifests in one step.",
@@ -266,7 +266,7 @@ mod tests {
         assert!(rendered.contains("Version drift detected (1 manifest(s) out of sync):"));
         assert!(rendered.contains("Cargo.toml: expected 1.2.0, found 1.1.0"));
         assert!(rendered.contains("Suggested fix:"));
-        assert!(rendered.contains("cutver bump patch"));
+        assert!(rendered.contains("cutver release bump patch"));
     }
 
     #[test]

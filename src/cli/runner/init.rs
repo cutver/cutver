@@ -1,4 +1,4 @@
-//! `cutver init` in the CLI layer: the invocation, and the channel its outcome is rendered on.
+//! `cutver config init` in the CLI layer: the invocation, and the channel its outcome is rendered on.
 //!
 //! The workflow itself is `cutver::init::run_init`, which computes the run and returns it (#438, S8).
 //! This module decides how a reader sees it, and it is the only place that does: the summary is built
@@ -22,7 +22,7 @@ use crate::warnings::WarningSink;
 
 use super::dispatch::print_error;
 
-/// Runs `cutver init` and renders the outcome on the channel the invocation asked for.
+/// Runs `cutver config init` and renders the outcome on the channel the invocation asked for.
 ///
 /// Returns the process exit code: `0` for a run or a rehearsal, `1` for a refusal.
 pub fn run_init(
@@ -128,7 +128,7 @@ fn render_fresh_summary(out: &mut String, outcome: &InitOutcome) {
     let _ = writeln!(out);
 
     if outcome.dry_run {
-        render_plan_only(out, "cutver init");
+        render_plan_only(out, "cutver config init");
     } else {
         render_next_steps(out);
     }
@@ -154,7 +154,7 @@ fn render_update_summary(out: &mut String, added: &[DiscoveredManifest], dry_run
     }
     let _ = writeln!(out);
     if dry_run {
-        render_plan_only(out, "cutver init --update");
+        render_plan_only(out, "cutver config init --update");
     } else {
         render_next_steps(out);
     }
@@ -170,7 +170,7 @@ fn render_plan_only(out: &mut String, follow_up: &str) {
     let _ = writeln!(out, "No files were written. Run '{follow_up}' to write them.");
 }
 
-/// The next steps `cutver init` prints, kept as data instead of loose prose so a test can hold them to
+/// The next steps `cutver config init` prints, kept as data instead of loose prose so a test can hold them to
 /// the flow the documentation recommends: read the plan before anything mutates, then cut the release
 /// in two phases so the artifacts can be verified in between. A recommendation nobody checks is how
 /// the first-run page and the first-run command drift apart.
@@ -179,9 +179,9 @@ pub(crate) const NEXT_STEPS: [&str; 7] = [
     "  1. Validate your configuration:",
     "     cutver doctor",
     "  2. Read the release before it happens:",
-    "     cutver plan",
+    "     cutver release plan",
     "  3. Cut it in two phases, so the artifacts can be verified in between:",
-    "     cutver bump --defer-publish",
+    "     cutver release bump --defer-publish",
 ];
 
 /// Prints actionable next steps for the user after initialization.
@@ -191,7 +191,7 @@ fn render_next_steps(out: &mut String) {
     }
 }
 
-/// The machine-readable result of `cutver init` (#404 S4).
+/// The machine-readable result of `cutver config init` (#404 S4).
 ///
 /// Field order is part of the contract, so the shape is a struct rather than a map; `crates/cutver-core/src/contract.rs`
 /// owns the `schemaVersion` this object opens with. Both lists are ordered lists rather than maps: the

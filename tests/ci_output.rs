@@ -221,7 +221,7 @@ fn bump_fills_both_sinks_with_what_it_released() {
     assert_eq!(
         sinks.summary_text(),
         format!(
-            "### cutver bump\n\n- released: `true`\n- deferred: `false`\n- version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n"
+            "### cutver release bump\n\n- released: `true`\n- deferred: `false`\n- version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n"
         )
     );
 }
@@ -253,7 +253,7 @@ fn a_prerelease_bump_reports_the_channel_its_version_carries() {
     assert_eq!(
         sinks.summary_text(),
         format!(
-            "### cutver bump\n\n- released: `true`\n- deferred: `false`\n- version: `1.3.0-alpha.1`\n- channel: `alpha`\n- tag: `v1.3.0-alpha.1`\n- commit: `{commit}`\n"
+            "### cutver release bump\n\n- released: `true`\n- deferred: `false`\n- version: `1.3.0-alpha.1`\n- channel: `alpha`\n- tag: `v1.3.0-alpha.1`\n- commit: `{commit}`\n"
         )
     );
 }
@@ -280,7 +280,7 @@ fn a_no_op_bump_fills_both_sinks_with_no_release() {
     );
     assert_eq!(
         sinks.summary_text(),
-        "### cutver bump
+        "### cutver release bump
 
 - released: `false`
 - deferred: `false`
@@ -341,7 +341,7 @@ fn plan_appends_its_four_keys_and_writes_the_brief() {
     assert_eq!(
         sinks.summary_text(),
         format!(
-            "### cutver plan\n\n- level: `minor`\n- next_version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n- blockers: `0`\n"
+            "### cutver release plan\n\n- level: `minor`\n- next_version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n- blockers: `0`\n"
         )
     );
 }
@@ -403,8 +403,8 @@ fn publish_fills_both_sinks_with_what_it_published() {
     assert_eq!(
         sinks.summary_text(),
         format!(
-            "### cutver bump\n\n- released: `true`\n- deferred: `true`\n- version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n\
-             ### cutver publish\n\n- tag: `v1.3.0`\n- commit: `{commit}`\n- tag_pushed: `false`\n- floating_tag_moved: `true`\n- publish_commands_run: `1`\n"
+            "### cutver release bump\n\n- released: `true`\n- deferred: `true`\n- version: `1.3.0`\n- channel: `stable`\n- tag: `v1.3.0`\n- commit: `{commit}`\n\
+             ### cutver release publish\n\n- tag: `v1.3.0`\n- commit: `{commit}`\n- tag_pushed: `false`\n- floating_tag_moved: `true`\n- publish_commands_run: `1`\n"
         )
     );
 }
@@ -493,7 +493,7 @@ fn an_unwritable_sink_does_not_fail_a_finished_publish() {
     );
     assert!(!unwritable.exists(), "the sink that cannot be opened stays absent");
     assert!(
-        sinks.summary_text().contains("### cutver publish"),
+        sinks.summary_text().contains("### cutver release publish"),
         "the sink that can be opened is still filled: {}",
         sinks.summary_text()
     );

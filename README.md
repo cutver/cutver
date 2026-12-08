@@ -64,7 +64,7 @@ $ cutver release bump auto --defer-publish
 │   └── tag: v1.3.0 [DEFERRED]
 └── Publish
     ├── push: true
-    └── deferred: cutver publish --tag v1.3.0
+    └── deferred: cutver release publish --tag v1.3.0
 
 $ cutver release publish --tag v1.3.0 --notes-file -
 …

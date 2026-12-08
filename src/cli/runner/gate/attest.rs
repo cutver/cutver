@@ -89,7 +89,7 @@ fn report(recorded: &gates::Recorded, json: bool) -> i32 {
     }
 }
 
-/// The machine-readable result of `cutver attest` (#404 S3).
+/// The machine-readable result of `cutver gate attest` (#404 S3).
 ///
 /// Field order is part of the contract, so the shape is a struct rather than a map; `src/cli/json.rs`
 /// owns the `schemaVersion` this object opens with and the payload keys are snake_case, like every

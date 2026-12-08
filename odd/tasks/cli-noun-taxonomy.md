@@ -82,7 +82,7 @@ replacement.
 | T3 | `docs/reference/cli.md`: canonical rows plus deprecated rows; parity green | S4, S5 | worker | pending |
 | T4 | Guides, internals, integrations, `README.md`, `CONTRACT.md` | S4 | worker | pending |
 | T5 | `.github/workflows`, `.agents/skills/*`, `examples/` | S4 | worker | pending |
-| T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table | S6 | parent | pending |
+| T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table. The notes cover **both** what this record moves and the attestation signing of ADR-0009, so they are written after that work lands, not before it | S6 | parent | pending |
 | T7 | ~~The `doctor` row for a deprecated spelling~~ | S3 | dropped | — |
 | T8 | The hints the binary prints: `doctor`'s "or run", the plan tree's `deferred:` line, the CI step-summary headings, the gate and init next steps, and the three doc lines that quote them | S4 | worker | `07e5c7a` |
 | T9 | A `bash` fence may not spell a moved verb, because the shim accepts it and `External` parses it | S7 | parent | `a6f73b6` |
@@ -155,3 +155,11 @@ Known debt carried out of this cycle, not fixed: the eight `cutver-*` entries in
 record a `computedHash` for content that T5 replaced, and nothing in the repository verifies the lock
 against the installed `SKILL.md` files. A `skills` sync would restore the pre-migration text and
 silently undo T5's work in the documentation other agents read.
+
+**L9** (2026-12-08, decision, verbatim): "Sí, la firma de adr 009 va en 2.0.0 y cuando termine el gate
+push, pr".
+
+Consequence for this record: `2.0.0` is one release carrying two changes — the noun taxonomy here and
+the attestation signing of ADR-0009 — so T6's notes are written once, after the signing lands, and must
+name both. It also means the PR opened for this chain is the taxonomy slice and not the release: a
+release whose notes describe work that does not exist yet is the kind of claim this repository refuses.

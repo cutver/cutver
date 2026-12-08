@@ -1,12 +1,12 @@
 # ADR-0009: Sign an attestation over a frozen projection, with two trust roots
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-08
 **Owner**: repository maintainer
-**Review date**: 2027-12-08 (proposal; not yet committed by the maintainer)
+**Review date**: 2027-12-08
 
-**Implementation**: not started. The record exists so that the shape of a signed verdict is decided
-once, before a signature writes the decision by accident.
+**Implementation**: not started. Accepted by the maintainer on 2026-12-08 and committed to ship in `2.0.0`
+alongside the noun taxonomy of ADR-0008.
 
 ## Context
 

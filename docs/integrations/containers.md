@@ -116,7 +116,7 @@ cutver:release:
     - git config --global user.email "${GITLAB_USER_EMAIL}"
     - git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
   script:
-    - /usr/local/bin/cutver bump auto
+    - /usr/local/bin/cutver release bump auto
 ```
 
 ---
@@ -125,7 +125,7 @@ cutver:release:
 
 1. **Working Directory**: The default container working directory is `/workspace`.
 2. **Git Safe Directory**: The container image runs `git config --system safe.directory '*'` so that directory ownership differences between host and container do not trigger git security warnings.
-3. **SSH Keys & Git Credentials**: For write operations (e.g. `cutver bump` pushing upstream), forward Git credentials or SSH agents into the container (`-v $SSH_AUTH_SOCK:/ssh-agent -e SSH_AUTH_SOCK=/ssh-agent`).
+3. **SSH Keys & Git Credentials**: For write operations (e.g. `cutver release bump` pushing upstream), forward Git credentials or SSH agents into the container (`-v $SSH_AUTH_SOCK:/ssh-agent -e SSH_AUTH_SOCK=/ssh-agent`).
 
 ---
 

@@ -128,7 +128,7 @@ names what was searched for and not found.
 | Conventional Commits and `bump auto` | Implemented | `crates/cutver-core/src/conventional/deduce.rs:51` |
 | Structured changelog categorization | Implemented | `crates/cutver-core/src/changelog/render/body.rs:155-200` |
 | `post_bump` hook and `[publish]` hooks | Implemented | `crates/cutver-core/src/bump/exec/hooks.rs:39`, `crates/cutver-core/src/bump/exec/publish.rs:283` |
-| `cutver init` | Implemented | `crates/cutver-core/src/init/scaffold/runner.rs:84` |
+| `cutver config init` | Implemented | `crates/cutver-core/src/init/scaffold/runner.rs:84` |
 | `cutver doctor` version and changelog checks | Implemented | `crates/cutver-core/src/bump/exec/doctor.rs:15,39` |
 | `cutver doctor --fix` | Planned | No `--fix` flag exists; `doctor` runs version and changelog checks (`src/cli/args/commands.rs:50-54`). |
 | `glob` in `[[manifest]]` | Planned | No glob for manifest paths; the only glob is the plugin `manifest_match` (`src/cli/args/plugin.rs:45`). |
@@ -136,7 +136,7 @@ names what was searched for and not found.
 | Independent workspace mode (`--package`, path filtering) | Deferred | No `--package` flag and no independent release unit. The changelog does group commits per declared `package` identity ([configuration reference](../reference/configuration.md)), which reports history per package without changing what ships; the independent mode itself stays deferred, with reasons and a reopen condition in [ADR-0002](../adr/0002-shared-version-with-path-filtered-changelogs.md). |
 | Internal workspace dependency cascade | Planned | No code updates inter-manifest dependency constraints. |
 | Pre-release channels (`--channel`, promotion) | Implemented | `--channel <alpha\|beta\|rc\|stable>` on `bump` and `plan` (`src/cli/args/commands.rs:50,77`), where a version that already carries a prerelease is promoted by the same flag: one function decides both cases (`crates/cutver-core/src/semver_bump.rs:77`), and a request that settles on the version the workspace already carries is reported as a no-op instead of a release (`crates/cutver-core/src/bump/plan/resolve.rs:30`, `crates/cutver-core/src/bump/exec/pipeline.rs:90`). The tree names the channel the run leaves and the one it lands on (`src/cli/tree.rs:48`). The name is decided in [ADR-0005](../adr/0005-prerelease-channel-supersedes-0004.md), which supersedes ADR-0004: the bare word "channel" is this ladder's, and the CI output channel keeps its qualifier. |
-| Pi release skill | Implemented | Shipped as `cutver-release` (planned as `release-creator`): drives `cutver bump` with a mandatory dry-run simulation and health checks (`.pi/skills/cutver-release/SKILL.md`). |
+| Pi release skill | Implemented | Shipped as `cutver-release` (planned as `release-creator`): drives `cutver release bump` with a mandatory dry-run simulation and health checks (`.pi/skills/cutver-release/SKILL.md`). |
 
 No `[Planned]` row appears as a configuration key or an example above; those
 sections describe only shipped behaviour.

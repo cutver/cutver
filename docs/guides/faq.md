@@ -25,7 +25,7 @@ Cutver uses a strict **two-phase atomic execution model**:
 1. **Phase 1 (In-Memory Validation):** Computes new versions, parses commits, checks changelog
    drift, runs preflight verification, and dry-runs every mutation in memory.
 2. **Phase 2 (Atomic Apply):** Commits, tags, and runs post-hooks only once all validations pass.
-   The tag and the publish commands can also be deferred to a closing `cutver publish` run, so CI
+   The tag and the publish commands can also be deferred to a closing `cutver release publish` run, so CI
    can verify the built artifacts before anything irreversible happens.
 
 If a failure occurs during preflights or staging, Cutver immediately aborts without touching disk,
@@ -38,7 +38,7 @@ The exact boundaries are documented in the
 
 ## How do I see what a release will do before it runs?
 
-`cutver plan` computes the whole release and performs none of it: no file, no git mutation, no
+`cutver release plan` computes the whole release and performs none of it: no file, no git mutation, no
 preflight, no `[publish]` command and no plugin dispatch — not even `on_pre_bump`, which
 `bump --dry-run` still dispatches. It exits `0` even when the plan carries blockers, because the
 release decision is yours, and a dirty tree on the wrong branch is the normal case: that is the state CI

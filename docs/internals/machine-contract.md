@@ -18,7 +18,7 @@ existing key changes meaning or disappears.
 ## Keys held in reserve
 
 An optional key is part of the contract even where its *presence* is not: it may appear, it may be
-absent, and a consumer that ignores unknown keys reads both the same. `cutver plan --json` reserves
+absent, and a consumer that ignores unknown keys reads both the same. `cutver release plan --json` reserves
 `packages` that way (#449) — the per-package breakdown of a multi-package release, absent rather than
 present and empty for a repository with one manifest, so every plan the tool writes today keeps its
 bytes and `schemaVersion` stays `1`. The number itself is owned by the
@@ -28,18 +28,18 @@ bytes and `schemaVersion` stays `1`. The number itself is owned by the
 
 | Command | Shape | Versioned since |
 | :--- | :--- | :--- |
-| `cutver bump --json` | One compact object on the last stdout line. | `1` |
-| `cutver bump --report <PATH>` | The same object, in that file, atomically, plus one trailing newline. | `1` |
-| `cutver plan --json` | The release plan: tag, commit, notes, phases and blockers, all as data. | `1` |
+| `cutver release bump --json` | One compact object on the last stdout line. | `1` |
+| `cutver release bump --report <PATH>` | The same object, in that file, atomically, plus one trailing newline. | `1` |
+| `cutver release plan --json` | The release plan: tag, commit, notes, phases and blockers, all as data. | `1` |
 | `cutver changelog latest --json` | The release context, pretty-printed. | `1` |
 | `cutver changelog show <V> --json` | The release context, pretty-printed. | `1` |
 | `cutver doctor --json` | The diagnosis: drift and check statuses as data. | `1` |
 | `cutver plugin list --json` | `{"schemaVersion", "plugins": [...]}`. | `1` |
 | `cutver plugin info <NAME> --json` | The registry entry, pretty-printed. | `1` |
 | `cutver plugin search --json` | `{"schemaVersion", "plugins": [...]}`. | `1` |
-| `cutver publish --json` | The closing phase: the tag, the commit, the refs pushed, the floating major tag, each `[publish] commands` result and the `on_post_release` outcome. | `1` |
-| `cutver attest --json` | The verdict it just recorded, and the file it landed in. | `1` |
-| `cutver init --json` | The manifests detected, the primary source of truth and the files written. | `1` |
+| `cutver release publish --json` | The closing phase: the tag, the commit, the refs pushed, the floating major tag, each `[publish] commands` result and the `on_post_release` outcome. | `1` |
+| `cutver gate attest --json` | The verdict it just recorded, and the file it landed in. | `1` |
+| `cutver config init --json` | The manifests detected, the primary source of truth and the files written. | `1` |
 
 `changelog` carries two keys that look alike and are not: `schemaVersion` is the contract version and
 `version` the release version the entry describes.
@@ -100,7 +100,7 @@ A message is escaped, so the envelope is one JSON line however long the human te
 | `external` | A `cutver-<name>` subcommand could not be resolved or executed. |
 | `init` | Scaffolding the configuration. |
 | `open` | Resolving the URL or launching the browser. |
-| `plan` | `cutver plan` could not compute the release: a plugin-driven surface, or notes it could not render. |
+| `plan` | `cutver release plan` could not compute the release: a plugin-driven surface, or notes it could not render. |
 | `plugin` | Any `plugin` subcommand: cache, registry, digest, the plugin feature. |
 | `publish` | The closing phase prepared by `bump --defer-publish`. |
 | `report` | Serializing or writing the `--json`/`--report` result after the release finished. |

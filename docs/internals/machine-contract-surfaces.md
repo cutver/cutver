@@ -92,7 +92,7 @@ dashboard, no rendered drift block, no suggested-fix text.
   exit code: a host that cannot load its plugins still gets a diagnosis. An unset `permissions.env` grant
   is **not** one of these: grants resolve at invocation, so it travels as `env_grants[].set` (#300).
 
-## `cutver plan --json`
+## `cutver release plan --json`
 
 `plan` computes the release the workspace is about to cut and mutates nothing — no file, no git
 mutation, no `[preflight]`, no `[hooks]`, no `[publish] commands`, no plugin dispatch — so the object

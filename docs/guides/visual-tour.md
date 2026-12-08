@@ -14,7 +14,7 @@ Validating `cutver.toml`, tracking the primary manifest, and reporting preflight
 
 ---
 
-## Release Plan — `cutver plan`
+## Release Plan — `cutver release plan`
 
 The whole release as data, before anything changes: the deduced version, every manifest diff, the
 changelog body, the commit and the tag. No file is written, no preflight step runs and no plugin is
@@ -40,13 +40,13 @@ Nothing was written, staged, committed, tagged or pushed.
 
 ---
 
-## Atomic Bump Simulation — `cutver bump auto --dry-run`
+## Atomic Bump Simulation — `cutver release bump auto --dry-run`
 
 The boxed SIMULATION MODE banner, SemVer deduction from conventional commits, and the hierarchical
 tree of manifests, changelog, git tag, and `cargo publish`.
 
 <p align="center">
-  <img src="../../assets/cutver_bump_showcase.png" width="640" alt="Terminal output of cutver bump auto in simulation mode: Demonstrating the boxed SIMULATION MODE banner, SemVer minor deduction from conventional commits, hierarchical tree of manifests, changelog, git tag, and cargo publish." />
+  <img src="../../assets/cutver_bump_showcase.png" width="640" alt="Terminal output of cutver release bump auto in simulation mode: Demonstrating the boxed SIMULATION MODE banner, SemVer minor deduction from conventional commits, hierarchical tree of manifests, changelog, git tag, and cargo publish." />
 </p>
 
 ---

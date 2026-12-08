@@ -30,18 +30,18 @@ cutver doctor --root ../monorepo
 Without the flag, that same command answers about the directory the shell stands in, and fails when no
 `cutver.toml` sits above it.
 
-One command takes a second directory, and the precedence is deliberate: `cutver init` writes into `--path`
+One command takes a second directory, and the precedence is deliberate: `cutver config init` writes into `--path`
 when that flag is given, so `--path` takes priority over `--root` — `--path` is the flag that names a
 directory to write into, and a wrapper that passes `--root` on every command must not be able to redirect
-an `init` away from the directory its caller named. `cutver init --path ./pkg --root ../repo` initializes
+an `init` away from the directory its caller named. `cutver config init --path ./pkg --root ../repo` initializes
 `./pkg`; with `--path` absent, `--root` supplies the target, which is how a global wrapper reaches it at
 all.
 
 ---
 
-## The File `cutver init` Writes
+## The File `cutver config init` Writes
 
-`cutver init` writes the smallest configuration a first release needs — the detected `[[manifest]]`
+`cutver config init` writes the smallest configuration a first release needs — the detected `[[manifest]]`
 entries, `[changelog]` and `[git]`'s release guards — and adds `[hooks] post_bump` when it detects
 Rust. That hook is not decoration: `Cargo.lock` records the package version, so a bump that rewrites
 the manifests alone leaves the lockfile stale, and `[git] require_clean_tree` then refuses the next
@@ -50,7 +50,7 @@ commit, which is what keeps the two compatible. Every other table is added by wr
 project wants what it configures, so the scaffold is not a catalogue to uncomment:
 
 ```toml
-# cutver.toml as `cutver init` writes it (shape only; `[hooks]` in a Rust project)
+# cutver.toml as `cutver config init` writes it (shape only; `[hooks]` in a Rust project)
 [[manifest]]
 path = "Cargo.toml"
 kind = "cargo-package"

@@ -6,7 +6,7 @@ the three groups the move created. The flags below are the flags the verbs alway
 surface did not.
 
 The longer prose for each release verb — the channel ladder, the release report, the no-op rule — stays
-[next to the verb it describes](cli.md#cutver-bump), and none of it changed here. `cutver repo open` is the
+[next to the verb it describes](cli.md#cutver-release-bump), and none of it changed here. `cutver repo open` is the
 third group: reaching outside the workspace is one verb today, so it is documented with its flags on the
 [diagnostics page](cli-tools.md#cutver-repo), next to the other commands that read or reach.
 

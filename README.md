@@ -12,8 +12,8 @@ A release tool for repositories where the version lives in more than one file. I
 declare, runs your preflights, writes the changelog, commits, tags and publishes — from one `cutver.toml`, in
 any language.
 
-**And it stops before the tag if you ask it to.** `cutver bump --defer-publish` writes the release commit and
-stops before the tag. You read the notes, rewrite them, then `cutver publish` creates the tag and publishes it.
+**And it stops before the tag if you ask it to.** `cutver release bump --defer-publish` writes the release commit and
+stops before the tag. You read the notes, rewrite them, then `cutver release publish` creates the tag and publishes it.
 The part that goes out to users is the part you had a chance to fix.
 
 [![CI](https://github.com/cutver/cutver/actions/workflows/ci.yml/badge.svg)](https://github.com/cutver/cutver/actions/workflows/ci.yml)
@@ -43,10 +43,10 @@ One command cuts the release, a second one publishes it, and everything between 
 where the release notes stop being output and start being writing.
 
 ```bash
-cutver plan                          # what the next release would be; writes, commits and pushes nothing
-cutver bump auto --defer-publish     # preflights, manifests, changelog, release commit — no tag
-git show HEAD:CHANGELOG.md           # the notes cutver rendered, to review
-cutver publish --tag v1.3.0 --notes-file - <<'EOF'
+cutver release plan                       # what the next release would be; writes, commits and pushes nothing
+cutver release bump auto --defer-publish  # preflights, manifests, changelog, release commit — no tag
+git show HEAD:CHANGELOG.md                # the notes cutver rendered, to review
+cutver release publish --tag v1.3.0 --notes-file - <<'EOF'
 ## Demo 1.3.0
 
 `demo` now greets you on start. Rewritten by hand before it was published.
@@ -56,7 +56,7 @@ EOF
 Real output from that run in a scratch repository (`…` elides build noise):
 
 ```text
-$ cutver bump auto --defer-publish
+$ cutver release bump auto --defer-publish
 [main c22b42f] chore(release): v1.3.0 [skip ci]
 …
 ✔ Release Plan: 1.2.0 -> 1.3.0 (minor (deduced from 1 feature))
@@ -66,7 +66,7 @@ $ cutver bump auto --defer-publish
     ├── push: true
     └── deferred: cutver publish --tag v1.3.0
 
-$ cutver publish --tag v1.3.0 --notes-file -
+$ cutver release publish --tag v1.3.0 --notes-file -
 …
  * [new tag]         v1.3.0 -> v1.3.0
 ✔ Published: v1.3.0 at c22b42fafb5f3356f02c498f92bbbe6a661be6df
@@ -128,7 +128,7 @@ build it carries. From source, `cargo install cutver` builds the lean core and
 | Containers | `docker pull ghcr.io/cutver/cutver:latest` (the plugin build; `:plugins` is the same image) |
 
 The [Installation Guide](docs/guides/installation.md) covers every package manager, the release archives, the bucket
-and tap setup, and how to verify an install. Once it is installed, `cutver init` discovers your manifests and
+and tap setup, and how to verify an install. Once it is installed, `cutver config init` discovers your manifests and
 writes `cutver.toml`, the starter changelog and the release template; [Getting Started](docs/guides/getting-started.md)
 walks the first release from there.
 

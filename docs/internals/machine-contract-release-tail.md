@@ -9,7 +9,7 @@
 > envelope on **stderr** carrying its class — `publish`, `attest` or `init` — and adds nothing to
 > stdout, so a consumer never reads half a document.
 
-## `cutver publish --json`
+## `cutver release publish --json`
 
 What the closing phase did: what it tagged, what it pushed and what it ran. Without the flag the
 command prints the publish tree, unchanged — `--json` replaces the tree rather than following it.
@@ -53,7 +53,7 @@ The shape is `PublishJson` (`src/cli/runner/publish.rs:204`); the keys, in order
 `exit_code` is `null`, and the rest reads the same, so an adapter parses one schema for both runs. A
 failed publish writes no object at all — the envelope is the whole stderr line, and stdout stays empty.
 
-## `cutver attest --json`
+## `cutver gate attest --json`
 
 The record the command just wrote, as data: the verdict and the file it landed in. The human channel is
 one line naming the same facts in prose, and the flag changes the channel only — never the bytes of the
@@ -117,7 +117,7 @@ a writer that stopped adding it fails the suite. It covers the writers that exis
 writing elsewhere in that directory, a file that is not `.json`, or a subdirectory would not be
 examined.
 
-## `cutver init --json`
+## `cutver config init --json`
 
 What the scaffold found and wrote. A fresh run and `--update` answer with the same four keys, so an
 adapter parses one shape for both, and `--dry-run` answers with those keys and writes nothing.

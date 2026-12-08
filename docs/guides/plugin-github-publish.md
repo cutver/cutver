@@ -16,11 +16,11 @@ release for the tag `cutver` just created. It declares two slots (`cutver.toml:7
 | Slot | When it runs here | What it does |
 | :--- | :--- | :--- |
 | `on_pre_bump` | After preflight, before any manifest or changelog byte is written ([plugin overview](plugin-overview.md):46). | Checks the token and looks for a tag collision against the API; the `--dry-run` rehearsal exercises it. |
-| `on_post_release` | Last step of `cutver publish`, after the tag exists and `[publish].commands` ran ([plugin overview](plugin-overview.md):48; `crates/cutver-core/src/bump/exec/publish.rs:253`). | Creates the release **as a draft** from the notes and title it was handed (`cutver.toml:84-89`). |
+| `on_post_release` | Last step of `cutver release publish`, after the tag exists and `[publish].commands` ran ([plugin overview](plugin-overview.md):48; `crates/cutver-core/src/bump/exec/publish.rs:253`). | Creates the release **as a draft** from the notes and title it was handed (`cutver.toml:84-89`). |
 
 Two consequences everything else depends on:
 
-- The title comes from `title_template` and the body from the notes `cutver publish` streamed in. The
+- The title comes from `title_template` and the body from the notes `cutver release publish` streamed in. The
   pinned version publishes that entry verbatim and fails closed when the host sends none.
 - A draft is not a release: nothing is visible until the workflow promotes it, after the assets exist.
 
@@ -69,7 +69,7 @@ Five jobs, in dependency order (`tests/release_pipeline_contract.rs`, `JOBS` and
 
 | Job | What it does to the release |
 | :--- | :--- |
-| `version` | Builds the plugin-enabled CLI (`Build the CLI from this commit`), restores the declared plugin artifacts (`Restore the declared plugin artifacts`), then runs `cutver bump --defer-publish` (`Release (bump only)`). That dispatches `on_pre_bump` only, because `--defer-publish` leaves `on_post_release` to `cutver publish` ([plugin overview](plugin-overview.md):54) — no tag, no crate, no release (`tests/release_pipeline_contract.rs`, `the_version_job_publishes_nothing_irreversible`). |
+| `version` | Builds the plugin-enabled CLI (`Build the CLI from this commit`), restores the declared plugin artifacts (`Restore the declared plugin artifacts`), then runs `cutver release bump --defer-publish` (`Release (bump only)`). That dispatches `on_pre_bump` only, because `--defer-publish` leaves `on_post_release` to `cutver release publish` ([plugin overview](plugin-overview.md):54) — no tag, no crate, no release (`tests/release_pipeline_contract.rs`, `the_version_job_publishes_nothing_irreversible`). |
 | `build-plugins` | Builds and packages the one archive set the release carries (`cutver-plugins-<version>-<slug>`) from the release commit. |
 | `smoke-plugins` | Runs the packaged binary on every target. It proves the plugin surface is compiled in, not that a plugin works (`.github/scripts/release-smoke/run-plugins.sh`). |
 | `attest` | Records the `smoke` and `smoke-plugins` verdicts for the release commit (`Record the smoke verdicts`) with the archive its own smoke exercised, and uploads them (`Upload the attestations`). |
@@ -77,7 +77,7 @@ Five jobs, in dependency order (`tests/release_pipeline_contract.rs`, `JOBS` and
 
 Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_the_crate_and_the_draft_are_published_after_verification` and `the_release_carries_the_gate_verdicts_it_enforced`):
 
-1. `Publish the release` runs `cutver publish --tag … --commit … --notes-file -`, creating the tag,
+1. `Publish the release` runs `cutver release publish --tag … --commit … --notes-file -`, creating the tag,
    pushing it, moving the floating major tag on stable releases, running `cargo publish`, and
    dispatching `on_post_release`, which creates the draft.
 2. `Download all asset artifacts`, `Generate SHA256SUMS`, and `Sign SHA256SUMS with Cosign` collect,
@@ -85,7 +85,7 @@ Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_
 3. `Upload binaries into the draft release` checks the release state and runs
    `gh release upload "$TAG" dist/* --clobber`, then `Attach the gate attestations to the release`
    uploads the commit's gate verdicts alongside them.
-4. `Promote the draft release` publishes by the channel `cutver bump` reported: `stable` runs
+4. `Promote the draft release` publishes by the channel `cutver release bump` reported: `stable` runs
    `gh release edit "$TAG" --draft=false --prerelease=false --latest=true`, `alpha|beta|rc` runs the
    same with `--prerelease --latest=false`, and any other value fails closed instead of guessing — so
    a prerelease can never take the repository's Latest slot. A second read proves it is no longer a
@@ -114,8 +114,8 @@ Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_
 | The artifact is not in the cache | `failed to read WASM artifact 'github-publish-0.2.1.wasm': …` (`crates/cutver-core/src/plugin/driver/wasm.rs:285`) | Nothing: the driver is created before any slot runs. The step that prevents it is `Restore the declared plugin artifacts` in `release.yml`. |
 | The cached bytes are not the pinned build | `failed integrity check: expected hash … got …` (`crates/cutver-core/src/plugin/driver/wasm.rs`, `verify_sha256`; `crates/cutver-core/src/plugin/error.rs:109`) | Nothing. The pin is one file: moving it is a release-configuration change, not a retry. |
 | A declared `permissions.env` key is unset | `plugin 'github-publish' declares the environment grant 'GITHUB_TOKEN', but cutver cannot read …` (`crates/cutver-core/src/plugin/error.rs:134`) | Nothing: it fails when the slot invokes the plugin, before the plugin runs, and no release is created. Both releasing steps (`Release (bump only)` and `Publish the release` in `release.yml`) export both keys. Commands that never invoke the plugin — `cutver doctor`, `cutver plugin restore` — run without them (#300). |
-| No notes reached the plugin | `cutver publish` refuses an empty stream before creating the tag (`Publish the release` in `release.yml`), and the plugin itself fails closed when the host sends none | The tag is not created, so nothing needs undoing. |
-| The plugin never created its draft | The upload guard in `Upload binaries into the draft release` stops the job and says to check that `cutver publish` ran on the plugin-enabled build and that `on_post_release` succeeded | The tag and the crate exist; the release does not. The guard never creates a release to cover for the plugin. |
+| No notes reached the plugin | `cutver release publish` refuses an empty stream before creating the tag (`Publish the release` in `release.yml`), and the plugin itself fails closed when the host sends none | The tag is not created, so nothing needs undoing. |
+| The plugin never created its draft | The upload guard in `Upload binaries into the draft release` stops the job and says to check that `cutver release publish` ran on the plugin-enabled build and that `on_post_release` succeeded | The tag and the crate exist; the release does not. The guard never creates a release to cover for the plugin. |
 
 ## What this page cannot verify
 
@@ -131,7 +131,7 @@ Inside `publish`, in this order (`tests/release_pipeline_contract.rs`, `the_tag_
 - **Whether the plugin's behaviour matches this page.** Every claim above is about this repository's
   declaration and workflow, pinned by contract tests that read those two files.
 
-**The residual, in this repository's terms.** `cargo publish` runs inside `cutver publish`, while the
+**The residual, in this repository's terms.** `cargo publish` runs inside `cutver release publish`, while the
 assets and the promotion come afterwards, so an upload failure leaves a published crate version beside
 a draft nobody can see. Nothing was lost: re-run the upload and the promotion, which clobbers the
 assets and treats an already-published release as a no-op
@@ -143,4 +143,4 @@ assets and treats an already-published release as a no-op
   flow, the two digest gates and the cache.
 - [Plugin Overview](plugin-overview.md): the capability set, the lifecycle slots and the wire contract.
 - [Writing a Plugin](plugin-authoring.md): the registry entry a plugin needs before a release may pin it.
-- [CLI Commands and Exit Codes](../reference/cli.md): `cutver publish`, `plugin` and their exit codes.
+- [CLI Commands and Exit Codes](../reference/cli.md): `cutver release publish`, `plugin` and their exit codes.

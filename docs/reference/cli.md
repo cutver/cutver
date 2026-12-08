@@ -11,7 +11,7 @@ Every command supports `--help`; each section below lists the same flags. `cutve
 | Code | Meaning | Common Scenarios |
 | :---: | :--- | :--- |
 | `0` | **Success** | Release finished successfully, doctor checks passed, or notes emitted. |
-| `1` | **General Error** | Configuration parse error, missing file, preflight test failure, a hook or publish command that outlives its timeout, `cutver publish` validation failure, or git safety violation. |
+| `1` | **General Error** | Configuration parse error, missing file, preflight test failure, a hook or publish command that outlives its timeout, `cutver release publish` validation failure, or git safety violation. |
 | `2` | **Drift Detected** | `cutver doctor` detected manifest version drift across packages or mismatch between tags and changelog. |
 
 Every JSON surface reports the same outcome and opens with `schemaVersion` ([machine contract](../internals/machine-contract.md)).
@@ -47,31 +47,31 @@ that replaces it. The sections below keep the prose each verb always had.
 
 ## Release Commands
 
-The commands that cut a release, in the order the two-phase flow uses them. Each heading below keeps the
-1.x spelling it is anchored at; 2.0.0 spells the same verbs `cutver release bump`, `release plan` and
-`release publish`, and every old spelling still works until 3.0.0, with one warning. Diagnostics, the
-changelog, `repo open` and the plugin commands have [their own page](cli-tools.md), because both pages
-are bound by the same documentation ceiling and one page of nine commands is past it.
+The commands that cut a release, in the order the two-phase flow uses them. Each heading below carries the
+2.0.0 spelling — `cutver release bump`, `cutver release plan`, `cutver release publish` and `cutver config
+init` — and every 1.x spelling still works until 3.0.0, with one `warning:` line naming its replacement.
+Diagnostics, the changelog, `repo open` and the plugin commands have [their own page](cli-tools.md),
+because both pages are bound by the same documentation ceiling and one page of nine commands is past it.
 
-### `cutver init`
+### `cutver config init`
 
-`cutver init [OPTIONS]` scans project files, detects package manifests, determines primary source of truth, and scaffolds `cutver.toml`, a starter `CHANGELOG.md`, and default release notes template. The configuration it writes is the smallest one a first release needs — the detected `[[manifest]]` entries, `[changelog]` and `[git]`'s release guards — because every other table is added when a project asks for what it configures (ADR-0006 rule 1). It also writes `[hooks] post_bump = "cargo check --workspace"` when it detects Rust, because `Cargo.lock` records the package version the release rewrites.
+`cutver config init [OPTIONS]` scans project files, detects package manifests, determines primary source of truth, and scaffolds `cutver.toml`, a starter `CHANGELOG.md`, and default release notes template. The configuration it writes is the smallest one a first release needs — the detected `[[manifest]]` entries, `[changelog]` and `[git]`'s release guards — because every other table is added when a project asks for what it configures (ADR-0006 rule 1). It also writes `[hooks] post_bump = "cargo check --workspace"` when it detects Rust, because `Cargo.lock` records the package version the release rewrites.
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
 | `-u` | `--update` | Appends newly added package manifests to existing `cutver.toml` without overwriting settings. |
 | `-f` | `--force` | Overwrites `cutver.toml` and default template if they already exist. |
-| `-p <DIR>` | `--path <DIR>` | Target directory to inspect and initialize (default: current directory). `--path` takes priority over `--root`: it is the flag that names the directory to write into, so `cutver init --path ./pkg --root ../repo` initializes `./pkg`, and a wrapper that passes `--root` on every command still works. |
+| `-p <DIR>` | `--path <DIR>` | Target directory to inspect and initialize (default: current directory). `--path` takes priority over `--root`: it is the flag that names the directory to write into, so `cutver config init --path ./pkg --root ../repo` initializes `./pkg`, and a wrapper that passes `--root` on every command still works. |
 | `-nt` | `--no-template` | Skips scaffolding `.github/templates/cutver/RELEASE.md`. |
 | | `--dry-run` | Prints the plan and writes nothing: the manifests it found, and the files it would create or append to. The summary says the files are a plan, and it names the command that writes them. |
 | | `--json` | Prints the manifests it detected, which one is the primary source of truth, the files it wrote — or would write under `--dry-run` — and whether the run wrote them, as one compact object on stdout instead of the prose summary. |
 
-### `cutver bump`
+### `cutver release bump`
 
-Calculates SemVer updates, runs preflights, applies atomic manifest changes, updates the changelog, commits, and tags. Add `--defer-publish` to stop after the branch push and close the release later with `cutver publish` ([Release Pipeline Order and Atomic Guarantees](../internals/pipeline.md)). A project that declares [`[release_notes]`](configuration-tables.md#release_notes) also holds the release to its notes: the tag the run is about to cut needs a non-blank `<tag>.md` that names the breaking commits of `<previous tag>..HEAD`, and the run fails before its preflight and its hooks when it does not — on `--dry-run` too.
+Calculates SemVer updates, runs preflights, applies atomic manifest changes, updates the changelog, commits, and tags. Add `--defer-publish` to stop after the branch push and close the release later with `cutver release publish` ([Release Pipeline Order and Atomic Guarantees](../internals/pipeline.md)). A project that declares [`[release_notes]`](configuration-tables.md#release_notes) also holds the release to its notes: the tag the run is about to cut needs a non-blank `<tag>.md` that names the breaking commits of `<previous tag>..HEAD`, and the run fails before its preflight and its hooks when it does not — on `--dry-run` too.
 
 ```text
-cutver bump [LEVEL] [OPTIONS]
+cutver release bump [LEVEL] [OPTIONS]
 ```
 
 `[LEVEL]` is `patch`, `minor`, `major` or `auto` (default: `auto`).
@@ -84,17 +84,17 @@ cutver bump [LEVEL] [OPTIONS]
 | | `--dry-run` | Simulates the release without writing to disk, committing, or pushing tags. |
 | `-fr`, `--fr` | `--first-release` | Cuts an initial release tag without incrementing the manifest version. |
 | | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
-| | `--defer-publish` | Creates the release commit and pushes the branch, then stops: no tag, no tag push, no floating tag move, no `[publish]` commands, no `on_post_release` dispatch. `cutver publish` performs those. |
+| | `--defer-publish` | Creates the release commit and pushes the branch, then stops: no tag, no tag push, no floating tag move, no `[publish]` commands, no `on_post_release` dispatch. `cutver release publish` performs those. |
 | | `--json` | Prints the release result as one JSON object on stdout. It is the last line cutver writes there, not the only one: `[preflight]` steps and git print above it. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. Use it when a machine must read the object alone. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 
 ```bash
-# Preview, run, or skip a preflight step; then commit and leave the tag and publishing to `cutver publish`
-cutver bump auto --dry-run
-cutver bump auto
-cutver bump auto --skip-preflight lint
-cutver bump minor --defer-publish
+# Preview, run, or skip a preflight step; then commit and leave the tag and publishing to `cutver release publish`
+cutver release bump auto --dry-run
+cutver release bump auto
+cutver release bump auto --skip-preflight lint
+cutver release bump minor --defer-publish
 ```
 
 #### Machine-readable result
@@ -109,16 +109,16 @@ cutver bump minor --defer-publish
 
 #### No-op
 
-A request that yields the version the repository already carries releases nothing: `cutver bump --channel stable` on a stable version with no level named exits `0`, writes no file, makes no commit and creates no tag — no preflight step runs, no hook, no `[publish]` command and no lifecycle plugin dispatch, `on_pre_bump` included. The tree opens a `No-op` section and marks the commit and the tag `[SKIPPED]`, `released` is `false` in `--json`, `--report` and both CI sinks, and a versioning plugin that answers with the current version is reported the same way.
+A request that yields the version the repository already carries releases nothing: `cutver release bump --channel stable` on a stable version with no level named exits `0`, writes no file, makes no commit and creates no tag — no preflight step runs, no hook, no `[publish]` command and no lifecycle plugin dispatch, `on_pre_bump` included. The tree opens a `No-op` section and marks the commit and the tag `[SKIPPED]`, `released` is `false` in `--json`, `--report` and both CI sinks, and a versioning plugin that answers with the current version is reported the same way.
 
 ---
 
-### `cutver plan`
+### `cutver release plan`
 
 Computes the release the workspace is about to cut and reports it without changing anything: no file, no git mutation, no `[preflight]`, no `[hooks]`, no `[publish] commands` and no plugin dispatch — not even `on_pre_bump`, which `bump --dry-run` still dispatches. A dirty tree on the wrong branch is the normal case, because that is the state CI asks the question in. A plan on a channel names it in the tree and adds no `channel` key to the JSON: `current_version`, `next_version` and `manifests[].from`/`to` already report the transition.
 
 ```text
-cutver plan [LEVEL] [--json] [--skip-preflight <STEP>]... [--first-release] [--channel <CHANNEL>]
+cutver release plan [LEVEL] [--json] [--skip-preflight <STEP>]... [--first-release] [--channel <CHANNEL>]
 ```
 
 | Flag | Long Option | Description |
@@ -133,12 +133,12 @@ cutver plan [LEVEL] [--json] [--skip-preflight <STEP>]... [--first-release] [--c
 
 ---
 
-### `cutver publish`
+### `cutver release publish`
 
 Closes a release that `bump --defer-publish` prepared: it creates the annotated tag, pushes it, moves the floating major tag on a stable release only (a prerelease moves none — ADR-0005), runs `[publish].commands` and dispatches the `on_post_release` plugins. Validation fails closed before any of that, naming the command that resolves the problem and stating that nothing was written; an existing-tag error names the commit it points at (`crates/cutver-core/src/bump/types.rs:85-88`). Every declared `[[artifact]]` glob is also verified after validation and before the tag: one that matches fewer files than its `at_least` fails closed naming the glob and the counts, and `--dry-run` reports that same verdict. Which inputs are validated, and why the split exists, live in [Release Pipeline Order and Atomic Guarantees](../internals/pipeline.md). On a detected CI it also fills the runner's sinks with what it published ([CI output channel](../internals/machine-contract-surfaces.md#ci-output-channel)).
 
 ```text
-cutver publish --tag <TAG> [OPTIONS]
+cutver release publish --tag <TAG> [OPTIONS]
 ```
 
 | Flag | Long Option | Description |
@@ -148,7 +148,7 @@ cutver publish --tag <TAG> [OPTIONS]
 | | `--notes-file <PATH>` | Release notes for the `on_post_release` payload, which is what renders the draft release. The file is the command's input rather than a change in the tree, so a path that names a directory is refused before the clean-tree check; `-` reads the notes from standard input instead. An empty stream — or one carrying only whitespace — is refused before the tag, the pushes and the commands, because a release published with no notes cannot be corrected by re-running. |
 | | `--require-gate <NAME>` | Refuses to publish unless this gate has an attestation for the commit being published (can be repeated). It adds to the gates `[gates] require` already declares, which `publish` enforces whether or not the flag is given; a gate named both ways is required once. The refusal names the gate and the commit, and a recorded `failure` refuses too. `[gates] dir` is exempt from the clean-tree check exactly like `--notes-file`: an attestation is an input, not a change in the tree. See [`cutver gate attest`](#cutver-gate). |
 | | `--dry-run` | Validates and prints the plan without creating a tag, pushing anything or running a command. |
-| | `--resume` | Continues a release an earlier `cutver publish` left unfinished, driven by the repository instead of a run record: it repeats only the steps that are harmless to repeat and refuses whatever the evidence contradicts. It requires `--commit`, it will not run a `[publish] commands` entry again unless `publish-<i>` — the entry's 1-based position in declaration order — holds an attestation with conclusion `success` for that commit, and it dispatches no `on_post_release` plugin. `--dry-run --resume` reports the verdict the real resume would reach and writes nothing. |
+| | `--resume` | Continues a release an earlier `cutver release publish` left unfinished, driven by the repository instead of a run record: it repeats only the steps that are harmless to repeat and refuses whatever the evidence contradicts. It requires `--commit`, it will not run a `[publish] commands` entry again unless `publish-<i>` — the entry's 1-based position in declaration order — holds an attestation with conclusion `success` for that commit, and it dispatches no `on_post_release` plugin. `--dry-run --resume` reports the verdict the real resume would reach and writes nothing. |
 | | `--json` | Prints what the run published as one compact object on stdout instead of the plan tree: the tag, the commit, the refs pushed, the floating major tag, each `[publish] commands` result with its exit code, and the `on_post_release` outcome. `--dry-run` reports the same keys with the values of a run that published nothing. A refusal prints one object on stderr and nothing on stdout. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 
@@ -156,9 +156,9 @@ The refusals a resume performs, and the evidence each one names, are
 [specified with the closing phase](../internals/release-resume.md).
 
 ```bash
-cutver bump minor --defer-publish --report .cutver-release.json
-cutver publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --notes-file RELEASE_NOTES.md
-cutver publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --resume
+cutver release bump minor --defer-publish --report .cutver-release.json
+cutver release publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --notes-file RELEASE_NOTES.md
+cutver release publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --resume
 ```
 
 ---

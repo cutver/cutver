@@ -9,7 +9,7 @@ Detailed guides and specifications are partitioned into focused modular document
 | **Configuration** | [Configuration Reference](../reference/configuration.md) | Discovery, precedence, the unknown-key rule, and the canonical skeleton |
 | **Configuration tables** | [Configuration Tables Reference](../reference/configuration-tables.md) | Per-table keys, types and defaults for every `cutver.toml` section |
 | **Manifests** | [Manifest Editors](../reference/manifests.md) | Format-specific editing and AST preservation rules |
-| **CLI Commands** | [CLI Command Reference](../reference/cli.md) | Exit codes, the `--ci` channel, and the five release commands |
+| **CLI Commands** | [CLI Command Reference](../reference/cli.md) | Exit codes, the `--ci` channel, the release verbs and the gate group |
 | **CLI Diagnostics** | [Diagnostics, Changelog, Open and Plugins](../reference/cli-tools.md) | The four commands that report, read or reach outside the repository |
 | **Templates** | [Release Notes & Changelog Templates](../templates/release-notes.md) | Template variables, commit objects, and filters |
 | **Plugins** | [Plugins Reference](../reference/plugins.md) | Capability specifications and runtime management |
@@ -61,7 +61,7 @@ When invoked without an explicit `-c / --config` argument, `cutver` locates its 
 
 ## Conventional Commit Bump Rules
 
-When `cutver bump auto` runs, it scans commit history from the latest tag matching `tag_prefix` up to `HEAD`, and the highest signal in that range wins:
+When `cutver release bump auto` runs, it scans commit history from the latest tag matching `tag_prefix` up to `HEAD`, and the highest signal in that range wins:
 
 | Signal in the range | Deduced bump | Example commit |
 | :--- | :--- | :--- |
@@ -69,7 +69,7 @@ When `cutver bump auto` runs, it scans commit history from the latest tag matchi
 | Type `feat` | **Minor** (`0.X.0`) | `feat(cli): add quiet mode` |
 | `fix`, `perf`, `refactor`, `chore`, `docs`, `test`, or a non-conventional message | **Patch** (`0.0.X`) | `fix(git): unstage index on error` |
 
-An explicit level (`cutver bump patch`, `minor` or `major`) overrides the deduction instead of being weighed against it.
+An explicit level (`cutver release bump patch`, `minor` or `major`) overrides the deduction instead of being weighed against it.
 
 ### Commit Filtering
 

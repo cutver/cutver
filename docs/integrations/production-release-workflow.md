@@ -1,7 +1,7 @@
 # Production Release Workflow
 
 The bot-driven release workflow: a GitHub App token, an explicit bump input, and a release that
-`cutver publish` tags only after the bump's commit has been verified.
+`cutver release publish` tags only after the bump's commit has been verified.
 
 This is the workflow to copy when releases must be attributed to a bot identity, run on demand, and be
 simulable with `dry_run`. The [GitHub Actions integration guide](github-actions.md) covers the
@@ -87,7 +87,7 @@ jobs:
           args=(--defer-publish)
           if [ "${{ inputs.first_release }}" = "true" ]; then args+=(--first-release); fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then args+=(--dry-run); fi
-          cutver bump "${{ inputs.bump || 'auto' }}" "${args[@]}"
+          cutver release bump "${{ inputs.bump || 'auto' }}" "${args[@]}"
         env:
           GITHUB_TOKEN: ${{ steps.release-token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -98,7 +98,7 @@ jobs:
 
       - name: Publish the release
         if: steps.cutver.outputs.released == 'true'
-        run: cat RELEASE_NOTES.md | cutver publish --tag "${{ steps.cutver.outputs.tag }}" --commit "${{ steps.cutver.outputs.commit }}" --notes-file -
+        run: cat RELEASE_NOTES.md | cutver release publish --tag "${{ steps.cutver.outputs.tag }}" --commit "${{ steps.cutver.outputs.commit }}" --notes-file -
         env:
           GITHUB_TOKEN: ${{ steps.release-token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -122,10 +122,10 @@ exists ([`.github/workflows/release.yml`](../../.github/workflows/release.yml)).
 | `first_release` input | `--first-release` tags the current version without bumping, for repositories that already shipped. |
 | `dry_run` input | `--dry-run` runs the full pipeline without writing, and the step outputs it writes say `released=false`, so every later step is skipped. |
 | `--defer-publish` | The bump creates the release commit and pushes the branch, then stops: no tag, no publish commands until you ask for them. |
-| Step outputs instead of a report file | `cutver bump` writes `released`, `deferred`, `version`, `channel`, `tag` and `commit` to `$GITHUB_OUTPUT` itself, so later steps and jobs read one machine-readable result and no step parses a file. `--report <path>` remains the equivalent for a local or scripted run. |
+| Step outputs instead of a report file | `cutver release bump` writes `released`, `deferred`, `version`, `channel`, `tag` and `commit` to `$GITHUB_OUTPUT` itself, so later steps and jobs read one machine-readable result and no step parses a file. `--report <path>` remains the equivalent for a local or scripted run. |
 | `notes-file -` on publish | The notes arrive on standard input, so no path is named and an empty stream is refused before the tag exists. |
 
-Nothing in the workflow creates the GitHub Release record by hand: `cutver publish` runs
+Nothing in the workflow creates the GitHub Release record by hand: `cutver release publish` runs
 `[publish].commands` and dispatches the `on_post_release` plugins, and the `github-publish` plugin
 declared in `cutver.toml` owns the release body
 ([the reference plugin](../guides/plugin-github-publish.md)).
@@ -136,5 +136,5 @@ declared in `cutver.toml` owns the release body
 
 - [GitHub Actions Integration Guide](github-actions.md): `cutver/setup@v1`, the CLI release steps, and the deprecated `cutver/release` action.
 - [Migrating from the `cutver/release` Action](migrating-from-the-release-action.md): why the action cannot defer a publish, and the command that replaces each input.
-- [CLI Commands and Exit Codes](../reference/cli.md): what `cutver bump`, `cutver publish` and `--report` accept.
+- [CLI Commands and Exit Codes](../reference/cli.md): what `cutver release bump`, `cutver release publish` and `--report` accept.
 - [Customizing Release Templates](../templates/release-notes.md): the notes file this workflow publishes.

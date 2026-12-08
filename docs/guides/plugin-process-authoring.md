@@ -144,7 +144,7 @@ expiry the deadline kills the process tree. Two consequences for a language that
   load the heavy part on the branch that needs it.
 - **The call count is not one.** Every `read` and every `write` spawns the executable, and the host
   keeps no answer between calls: a repeated question is a repeated child. Measured over a workspace
-  with one plugin-backed manifest, `cutver bump patch` invokes the plugin four times — three `read`s
+  with one plugin-backed manifest, `cutver release bump patch` invokes the plugin four times — three `read`s
   before the `write` (`crates/cutver-core/src/manifest/plugin.rs:28-57`) — while a read-only command
   asks each document once, because it has no reason to ask twice: `cutver doctor` invokes each of its
   manifests exactly once, measured at 1, 65 and 130 manifests.

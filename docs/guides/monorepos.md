@@ -149,10 +149,10 @@ Any other file modified by hook scripts remains unstaged in your working tree, g
 
 ## Adding New Packages
 
-When onboarding a new subpackage to a monorepo, let `cutver init` discover and register it:
+When onboarding a new subpackage to a monorepo, let `cutver config init` discover and register it:
 
 ```bash
-cutver init --update
+cutver config init --update
 ```
 
 `cutver` scans your project tree, discovers new package manifests, and appends them to `cutver.toml` while preserving all existing preflight checks, hooks, and git settings.

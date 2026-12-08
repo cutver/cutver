@@ -51,12 +51,12 @@ Declares files a release must produce. `publish` verifies every entry after vali
 
 ## `[gates]`
 
-The attestation channel. `cutver attest` writes one JSON object per gate into `dir`, `cutver publish` refuses a release whose required gate is missing, failed or recorded for another commit, and `cutver plan --json` reports each gate's state. `require` is enforced, not just reported: a gate listed there must attest the release commit whether or not `--require-gate` repeats it on the command line. A `dir` naming the workspace root or walking upwards is refused, because the directory is exempt from the clean-tree guard exactly like a `--notes-file` — an input to the command, not a change in the tree. Attestations are data, not trust: `cutver` records and reads them, signs nothing and talks to no network, so an attestation is only as trustworthy as the machine that wrote it, and a forged file is a valid attestation to this tool. [`cutver gate`](../reference/cli.md#cutver-gate) edits `require` without disturbing the rest of the file, and [Wiring gates into a release](../guides/gates.md) takes a project from one declared gate to a green release.
+The attestation channel. `cutver gate attest` writes one JSON object per gate into `dir`, `cutver release publish` refuses a release whose required gate is missing, failed or recorded for another commit, and `cutver release plan --json` reports each gate's state. `require` is enforced, not just reported: a gate listed there must attest the release commit whether or not `--require-gate` repeats it on the command line. A `dir` naming the workspace root or walking upwards is refused, because the directory is exempt from the clean-tree guard exactly like a `--notes-file` — an input to the command, not a change in the tree. Attestations are data, not trust: `cutver` records and reads them, signs nothing and talks to no network, so an attestation is only as trustworthy as the machine that wrote it, and a forged file is a valid attestation to this tool. [`cutver gate`](../reference/cli.md#cutver-gate) edits `require` without disturbing the rest of the file, and [Wiring gates into a release](../guides/gates.md) takes a project from one declared gate to a green release.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `dir` | `string` | `".cutver/attestations"` | Workspace-relative directory holding one JSON object per gate. |
-| `require` | `list<string>` | `[]` | Gates `publish` requires and `cutver plan --json` reports, in this order. Names are file-safe: letters, digits, `-`, `_` and an inner `.`. |
+| `require` | `list<string>` | `[]` | Gates `publish` requires and `cutver release plan --json` reports, in this order. Names are file-safe: letters, digits, `-`, `_` and an inner `.`. |
 
 ## `[changelog]`
 
@@ -91,7 +91,7 @@ A section left with no entries is omitted, so a loop never renders an empty head
 
 Where the notes for a tag live, and the floor above which [`cutver doctor --check-notes`](cli-tools.md#cutver-doctor) holds every published tag accountable: a tag in scope needs a non-blank `<tag>.md` in `dir`, and every breaking commit of its range that can reach a consumer named in that file as `#<PR>` or by its 7-character short hash. A `since` that is not a tag-shaped version is ignored, which widens the check to every tag rather than narrowing it — the safe direction, and one that reports a tag too many instead of a gap nobody sees. The check reads only Git and disk — the local tag list, the range `<previous tag>..<tag>`, the file itself — so it answers offline.
 
-Declaring this table is also what turns the gate on inside the release itself: `cutver bump` applies the same
+Declaring this table is also what turns the gate on inside the release itself: `cutver release bump` applies the same
 two rules to the tag it is about to cut, using `<previous tag>..HEAD` as the range, and refuses before its
 `[preflight]` commands, its hooks and any write — on a `--dry-run` too, which spawns nothing. A
 `cutver.toml` with no `[release_notes]` table gates nothing, so an existing project keeps bumping unchanged
@@ -108,7 +108,7 @@ Adopting the gate on an existing repository means writing one file per release, 
 
 | Table | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `[preflight]` | `default_timeout` | `integer` | `None` | Optional timeout in seconds applied to steps without their own. `cutver init` does not scaffold this table: a project that declares steps adds it then, and omitting it leaves every step unbounded. |
+| `[preflight]` | `default_timeout` | `integer` | `None` | Optional timeout in seconds applied to steps without their own. `cutver config init` does not scaffold this table: a project that declares steps adds it then, and omitting it leaves every step unbounded. |
 | `[preflight]` | `<step_name>` | `string \| table` | `None` | Command string or `{ command = "...", timeout = <sec> }`. |
 | `[git]` | `tag_prefix` | `string` | `"v"` | Tag prefix (e.g. `"v"` -> `v1.2.0`). |
 | `[git]` | `floating_major_tag` | `bool` | `false` | Maintain the floating major tag (e.g. `v1`) on stable releases only: a prerelease publishes exactly its own version, so `v1` is never moved onto `1.2.0-alpha.1` (ADR-0005). |
@@ -116,10 +116,10 @@ Adopting the gate on an existing repository means writing one file per release, 
 | `[git]` | `require_clean_tree` | `bool` | `true` | Abort if uncommitted changes exist. |
 | `[git]` | `require_branch` | `string` | `None` | Single branch name allowed to cut releases. The type is `Option<String>` (`crates/cutver-core/src/config/types.rs:257`); there is no list form. |
 | `[hooks]` | `pre_bump` | `string` | `None` | Shell command executed before manifest edits. Aborts the release cleanly on non-zero exit. Bounded by `default_timeout`. |
-| `[hooks]` | `post_bump` | `string` | `None` | Shell command executed after manifest edits, before git staging. Bounded by `default_timeout`. A `cargo-package` project needs one, because `Cargo.lock` records the package version while `[git] require_clean_tree` demands a clean tree: a bump that rewrites the manifests alone leaves the lockfile stale, and the next release is refused over the tree the last one dirtied. `cutver init` writes `post_bump = "cargo check --workspace"` when it detects Rust, and writes no hook for any other ecosystem, because no other language's lockfile command is cutver's to name. |
+| `[hooks]` | `post_bump` | `string` | `None` | Shell command executed after manifest edits, before git staging. Bounded by `default_timeout`. A `cargo-package` project needs one, because `Cargo.lock` records the package version while `[git] require_clean_tree` demands a clean tree: a bump that rewrites the manifests alone leaves the lockfile stale, and the next release is refused over the tree the last one dirtied. `cutver config init` writes `post_bump = "cargo check --workspace"` when it detects Rust, and writes no hook for any other ecosystem, because no other language's lockfile command is cutver's to name. |
 | `[hooks]` | `default_timeout` | `integer` | `None` | Optional timeout in seconds applied to both hooks, the same unit and the same opt-in default as `[preflight] default_timeout` and `[publish] default_timeout`; `0` is rejected. A hook that outlives it is killed together with its child processes and the release fails with an error naming the hook, its command and the limit. The rollback restores the manifest and changelog files cutver wrote — `pre_bump` fails before anything is written, `post_bump` fails before the release commit — but a file the hook itself created is left on disk, because it is not cutver's to delete. Without the key a hook is never killed, which is the pre-existing behavior. |
-| `[publish]` | `push` | `bool` | `false` | When `true`, pushes `refs/heads/<branch>` when the release commit is created, then `refs/tags/<release tag>`, then the floating major tag (when `[git] floating_major_tag` is enabled and the release is stable) — one `git push origin <ref>` per ref, in that order. A single-phase `cutver bump` sends all three in one run; `bump --defer-publish` stops after the branch push and `cutver publish` sends the two tag pushes. No push carries `--tags`, so a rejected tag cannot roll the branch update back. |
-| `[publish]` | `commands` | `list<string>` | `[]` | Shell commands executed after the release tag exists: in the closing phase (`cutver publish`) for a release cut in two phases, in the same run for a single-phase `cutver bump`. |
+| `[publish]` | `push` | `bool` | `false` | When `true`, pushes `refs/heads/<branch>` when the release commit is created, then `refs/tags/<release tag>`, then the floating major tag (when `[git] floating_major_tag` is enabled and the release is stable) — one `git push origin <ref>` per ref, in that order. A single-phase `cutver release bump` sends all three in one run; `bump --defer-publish` stops after the branch push and `cutver release publish` sends the two tag pushes. No push carries `--tags`, so a rejected tag cannot roll the branch update back. |
+| `[publish]` | `commands` | `list<string>` | `[]` | Shell commands executed after the release tag exists: in the closing phase (`cutver release publish`) for a release cut in two phases, in the same run for a single-phase `cutver release bump`. |
 | `[publish]` | `default_timeout` | `integer` | `None` | Optional timeout in seconds applied to each publish command. |
 
 A hook runs in its own container — a process group on unix, a job object on Windows — which is what lets the timeout kill its whole tree in one kernel call instead of a walk (about 1 ms against the 89–397 ms `taskkill /F /T` took, #384). `[preflight]` steps and `[publish].commands` run in the same container and under the same rules: a host that refuses a Windows job object falls back to `taskkill /F /T`, which is a walk, and a hook, step or command that spawns with `CREATE_BREAKAWAY_FROM_JOB` is denied by Windows, because leaving the container is what the timeout promises cannot happen. An interactive Ctrl-C therefore reaches `cutver`, not the running hook: a hook that reads the terminal may end up in the background until the timeout or the release kills it, and a hook that prompts needs a terminal of its own.
@@ -135,10 +135,10 @@ is each table's key set, because a declaration nothing reads is worse than no de
 release commit, `push` before the branch or the release tag reaches the remote, `publish` before the
 tag — in one verdict naming the phase, the kind, the spelling the document wrote, `cutver.toml` and the
 remedy (`crates/cutver-core/src/bump/exec/needs.rs`). Each command refuses only for the phases it really
-runs: `cutver bump` answers `bump` and, when `[publish] push = true`, `push`; `bump --defer-publish`
-does not answer for the `publish` phase it leaves to `cutver publish`, which answers `push` and
+runs: `cutver release bump` answers `bump` and, when `[publish] push = true`, `push`; `bump --defer-publish`
+does not answer for the `publish` phase it leaves to `cutver release publish`, which answers `push` and
 `publish` itself. A `--dry-run` commits, tags and pushes nothing, so it refuses nothing new, and
-`cutver plan` reports an unmet need as a blocker while still exiting `0`.
+`cutver release plan` reports an unmet need as a blocker while still exiting `0`.
 
 `cutver doctor` prints one row per need and `doctor --json` carries them under `needs`. The
 `plan --json` document advertises the same array, so a CI job preflights a phase without running it.

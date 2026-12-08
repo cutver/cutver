@@ -1,6 +1,6 @@
 ---
 name: cutver-open
-description: "Trigger: cutver open, open release notes, open release tag, compare tags, open cutver repo. Open the repository remote, a release tag, or a tag comparison with cutver open."
+description: "Trigger: cutver repo open, open release notes, open release tag, compare tags, open cutver repo. Open the repository remote, a release tag, or a tag comparison with cutver repo open."
 license: Apache-2.0
 metadata:
   author: cutver
@@ -8,10 +8,10 @@ metadata:
 ---
 
 ## Activation Contract
-Activate when the user asks to open the repository page, a release tag, or a tag comparison in a browser via `cutver open`.
+Activate when the user asks to open the repository page, a release tag, or a tag comparison in a browser via `cutver repo open`.
 
 ## Hard Rules
-- `cutver open [TARGET]` builds one URL from the git remote of the repository root and hands it to a browser command; no documentation or changelog URL is resolved.
+- `cutver repo open [TARGET]` builds one URL from the git remote of the repository root and hands it to a browser command; no documentation or changelog URL is resolved.
 - The remote is read with `git config --get remote.origin.url` and normalized before use: `git@host:owner/repo.git` and `ssh://git@host/owner/repo` become `https://host/owner/repo`, and a trailing `.git` is stripped.
 - `TARGET` is parsed as follows:
   - omitted or empty: `Repo`, the normalized remote URL.
@@ -35,12 +35,12 @@ Activate when the user asks to open the repository page, a release tag, or a tag
 1. Pick the target: none, a version, `compare`, or `<base>...<head>`.
 2. Resolve the URL first and read it from stdout:
    ```bash
-   cutver open --print-url
-   cutver open 1.2.3 --print-url
+   cutver repo open --print-url
+   cutver repo open 1.2.3 --print-url
    ```
 3. Launch it only when the user asked for navigation:
    ```bash
-   cutver open 1.2.3
+   cutver repo open 1.2.3
    ```
 4. Report what `--print-url` printed, or the launcher outcome. Exit `1` means the URL could not be resolved (no git `origin` remote, or `--config` failed to load) or the browser command failed; the error message names which.
 
@@ -49,6 +49,6 @@ Activate when the user asks to open the repository page, a release tag, or a tag
 - Without it: exit `0` after the browser command exits successfully, `1` with a message on stderr otherwise.
 
 ## References
-- Subcommand: `cutver open [TARGET] [--print-url] [--browser <BROWSER>]`; `cutver changelog open` takes the same arguments.
+- Subcommand: `cutver repo open [TARGET] [--print-url] [--browser <BROWSER>]`; `cutver changelog open` takes the same arguments.
 - URL shapes on the normalized remote `<remote>`: `<remote>`; `<remote>/releases/tag/<tag>`; `<remote>/compare/HEAD` for a bare `compare` and `<remote>/compare/<a>...<b>` for a range. A GitLab-shaped remote (the URL contains `gitlab.com` or `/-/`) uses `/-/releases/<tag>`, `/-/compare?to=HEAD`, and `/-/compare/<a>...<b>`.
 - Tag formatting: `[git] tag_prefix` (default `"v"`).

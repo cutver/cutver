@@ -35,7 +35,7 @@ class of change a compiler cannot find and a reviewer finds only if told where t
 
 ## What breaks if this ships wrong
 
-<The concrete failure, and how it is undone: revert, re-tag, `cutver publish --resume --commit <sha>`,
+<The concrete failure, and how it is undone: revert, re-tag, `cutver release publish --resume --commit <sha>`,
 restore the file. Write `nothing irreversible` when that is true — it is an answer, and it is the one
 that lets a release go out on a Friday. A tag and a pushed commit outlive the pull request that caused
 them, so those two are the cases worth a sentence rather than a shrug.>

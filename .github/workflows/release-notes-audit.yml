@@ -1,7 +1,7 @@
 name: Release notes audit
 
 # Every published tag at or above the `[release_notes] since` floor must have a non-blank
-# `.github/releases/<tag>.md` (odd/tasks/release-notes-gates.md S1b/S6). `cutver bump` refuses a NEW tag
+# `.github/releases/<tag>.md` (odd/tasks/release-notes-gates.md S1b/S6). `cutver release bump` refuses a NEW tag
 # whose notes are missing or silent about a breaking commit — that is the half that runs before a bump —
 # and `cutver doctor --check-notes` reports the same drift for the tags that already exist. This workflow
 # is the third half, the history that already exists. A tag published before the gate

@@ -31,10 +31,17 @@ implemented here; the tree only has to leave the slot free.
 
 **S3 — The old spellings keep working, and say so.** Each moved verb stays reachable under its old
 name through one shim in argv normalization, applied before clap parses (`src/cli/args/normalize.rs`
-holds that position today). A deprecated spelling prints one warning on stderr naming the replacement,
-and `cutver doctor` reports a row for it, reusing the deprecation table mechanism at
-`crates/cutver-core/src/config/deprecations.rs`. Removal is scheduled for `3.0.0`. The shim must not
-change the meaning of an invocation whose flag *value* happens to equal an old verb name.
+holds that position today). A deprecated spelling prints one warning on stderr naming the replacement.
+Removal is scheduled for `3.0.0`. The shim must not change the meaning of an invocation whose flag
+*value* happens to equal an old verb name.
+
+The warning is the only place a deprecated spelling is reported, and that is not a shortfall. `doctor`
+cannot report one: a deprecated spelling is a property of the **call site**, and `doctor` reads
+configuration and manifests, never the files a CI runs — ADR-0006 rule 3 refuses CI parsing outright.
+The config deprecation table (`crates/cutver-core/src/config/deprecations.rs`) is keyed by
+configuration spellings, so reusing it would make `doctor` report a configuration problem where the
+repository has none. The schedule reaches the reader through the warning, the reference table (S5) and
+the `BREAKING CHANGE` footer (S6) instead.
 
 **S4 — The live surface teaches the new tree.** The 750 occurrences across 138 live files move to the new
 spellings: `tests/`, `docs/reference`, `docs/guides`, `docs/internals`, `docs/integrations`,
@@ -63,7 +70,7 @@ replacement.
 | T4 | Guides, internals, integrations, `README.md`, `CONTRACT.md` | S4 | worker | pending |
 | T5 | `.github/workflows`, `.agents/skills/*`, `examples/` | S4 | worker | pending |
 | T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table | S6 | parent | pending |
-| T7 | The `doctor` row for a deprecated spelling. Decided after T1 lands: the config deprecation table (`config/deprecations.rs`) keys on configuration spellings, not command spellings, so reusing it is a design decision and not a copy | S3 | parent | pending |
+| T7 | ~~The `doctor` row for a deprecated spelling~~ | S3 | dropped | — |
 
 ## Log
 
@@ -85,3 +92,11 @@ real CLI, which is why S4 cannot be done by search and replace alone.
 **L5** (2026-12-08, correction): the first revision of ADR-0008 deferred the regrouping to a major
 version and moved only `gate`. The maintainer rejected that on 2026-12-08; the record was rewritten to
 execute the full move in this cycle, and the deferral entry moved to Alternatives as rejected.
+
+**L6** (2026-12-08, correction): T7 is dropped and S3 lost its `doctor` half. A deprecated spelling is a
+property of the call site, and `doctor` reads configuration and manifests, never the files a CI runs —
+ADR-0006 rule 3 refuses CI parsing outright. The config deprecation table is keyed by configuration
+spellings, so reusing it would report a configuration problem that does not exist. Shipping a `doctor`
+row would have meant either crossing rule 3 or inventing a table of "spellings you use". The schedule
+reaches the reader through the stderr warning, the reference table (S5) and the `BREAKING CHANGE`
+footer (S6).

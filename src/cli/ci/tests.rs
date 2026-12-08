@@ -128,7 +128,10 @@ fn the_summary_block_is_a_heading_and_one_bullet_per_field() {
         ],
     );
 
-    assert_eq!(block, "### cutver release bump\n\n- released: `true`\n- tag: `v1.3.0`\n");
+    assert_eq!(
+        block,
+        "### cutver release bump\n\n- released: `true`\n- tag: `v1.3.0`\n"
+    );
 }
 
 /// S3: a value carrying a backtick cannot close its own span, and one carrying a newline cannot open

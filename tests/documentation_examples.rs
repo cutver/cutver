@@ -13,10 +13,19 @@
 //! What this cannot check is whether the prose around an example is still true, and it does not try.
 //! Narrative pages stay a review obligation, and the contract says so instead of pretending.
 //!
+//! The deprecated-spelling half is a third test. A transcript may not spell a verb the 2.0.0 tree moved
+//! under a noun, because two things hide it: the argv shim still accepts the old spelling, and
+//! `Commands::External` accepts any unknown first word, so parsing alone never catches a stale example.
+//! The registry the shim reads is the only place that knows a spelling moved, so the guard reads that
+//! rather than keeping a second list that could disagree with it.
+//!
+//! A known limit, recorded rather than implied: `fenced_commands` collects a line that **begins** with
+//! `cutver`, so a `$ cutver …` prompt line is outside both checks.
+//!
 //! Covers S7 and S10.
 
 use clap::Parser;
-use cutver::cli::args::Cli;
+use cutver::cli::args::{Cli, MOVED};
 use std::path::{Path, PathBuf};
 
 /// Where prose is shipped: the entry point and every documented page.
@@ -175,6 +184,69 @@ fn every_fenced_transcript_parses() {
         broken.is_empty(),
         "a reader pastes these lines into a shell, so they must parse against the binary. Either fix \
          the example or, if it is a syntax diagram, move it to a `{SYNTAX}` fence: {broken:#?}"
+    );
+}
+
+/// Why a fenced line is stale: it spells a verb the 2.0.0 tree moved under a noun.
+///
+/// `None` when the line names no moved verb, which is every canonical transcript.
+fn deprecated_spelling(example: &Fenced) -> Option<String> {
+    let tokens = arguments(&example.text);
+    // `tokens[0]` is the program name, so the verb is the token after it.
+    let first = tokens.get(1)?;
+    let moved = MOVED.iter().find(|moved| moved.verb == first.as_str())?;
+    Some(format!(
+        "{}:{} `{}` — spells `{}`; write `{}`",
+        example.file, example.line, example.text, moved.verb, moved.replacement
+    ))
+}
+
+fn fenced(text: &str) -> Fenced {
+    Fenced {
+        file: "README.md".to_string(),
+        line: 1,
+        tag: "bash".to_string(),
+        text: text.to_string(),
+    }
+}
+
+/// The guard fires on a spelling the parser accepts, which is the reason it exists.
+///
+/// A test that only ever ran over an already-migrated tree would be a guard nobody has seen work. This
+/// one hands it the exact line the shim exists to accept and asserts both halves: the line **parses**,
+/// and it is still reported.
+#[test]
+fn a_stale_transcript_is_caught_though_it_still_parses() {
+    let stale = fenced("cutver bump patch");
+    assert!(
+        parses(&arguments(&stale.text)).is_ok(),
+        "the premise of this guard: a 1.x spelling parses, because `Commands::External` accepts any \
+         unknown first word. If this ever stops parsing, the guard is redundant and should say so."
+    );
+    let reported = deprecated_spelling(&stale).expect("a moved verb is reported");
+    assert!(
+        reported.contains("release bump"),
+        "the report names the replacement so it is actionable: {reported}"
+    );
+    assert!(deprecated_spelling(&fenced("cutver release bump patch")).is_none());
+    assert!(deprecated_spelling(&fenced("cutver gate attest ci --json")).is_none());
+    assert!(deprecated_spelling(&fenced("cutver doctor")).is_none());
+}
+
+#[test]
+fn a_transcript_does_not_spell_a_verb_that_moved() {
+    let stale: Vec<String> = fenced_commands()
+        .iter()
+        .filter(|example| TRANSCRIPT.contains(&example.tag.as_str()))
+        .filter_map(deprecated_spelling)
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "a reader pastes these lines into a shell, and these spell a verb the 2.0.0 tree moved under \
+         a noun. `every_fenced_transcript_parses` cannot catch them: `Commands::External` accepts any \
+         unknown first word, so a stale `cutver bump` parses as an external subcommand and the suite \
+         stays green. The registry the shim itself reads is the only thing that knows a spelling moved, \
+         so this reads it rather than keeping a second list: {stale:#?}"
     );
 }
 

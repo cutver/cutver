@@ -14,7 +14,7 @@ pub use commands::{BumpLevel, ChangelogCommands, Channel, Cli, Commands};
 pub use config::ConfigCommands;
 pub use gate::GateCommands;
 pub use global::GlobalArgs;
-pub use normalize::normalize_args;
+pub use normalize::{MOVED, Moved, normalize_args};
 pub use plugin::{
     PluginAddArgs, PluginCommands, PluginInfoArgs, PluginRestoreArgs, PluginSearchArgs, PluginUpdateArgs,
 };

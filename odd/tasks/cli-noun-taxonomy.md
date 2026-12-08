@@ -4,6 +4,19 @@ Regroup every first-level command under a noun, move all of it in this cycle, ke
 spellings working as deprecated aliases, and declare the release as `2.0.0`.
 Authority: `docs/adr/0008-group-the-command-surface-by-noun.md` (accepted 2026-12-08).
 
+## Skills to load before work
+
+- `C:\Users\Admin\.agents\skills\rust-skills\SKILL.md` — the Rust rule index for this repository (268
+  rules, 26 categories, Rust 1.100 / edition 2024). Read the index, find the task in its
+  task-to-categories table, then open `rules/<id>.md` for every rule that bears on the code in front of
+  you. Report a finding by rule id, and either apply it or skip it for a stated reason.
+
+It does not replace `CONTRACT.md`, which stays the authority on error shape, file order, atomic writes
+and the three line budgets; where the two overlap the stricter one wins, and where they agree, cite
+neither twice. Four places this repository already complies, so a reviewer should not "fix" them:
+`thiserror` for error types, no `unwrap()`/`expect()` outside tests, error messages starting lowercase,
+and `pub use` re-exporting items one by one rather than by glob.
+
 ## Specs
 
 **S1 — The rule.** First level is a noun (the domain acted on); second level is a verb (the action).
@@ -100,3 +113,13 @@ spellings, so reusing it would report a configuration problem that does not exis
 row would have meant either crossing rule 3 or inventing a table of "spellings you use". The schedule
 reaches the reader through the stderr warning, the reference table (S5) and the `BREAKING CHANGE`
 footer (S6).
+
+**L7** (2026-12-08, working agreement): Rust written or reviewed from here on follows
+`C:\Users\Admin\.agents\skills\rust-skills\SKILL.md`, and the section above is how it reaches a worker.
+The pack and `CONTRACT.md` agree on the precepts that matter most in this tree — `thiserror`, no
+`unwrap`/`expect` outside tests, lowercase error messages, re-exports one item at a time — so the
+agreement adds review vocabulary rather than a second style. Two places it will bite if applied
+mechanically: `perf-iter-over-index` wants iterators over index loops, and `command_index` in
+`src/cli/args/normalize.rs` indexes on purpose because it has to skip a flag's value; and
+`api-non-exhaustive` cannot apply to the clap `Commands` enum without fighting the derive. Both are
+skips with a reason, not defections.

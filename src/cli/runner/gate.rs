@@ -22,6 +22,8 @@ use crate::warnings::WarningSink;
 use super::dispatch::print_error;
 use super::loading::load_config_with_path;
 
+mod attest;
+
 /// The next-steps block `add` and `remove` print, verbatim.
 ///
 /// Channel-neutral on purpose: the two steps, the order that makes them work, what `cutver` refuses to
@@ -69,6 +71,26 @@ pub fn run_gate(
             json,
         ),
         GateCommands::List { commit, json } => list(warnings, root, config_override, commit, json),
+        // `attest` writes no `[gates]` key; it records the verdict the other three answer about, which is
+        // why it reports through its own module instead of the edit path above.
+        GateCommands::Attest {
+            gate,
+            commit,
+            conclusion,
+            run,
+            json,
+        } => attest::run(
+            warnings,
+            root,
+            config_override,
+            attest::Request {
+                gate,
+                commit,
+                conclusion: conclusion.into(),
+                run,
+                json,
+            },
+        ),
     }
 }
 

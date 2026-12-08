@@ -1,9 +1,12 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
+use super::config::ConfigCommands;
 use super::gate::GateCommands;
 use super::global::GlobalArgs;
 use super::plugin::PluginCommands;
+use super::release::ReleaseCommands;
+use super::repo::RepoCommands;
 
 /// Cut a release. Bump SemVer. Every project, every language.
 #[derive(Parser, Debug)]
@@ -18,120 +21,22 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
-    /// Initialize a new cutver.toml configuration by discovering project manifests
-    Init {
-        /// Update an existing cutver.toml with newly discovered manifests without overwriting settings
-        #[arg(short, long)]
-        update: bool,
-        /// Overwrite existing configuration file if present
-        #[arg(short, long)]
-        force: bool,
-        /// Target directory to inspect and initialize (defaults to current directory)
-        #[arg(short, long, value_name = "DIR")]
-        path: Option<PathBuf>,
-        /// Skip scaffolding the default MiniJinja release template
-        #[arg(long, visible_alias = "nt")]
-        no_template: bool,
-        /// Print the plan this run would carry out — the manifests it found and the files it would
-        /// create or append to — and write nothing
-        #[arg(long)]
-        dry_run: bool,
-        /// Print what this run found and wrote as one JSON object on stdout instead of the summary: every manifest discovered with its path, whether it is the root one and its kind, the primary source of truth, and each file written. An `--update` that adds nothing reports the same keys with nothing written
-        #[arg(long)]
-        json: bool,
+    /// Cut, plan or publish a release: the verb is the second word
+    Release {
+        #[command(subcommand)]
+        command: ReleaseCommands,
     },
-    /// Synchronize versions across manifests, run preflight checks, update changelog, and create a Git commit and tag
-    Bump {
-        /// SemVer level to increment
-        #[arg(value_enum, default_value = "auto")]
-        level: BumpLevel,
-        /// Publish the version the level cuts on this channel: `alpha`, `beta` and `rc` append the channel and start its counter (`1.3.0` becomes `1.3.0-alpha.1`), and `stable` is the release itself. The bare word "channel" always means this ladder, never the CI output channel or the gate channel
-        #[arg(long, value_enum, value_name = "CHANNEL")]
-        channel: Option<Channel>,
-        /// Simulate the release pipeline without modifying files or creating Git commits/tags
-        #[arg(long)]
-        dry_run: bool,
-        /// Skip named preflight verification steps (repeatable)
-        #[arg(long, value_name = "STEP")]
-        skip_preflight: Vec<String>,
-        /// Initial release without incrementing version strings in manifests (Gradle versionCode still increments)
-        #[arg(long = "first-release", visible_alias = "fr")]
-        first_release: bool,
-        /// Create the release commit and push the branch, then stop: the tag, its pushes, `[publish] commands` and the post-release plugins wait for `cutver publish`
-        #[arg(long)]
-        defer_publish: bool,
-        /// Print the release result as a single JSON object on stdout instead of the plan tree. The object is the last line cutver writes to stdout; `[preflight]` steps and git subprocesses may print above it — use `--report` when a machine must read the object alone
-        #[arg(long)]
-        json: bool,
-        /// Write the release result to this file as one JSON line, atomically, and nothing else. Applies to real and `--dry-run` runs alike, and is independent of `--json`
-        #[arg(long, value_name = "PATH")]
-        report: Option<PathBuf>,
+    /// Initialize a project's configuration: the verb is the second word
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommands,
     },
-    /// Compute the release the workspace is about to cut and print it without changing anything
-    Plan {
-        /// SemVer level to increment
-        #[arg(value_enum, default_value = "auto")]
-        level: BumpLevel,
-        /// Report the version the run would cut on this channel: `alpha`, `beta` and `rc` append the channel and start its counter (`1.3.0` becomes `1.3.0-alpha.1`), and `stable` is the release itself. A plan computes it and writes nothing, exactly like a plan on the ladder without the flag
-        #[arg(long, value_enum, value_name = "CHANNEL")]
-        channel: Option<Channel>,
-        /// Print the plan as one JSON object on stdout instead of the plan tree
-        #[arg(long)]
-        json: bool,
-        /// Skip named preflight verification steps (repeatable). A skipped step is reported as skipped and never run
-        #[arg(long, value_name = "STEP")]
-        skip_preflight: Vec<String>,
-        /// Plan the initial release, which tags the version the manifests already declare
-        #[arg(long = "first-release", visible_alias = "fr")]
-        first_release: bool,
+    /// Reach outside the workspace, into the remote or the browser: the verb is the second word
+    Repo {
+        #[command(subcommand)]
+        command: RepoCommands,
     },
-    /// Publish a release `bump --defer-publish` prepared: create the tag, push it, move the floating major tag, and run `[publish] commands`
-    Publish {
-        /// Release tag to publish; it must match the version the manifests declare at HEAD
-        #[arg(long, value_name = "TAG")]
-        tag: String,
-        /// Release commit the caller verified; it must be HEAD
-        #[arg(long, value_name = "SHA")]
-        commit: Option<String>,
-        /// Release notes for the `on_post_release` plugins. The clean-tree check exempts this
-        /// file: it is an input to the command, not a change in the tree. Pass `-` to read the
-        /// notes from standard input, which declares no input at all
-        #[arg(long, value_name = "PATH")]
-        notes_file: Option<PathBuf>,
-        /// Refuse to publish unless this gate has an attestation for the commit being published
-        /// (repeatable). The attestation directory is exempt from the clean-tree check, exactly
-        /// like `--notes-file`
-        #[arg(long, value_name = "NAME")]
-        require_gate: Vec<String>,
-        /// Validate and print the plan without creating a tag, pushing anything or running a command
-        #[arg(long)]
-        dry_run: bool,
-        /// Continue a release an earlier `cutver publish` left unfinished, driven by repository evidence instead of a run record: steps that are harmless to repeat are repeated, and anything the evidence contradicts is refused. Requires `--commit`, and a `[publish] commands` entry runs only when `publish-<i>` (its 1-based position) is attested with conclusion `success` for that commit
-        #[arg(long)]
-        resume: bool,
-        /// Print the closing phase as one JSON object on stdout instead of the plan tree: the tag published, the commit, the refs pushed, whether the floating major tag moved, each `[publish] commands` result with its exit code, and which `on_post_release` plugins ran. A `--dry-run` reports the same keys with the values of a run that published nothing
-        #[arg(long)]
-        json: bool,
-    },
-    /// Record a gate's verdict for a commit, so `publish --require-gate` can read it
-    Attest {
-        /// Gate this attestation covers; it becomes the file name in `[gates] dir`
-        #[arg(value_name = "GATE")]
-        gate: String,
-        /// The commit the gate verified, as the full sha `git rev-parse HEAD` prints
-        #[arg(long, value_name = "SHA")]
-        commit: String,
-        /// The verdict the gate reached
-        #[arg(long, value_enum)]
-        conclusion: Conclusion,
-        /// The run that produced the verdict, recorded with it and reported by `cutver plan`
-        #[arg(long, value_name = "URL")]
-        run: Option<String>,
-        /// Print the record this run wrote as one JSON object on stdout instead of the one line: the gate, the commit, the conclusion, the day it was recorded, the run when the gate names one, and the path of the file it landed in. A gate that names no run reports `run` as `null`, so an adapter parses one shape
-        #[arg(long)]
-        json: bool,
-    },
-    /// Edit `[gates] require` in `cutver.toml`: declare a gate, drop one, or read the declaration
+    /// Edit `[gates] require` and record a verdict: `add`, `remove`, `list` and `attest`
     Gate {
         #[command(subcommand)]
         command: GateCommands,
@@ -152,18 +57,6 @@ pub enum Commands {
     Changelog {
         #[command(subcommand)]
         command: ChangelogCommands,
-    },
-    /// Open repository releases, tags, or comparisons in the browser
-    Open {
-        /// Optional target release version, compare range (e.g. '0.9.1', 'v1.0.0...v1.1.0', or 'compare')
-        #[arg(value_name = "TARGET")]
-        target: Option<String>,
-        /// Print the resolved URL to stdout instead of launching a browser
-        #[arg(long, visible_alias = "dry-run")]
-        print_url: bool,
-        /// Explicit browser or command to launch
-        #[arg(long, value_name = "BROWSER")]
-        browser: Option<String>,
     },
     /// Manage installed plugins
     #[command(hide = !cfg!(feature = "plugins"))]
@@ -323,14 +216,15 @@ mod verbose_flag {
     fn accepted() -> Vec<Vec<&'static str>> {
         vec![
             vec!["cutver", "doctor", "--verbose"],
-            vec!["cutver", "--verbose", "plan"],
-            vec!["cutver", "bump", "patch", "--verbose"],
+            vec!["cutver", "--verbose", "release", "plan"],
+            vec!["cutver", "release", "bump", "patch", "--verbose"],
             vec!["cutver", "changelog", "latest", "--verbose"],
             vec!["cutver", "plugin", "list", "--verbose"],
             vec![
                 "cutver",
-                "attest",
                 "gate",
+                "attest",
+                "ci",
                 "--commit",
                 "abc",
                 "--conclusion",

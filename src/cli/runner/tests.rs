@@ -4,8 +4,7 @@ use crate::cli::args::{ChangelogCommands, Cli, Commands};
 use crate::config;
 use clap::Parser;
 use std::fs;
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -416,7 +415,7 @@ tests = "cargo test"
 "#,
     );
     let cargo_before = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
-    let args = Cli::try_parse_from([
+    let args = Cli::try_parse_from(crate::cli::args::normalize_args([
         "cutver",
         "-c",
         &dir.join("cutver.toml").to_string_lossy(),
@@ -425,7 +424,7 @@ tests = "cargo test"
         "--dry-run",
         "--skip-preflight",
         "tests",
-    ])
+    ]))
     .unwrap();
     assert_eq!(run(args), 0);
     assert_eq!(fs::read_to_string(dir.join("Cargo.toml")).unwrap(), cargo_before);
@@ -470,14 +469,14 @@ require_clean_tree = false
         .status()
         .unwrap();
 
-    let args = Cli::try_parse_from([
+    let args = Cli::try_parse_from(crate::cli::args::normalize_args([
         "cutver",
         "-c",
         &dir.join("cutver.toml").to_string_lossy(),
         "bump",
         "auto",
         "--dry-run",
-    ])
+    ]))
     .unwrap();
     assert_eq!(run(args), 0);
 }
@@ -741,16 +740,17 @@ fn run_init_success_and_fail_on_collision() {
     let dir = temp_dir("cutver-runner-init");
     write(&dir, "Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
 
-    let args = Cli::try_parse_from(["cutver", "init", "-p", &dir.to_string_lossy()]).unwrap();
+    let args = Cli::try_parse_from(["cutver", "config", "init", "-p", &dir.to_string_lossy()]).unwrap();
     assert_eq!(run(args), 0);
     assert!(dir.join("cutver.toml").is_file());
 
     // Second run without force should fail
-    let args_fail = Cli::try_parse_from(["cutver", "init", "-p", &dir.to_string_lossy()]).unwrap();
+    let args_fail = Cli::try_parse_from(["cutver", "config", "init", "-p", &dir.to_string_lossy()]).unwrap();
     assert_eq!(run(args_fail), 1);
 
     // Third run with force should succeed
-    let args_force = Cli::try_parse_from(["cutver", "init", "-p", &dir.to_string_lossy(), "--force"]).unwrap();
+    let args_force =
+        Cli::try_parse_from(["cutver", "config", "init", "-p", &dir.to_string_lossy(), "--force"]).unwrap();
     assert_eq!(run(args_force), 0);
 }
 

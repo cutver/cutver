@@ -7,6 +7,8 @@
 
 use clap::Subcommand;
 
+use super::commands::Conclusion;
+
 #[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
 pub enum GateCommands {
     /// Declare a gate in `[gates] require`, creating the table when the file declares none
@@ -46,6 +48,24 @@ pub enum GateCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Record a gate's verdict for a commit, so `release publish --require-gate` can read it
+    Attest {
+        /// Gate this attestation covers; it becomes the file name in `[gates] dir`
+        #[arg(value_name = "GATE")]
+        gate: String,
+        /// The commit the gate verified, as the full sha `git rev-parse HEAD` prints
+        #[arg(long, value_name = "SHA")]
+        commit: String,
+        /// The verdict the gate reached
+        #[arg(long, value_enum)]
+        conclusion: Conclusion,
+        /// The run that produced the verdict, recorded with it and reported by `release plan`
+        #[arg(long, value_name = "URL")]
+        run: Option<String>,
+        /// Print the record this run wrote as one JSON object on stdout instead of the one line: the gate, the commit, the conclusion, the day it was recorded, the run when the gate names one, and the path of the file it landed in. A gate that names no run reports `run` as `null`, so an adapter parses one shape
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 impl GateCommands {
@@ -54,7 +74,10 @@ impl GateCommands {
     /// the flag's value and never a per-action decision.
     pub fn wants_json(&self) -> bool {
         match self {
-            Self::Add { json, .. } | Self::Remove { json, .. } | Self::List { json, .. } => *json,
+            Self::Add { json, .. }
+            | Self::Remove { json, .. }
+            | Self::List { json, .. }
+            | Self::Attest { json, .. } => *json,
         }
     }
 }

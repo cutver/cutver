@@ -1,6 +1,6 @@
-# CLI Reference: Diagnostics, Changelog, Open and Plugins
+# CLI Reference: Diagnostics, Changelog, Repo and Plugins
 
-The four commands that report, read or reach outside the repository, split from the [release command
+The commands that report, read or reach outside the repository, split from the [release command
 reference](cli.md) because nine commands on one page is past the documentation ceiling and compression
 is what deletes facts. Every command supports `--help`. Exit codes and the `--ci` channel are the same
 for all of them and documented once, [there](cli.md#exit-codes).
@@ -70,10 +70,14 @@ empty commit list. The object opens with `schemaVersion` and then the release co
 
 ---
 
-### `cutver open`
+### `cutver repo`
+
+The noun that reaches outside the workspace. One verb so far, `cutver repo open`.
+
+#### `repo open`
 
 Resolves the repository remote, a release or a tag comparison to a URL and opens it in a browser, or
-prints it: `cutver open [TARGET] [--print-url] [--browser <BROWSER>]`. `TARGET` takes a version
+prints it: `cutver repo open [TARGET] [--print-url] [--browser <BROWSER>]`. `TARGET` takes a version
 (`0.9.1`), a range (`v1.0.0...v1.1.0`) or the literal `compare`, and omitting it targets the repository
 remote. `changelog open` is the same surface reached through the changelog command, listed above with
 the flags it shares.

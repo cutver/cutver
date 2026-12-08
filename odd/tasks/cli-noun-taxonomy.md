@@ -147,9 +147,13 @@ clean, the gate run once on this branch. What it does **not** prove: T10's six f
 spelling in a `Where:` or a `Fix:`, and their pins pass precisely because those strings were not
 touched — so the branch is coherent and incomplete, never half-written.
 
-Open for the next session, in order: T10 (bounded above, one work unit), then the `2.0.0` release notes,
-which wait on one maintainer decision — whether `2.0.0` carries only this taxonomy or the attestation
-signing of ADR-0009 as well — then the gate and the PR for the whole chain.
+Open for the next session, in order: T10 (bounded above, one work unit); then the `2.0.0` release notes,
+which cover this taxonomy **and** the attestation signing per L9 and are therefore written after that
+signing lands; then the signing work itself, which has an accepted ADR and no task document yet.
+
+The chain is pushed at `406aff5` and reviewed as pull request
+[#484](https://github.com/cutver/cutver/pull/484). The gate failed once, on formatting, and that is
+fixed in `406aff5`; the rest of CI runs on the remote, so shutting the laptop loses nothing here.
 
 Known debt carried out of this cycle, not fixed: the eight `cutver-*` entries in `skills-lock.json`
 record a `computedHash` for content that T5 replaced, and nothing in the repository verifies the lock

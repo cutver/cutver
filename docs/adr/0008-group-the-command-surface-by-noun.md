@@ -1,13 +1,14 @@
-# ADR-0008: Group the command surface by noun, and migrate by table instead of by rename
+# ADR-0008: Group the command surface by noun, and regroup all of it in one cycle
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-08
 **Owner**: repository maintainer
-**Review date**: 2027-12-08 (proposal; not yet committed by the maintainer)
+**Review date**: 2027-06-08
 
-**Implementation**: not started. This record is written before the attestation signing work
-(ADR-0009) adds a verb to the gate surface, because that is the change which would otherwise decide
-the question by accident.
+**Implementation**: in progress. Approved by the maintainer on 2026-12-08 with one condition: the
+regrouping is not deferred to a later major version. Every first-level verb moves in this cycle, the old
+spellings survive as deprecated aliases through one major version, and the release that carries the move
+is `2.0.0`.
 
 ## Context
 
@@ -42,113 +43,127 @@ imagined:
 
 1. **There is no free verb slot under `attest`.** `cutver attest verify --commit X --conclusion
    success` is a **valid v1.0.0 invocation** that records a gate literally named `verify`. The
-   attestation work needs exactly that slot, and taking it would silently change what that line
-   means.
+   attestation work needs exactly that slot, and taking it would silently change what that line means.
 2. **The siblings have nowhere to go but first level.** `attest sign`, `attest verify-all` and
    `attest export` would each become a first-level command — the most expensive place to add one,
    because `docs/reference/cli.md`, the `docs/reference/**` scope of `tests/cli_reference_parity.rs`
    and every adapter in a workflow all pay for it.
 
 **A first-level verb is a sink.** It has no room for a sibling, so the second capability related to it
-either steals the first level again or collides with its positional. A first-level noun has a free
-verb slot beside it, permanently, and grows without touching the surface a user types first.
+either steals the first level again or collides with its positional. A first-level noun has a free verb
+slot beside it, permanently, and grows without touching the surface a user types first.
 
-**Why not regroup everything now.** v1.0.0 is eight days old. `CONTRACT.md`'s additive rule governs
-the machine surfaces and `tests/schema_compat.rs` pins the key set of nine of them; the command tree is
-not one of those nine, but the argument is the same one level up. `cutver bump` is spelled in CI
-workflows, in `docs/reference/cli.md` and in every script that already exists. Moving it under
-`cutver release bump` breaks all of that and adds no capability. That is churn, not design.
+**What the regroup costs, measured in this tree.** `cutver <verb>` appears 2885 times in 189 files. Of
+those, 2135 live in `odd/tasks/` (54 files) and `.github/releases/` (9 files) — records of what the tool
+said in the past, which must keep saying it. The **live surface is 138 files and 750 occurrences**:
+`tests/` (34), `docs/guides` (10), `docs/internals` (7), `docs/reference` (6), `docs/integrations` (4),
+`src/cli/runner` (7), `crates/`, `.github/workflows`, `.agents/skills/*`, `examples/`, `CONTRACT.md`
+and `README.md`. `tests/documentation_examples.rs` parses every `cutver …` line inside a `bash` fence
+against the real CLI, so no transcript can be left stale.
 
 ## Decision
 
-Three rules.
+Four rules.
 
-1. **First level is a noun; second level is a verb.** The noun names the domain acted on (`gate`,
-   `release`, `changelog`, `plugin`), the verb the action (`attest`, `verify`, `list`). A new verb at
-   first level is refused. This rule does not impose a shape on the project: `changelog latest|show|
-   open` and `plugin …` already comply, and the rule only names what they do and extends it to the
-   surfaces added from here.
+1. **First level is a noun; second level is a verb.** The noun names the domain acted on, the verb the
+   action. This does not impose a shape on the project: `changelog latest|show|open` and `plugin …`
+   already comply, and `doctor` complies because it is a noun — the doctor, an idiom this ecosystem
+   shares with `brew` and `flutter` — and because it reads manifest drift, not configuration alone, so
+   `config doctor` would narrow a name that is already wider than the group it would join.
 
-2. **Adopt the target taxonomy now, as a table; execute it in a major version.** A table is a
-   decision. A rename impulse on a Tuesday is not.
+2. **All of it moves in this cycle.** The target tree, final:
 
-   | Command today | Target | When |
-   | :--- | :--- | :--- |
-   | `attest <GATE>` | `gate attest <GATE>` | next minor, as a deprecated alias |
-   | `gate add\|remove\|list` | unchanged | — |
-   | `changelog latest\|show\|open` | unchanged | — |
-   | `plugin …` | unchanged | — |
-   | `bump <level>` | `release bump <level>` | v2 |
-   | `plan` | `release plan` | v2 |
-   | `publish` | `release publish` | v2 |
-   | `init` | `config init` | v2 |
-   | `open` | `repo open` | v2 |
-   | `doctor` | undecided — see below | v2 at the earliest |
+   | Command today | Target |
+   | :--- | :--- |
+   | `bump <level>` | `release bump <level>` |
+   | `plan` | `release plan` |
+   | `publish` | `release publish` |
+   | `init` | `config init` |
+   | `open` | `repo open` |
+   | `attest <GATE>` | `gate attest <GATE>` |
+   | `gate add\|remove\|list` | unchanged |
+   | `changelog latest\|show\|open` | unchanged |
+   | `plugin …` | unchanged |
+   | `doctor` | unchanged — it is a noun |
 
-   `doctor` is the one slot this record declines to place. It is as much an idiom as a verb —
-   `brew doctor`, `flutter doctor` — and `cutver doctor` reads configuration *and* reports manifest
-   drift, so `config doctor` narrows a name that is already wider than the group it would join.
-   Deciding it badly is worse than leaving it open, and the table records that it is open.
+   `gate verify` is not in this record. ADR-0009 needs the slot and fills it when it lands; this record
+   only guarantees that the slot exists.
 
-3. **Only the gate surface moves now.** `cutver gate attest <GATE>` and `cutver gate verify <GATE>`
-   are added to the group that already exists, which breaks nothing: `gate` is a group today.
-   `cutver attest <GATE>` survives as a visible deprecated alias for one major cycle, both spellings
-   covered by `tests/cli_reference_parity.rs`, and the migration declared in
-   `tests/breaking_change_declaration.rs`. The shim is argv normalization — clap aliases rename one
-   token, and this move inserts one — so it belongs before clap parses; the crate already carries
-   `src/cli/args/normalize.rs` for that position, and reading it in full is the implementation's first
-   step rather than this record's.
+   The archive is not rewritten. `odd/tasks/` and `.github/releases/` keep the spelling of the tool they
+   were written by: a v0.20.0 release note that says `cutver bump` is a truthful record, and editing it
+   to say `cutver release bump` would falsify the history it exists to preserve.
+
+3. **The old spellings keep working, and say so.** Every moved verb stays reachable under its old name
+   through one shim in argv normalization — clap aliases rename one token, and these moves insert one,
+   so the shim belongs before clap parses (`src/cli/args/normalize.rs` holds that position today). A
+   deprecated spelling warns once on stderr and reports a row through `cutver doctor`, which is how this
+   project already surfaces an accepted-and-ignored key
+   (`crates/cutver-core/src/config/deprecations.rs`, `tests/config_deprecations.rs`). Both spellings are
+   documented and both sit under `tests/cli_reference_parity.rs`, which walks real clap commands.
+
+   Removal has a home: `3.0.0` drops the shim, and this rule is the schedule rather than a wish.
+
+4. **The release is `2.0.0`, declared.** `CONTRACT.md:181` requires a major bump and migration tooling
+   for a breaking surface, and the documented tree is what breaks. The commits that move it carry a
+   `BREAKING CHANGE:` footer naming the mapping above, `tests/breaking_change_declaration.rs` holds the
+   declaration, and `.github/releases/v2.0.0.md` names the commits the release-notes preflight looks for.
+   The migration half is a table a reader can execute — one line per moved verb — plus the deprecation
+   warnings, which make a stale invocation name its replacement instead of failing anonymously.
 
 ## Alternatives
 
 | Option | Trade-off | Verdict |
 | :--- | :--- | :--- |
-| **Null case** — keep the flat tree, add `cutver verify` at first level | Nothing to migrate | **rejected** — one more sink, and `verify` at first level is a bare verb with no domain, so the next verification (`manifests? changelog?`) has to invent a second word |
-| Regroup everything in this cycle | One consistent tree, immediately | **rejected** — breaks every workflow and script eight days after v1.0.0 and adds no capability |
-| Make `attest` a group with a default subcommand, keeping `<GATE>` positional | The most familiar spelling survives | **rejected** — clap cannot separate a positional gate name from a subcommand name, so `cutver attest verify` flips meaning silently, which is the exact failure this record exists to prevent |
-| One `release` group for everything, verbs beneath | The rule taken to its limit | **rejected** — `gate`, `changelog` and `plugin` are not phases of a release; nesting them under one would claim a lifecycle that does not exist |
-| **This record**: noun rule, migration table, gate surface only | Two spellings of `attest` for one cycle | **accepted** |
+| **Null case** — keep the flat tree, add `cutver verify` at first level | Nothing to migrate | **rejected** — one more sink, and `verify` at first level is a bare verb with no domain, so the next verification has to invent a second word |
+| Defer the regrouping to a later major, moving only `gate` | A calm cycle | **rejected by the maintainer, 2026-12-08** — a table nobody executes is the wish-with-a-citation `CONTRACT.md` names, and the tree stays half-grouped while the next verb arrives |
+| Make `attest` a group with a default subcommand, keeping `<GATE>` positional | The familiar spelling survives | **rejected** — clap cannot separate a positional gate name from a subcommand name, so `cutver attest verify` flips meaning silently, which is the exact failure this record exists to prevent |
+| Hard cut in this cycle: no aliases, `bump` errors | Zero debt, one tree | **rejected** — a release tool that breaks every downstream workflow on the day of the upgrade is the tool people pin and never move; the shim costs one file and buys the whole install base |
+| One `release` group for everything, verbs beneath | The rule taken to its limit | **rejected** — `gate`, `changelog` and `plugin` are not phases of a release; nesting them would claim a lifecycle that does not exist |
+| **This record**: noun rule, full move now, deprecated aliases until `3.0.0`, release `2.0.0` | Two documented spellings for one major version | **accepted** |
 
 ## Consequences
 
-- **Easier**: a new verb beside an existing noun costs no first-level entry, no `docs/reference/cli.md`
-  section of its own and no new adapter surface.
-- **Easier**: the collision disappears at the root. `cutver attest verify` stops being a problem
-  because it was never the destination; `cutver gate verify` has a verb where a verb belongs.
-- **Harder**: two spellings of one command for a cycle, and the deprecated one must be documented,
-  parity-tested and eventually removed rather than forgotten.
-- **Harder**: the migration table is a promise to v2. A table nobody executes is the same wish with a
-  citation that `CONTRACT.md` already warns about, so v2 either executes it or this record is revised
-  with the reason it did not.
-- **Downside**: the tree stays inconsistent until v2 — half noun-grouped, half verb-first. That is
-  visible, and it is cheaper than breaking every caller to hide it.
-- **Kept honestly**: this record adds no capability. It is a rule plus a table, and its only
-  deliverable in this cycle is two verbs inside a group that already exists.
+- **Easier**: a new verb beside an existing noun costs no first-level entry, no reference section of its
+  own and no new adapter surface. `gate attest` is the first proof, and `gate verify` is the second.
+- **Easier**: the tree teaches the model the tool already follows, so a reader who learns `gate` knows
+  where `attest` lives without reading a second page.
+- **Harder**: 750 occurrences across 138 files move in one cycle. They go in chained pull requests — the
+  CLI, then the tests, then the reference, then the guides and workflows — because a single diff of that
+  size is one nobody reviews.
+- **Harder**: two spellings are documented for one major version, and `cli_reference_parity.rs` will
+  require both. Forgetting the deprecated one is a red suite, which is the right kind of forgetting.
+- **Downside**: the shim is code that exists only to be deleted, and its deletion is a promise `3.0.0`
+  has to keep. Nothing enforces that today beyond this paragraph.
+- **Kept honestly**: the old spellings still running is what keeps this from being a flag day, and it is
+  also why the break is real — the documented surface changes, so the version does.
 
 ## Residual
 
-- Not verified: whether a published adapter invokes `cutver attest` under a name that the alias would
-  not cover. The search is part of the implementation, not of this record.
-- Not decided: `doctor`'s slot, for the reason rule 2 gives.
 - Not verified: what `src/cli/args/normalize.rs` does today, and therefore whether the shim extends it
   or replaces it. Its existence is a fact; its contents are read before it is edited.
-- Not measured: the documentation cost of one extra level per command. `docs/reference/cli.md` is
-  edited and the ceiling is checked by the suite, not estimated here.
+- Not measured: the diff size per chained pull request. The counts in Context are of occurrences, not of
+  changed lines, and the first slice will report its own.
+- Not decided here: whether `3.0.0` removes the shim in one step or deprecates it again. That is a
+  decision for whoever cuts it, and this record only names the version.
+- Not verified: that every deprecated spelling can be normalized before clap parses. A flag whose value
+  happens to equal an old verb name is the case to look for, and the shim's tests must include it.
 
 ## Reopen condition
 
-Reopens with evidence that the alias costs more than the migration saves — an adapter that cannot be
-covered by the shim, or a reference page that cannot state one command in two spellings — or with a
-maintainer decision that the v2 regrouping is not worth doing. It does not reopen on the observation
-that the tree is currently inconsistent, which is recorded above and is the price this record chose to
-pay.
+Reopens with evidence that the shim cannot cover a moved verb — a spelling whose normalization changes
+the meaning of a valid invocation — or with a maintainer decision that `3.0.0` should keep the aliases
+rather than drop them. It does not reopen on the observation that two spellings are more work than one,
+which is recorded above as the price this record chose.
 
 ## Traceability
 
 - Raised by: ADR-0009, whose verbs have no slot under `attest`.
-- Boundary: [`CONTRACT.md`](../../CONTRACT.md) — the additive-growth rule for machine surfaces, applied
-  one level up to the command tree.
-- Evidence: `src/cli/args/commands.rs` (the tree and the positional), `src/cli/args/gate.rs` (gate
-  names and `wants_json`), `tests/cli_reference_parity.rs` (the `docs/reference/**` scope),
-  `tests/schema_compat.rs` (nine pinned surfaces), `tests/breaking_change_declaration.rs`.
+- Approved by: the maintainer on 2026-12-08, conditioned on executing the full move in this cycle rather
+  than deferring it.
+- Boundary: [`CONTRACT.md`](../../CONTRACT.md) — the major-bump rule for a breaking surface, and the
+  deprecation table this record reuses.
+- Evidence: `src/cli/args/commands.rs` (the tree and the positional), `src/cli/args/gate.rs` (gate names
+  and `wants_json`), `tests/cli_reference_parity.rs` (the `docs/reference/**` scope),
+  `tests/documentation_examples.rs` (transcripts are parsed), `tests/schema_compat.rs` (nine pinned
+  surfaces), `tests/breaking_change_declaration.rs`.
 - Related: ADR-0006 rule 2 — `cutver gate add|remove|list`, the group this record extends.

@@ -279,7 +279,7 @@ fn a_required_gate_without_an_attestation_refuses_naming_gate_and_commit() {
     assert_eq!(message.matches("  Where: ").count(), 1, "one Where clause: {message}");
     assert_eq!(message.matches("  Fix: ").count(), 1, "one Fix clause: {message}");
     assert!(
-        message.contains("`cutver publish` gate verification, after validation and before the tag"),
+        message.contains("`cutver release publish` gate verification, after validation and before the tag"),
         "the Where clause names the site the check ran at: {message}"
     );
     assert_nothing_happened(fixture, &remote, &head, &status_before);

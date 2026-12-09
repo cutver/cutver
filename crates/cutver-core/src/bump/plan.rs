@@ -194,8 +194,8 @@ fn reject_plugin_dependencies(config: &Config) -> Result<(), Error> {
     };
     Err(Error::PlanNeedsPlugin {
         what: what.to_string(),
-        fix: "run `cutver bump --dry-run` to rehearse a plugin-driven release, or move the surface \
-              this configuration names onto a built-in kind so `cutver plan` can compute it without \
+        fix: "run `cutver release bump --dry-run` to rehearse a plugin-driven release, or move the surface \
+              this configuration names onto a built-in kind so `cutver release plan` can compute it without \
               dispatching a plugin."
             .to_string(),
     })

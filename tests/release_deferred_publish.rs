@@ -608,7 +608,7 @@ fn publish_refuses_a_commit_that_is_not_head() {
         "the mismatch must be actionable: {text}"
     );
     assert!(
-        text.contains("a plain `cutver publish` with no `--commit` publishes the current HEAD")
+        text.contains("a plain `cutver release publish` with no `--commit` publishes the current HEAD")
             && text.contains("`--resume` requires `--commit`"),
         "the fix must be true on both paths, so it says what dropping `--commit` would publish and \
          what a resume needs: {text}"
@@ -1521,7 +1521,7 @@ fn a_resume_refuses_a_tag_that_points_at_another_commit() {
     assert_eq!(stderr.matches("  Where: ").count(), 1, "one Where clause:\n{stderr}");
     assert_eq!(stderr.matches("  Fix: ").count(), 1, "one Fix clause:\n{stderr}");
     assert!(
-        stderr.contains("`cutver publish --resume` preconditions"),
+        stderr.contains("`cutver release publish --resume` preconditions"),
         "the Where clause names the resume preconditions:\n{stderr}"
     );
     for expected in ["v1.3.0", "points at", &earlier, &head, "--resume"] {
@@ -1896,7 +1896,7 @@ fn a_resume_dispatches_no_post_release_plugin_but_a_plain_publish_does() {
     assert!(
         stdout.contains(
             "`on_post_release` not dispatched: `release` left alone, because a plugin may already \
-             have run in the attempt this resume continues (`cutver publish` without `--resume` \
+             have run in the attempt this resume continues (`cutver release publish` without `--resume` \
              dispatches it)"
         ),
         "the rendered Resume line must stay byte-identical now that the names come from \

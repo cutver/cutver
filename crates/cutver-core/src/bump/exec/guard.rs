@@ -93,7 +93,7 @@ pub(crate) fn verify_gates(config: &Config, requested: &[GateName], commit: &str
 }
 
 /// The `Where:` clause both required-gate refusals name: one decision, observed two ways.
-const GATE_SITE: &str = "`cutver publish` gate verification, after validation and before the tag, the \
+const GATE_SITE: &str = "`cutver release publish` gate verification, after validation and before the tag, the \
                          pushes and the publish commands";
 
 /// The refusal for a required gate with no attestation covering `commit`.
@@ -109,7 +109,7 @@ fn missing_gate(config: &Config, gate: &GateName, commit: &str, recorded: Option
     )
     .with_site(format!("{GATE_SITE}\n  {note}"))
     .with_fix(format!(
-        "record the verdict for this commit on the machine that verified it (`cutver attest {gate} \
+        "record the verdict for this commit on the machine that verified it (`cutver gate attest {gate} \
          --commit {commit} --conclusion success`), or, if this release does not depend on that gate, \
          drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and \
          the configuration are two sources, and dropping only the flag leaves a configured gate \
@@ -137,7 +137,7 @@ fn failed_gate(config: &Config, gate: &GateName, commit: &str, attested: &Attest
     .with_site(GATE_SITE)
     .with_fix(format!(
         "the gate itself recorded a failure, so publishing would ship a release that did not pass it. \
-         Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} \
+         Fix what the gate reported and record the passing verdict for this commit (`cutver gate attest {gate} \
          --commit {commit} --conclusion success`), or, if this release does not depend on that gate, \
          drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and \
          the configuration are two sources, and dropping only the flag leaves a configured gate \

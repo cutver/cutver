@@ -70,7 +70,7 @@ pub fn run_publish(config: &config::Config, request: PublishRequest, json: bool)
 #[derive(Debug, Error)]
 enum NotesInput {
     #[error(
-        "`--notes-file` names a directory, not a notes file: '{path}'\n  Where: `cutver publish`, before the clean-tree check and before the tag, the pushes and the publish commands\n  Fix: pass the release-notes file itself (`--notes-file RELEASE_NOTES.md`), or `--notes-file -` to read the notes from standard input. A directory is exempt from the clean-tree check as an input, so accepting it would hide the work inside it. Nothing was tagged, pushed or executed."
+        "`--notes-file` names a directory, not a notes file: '{path}'\n  Where: `cutver release publish`, before the clean-tree check and before the tag, the pushes and the publish commands\n  Fix: pass the release-notes file itself (`--notes-file RELEASE_NOTES.md`), or `--notes-file -` to read the notes from standard input. A directory is exempt from the clean-tree check as an input, so accepting it would hide the work inside it. Nothing was tagged, pushed or executed."
     )]
     Directory { path: String },
 }
@@ -158,7 +158,7 @@ fn left_alone_line(left_alone: &[String]) -> String {
     names.sort();
     let named: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
     format!(
-        "`{event}` not dispatched: {} left alone, because a plugin may already have run in the attempt this resume continues (`cutver publish` without `--resume` dispatches it)",
+        "`{event}` not dispatched: {} left alone, because a plugin may already have run in the attempt this resume continues (`cutver release publish` without `--resume` dispatches it)",
         named.join(", ")
     )
 }

@@ -273,7 +273,7 @@ fn a_plugin_driven_configuration_is_refused_instead_of_dispatched() {
 
     let text = err.to_string();
     assert!(text.contains("strategy = \"plugin\""), "{text}");
-    assert!(text.contains("cutver bump --dry-run"), "{text}");
+    assert!(text.contains("cutver release bump --dry-run"), "{text}");
 }
 
 /// T6 and ADR-0005's decision: a prerelease publishes exactly its own version, so the floating major

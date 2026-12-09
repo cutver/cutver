@@ -30,7 +30,7 @@ impl fmt::Display for Step {
 #[derive(Debug, Error)]
 pub enum Error {
     #[error(
-        "preflight step '{name}' ({command}) failed with status {status}.\n  The release was aborted safely before modifying any files or creating commits.\n  To bypass this step if non-critical, run:\n    cutver bump auto --skip-preflight {name}"
+        "preflight step '{name}' ({command}) failed with status {status}.\n  The release was aborted safely before modifying any files or creating commits.\n  To bypass this step if non-critical, run:\n    cutver release bump auto --skip-preflight {name}"
     )]
     StepFailed {
         name: String,

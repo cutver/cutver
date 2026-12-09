@@ -84,7 +84,7 @@ fn a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged()
         "the message carries the diagnosis: {message}"
     );
     assert!(
-        message.contains("cutver init"),
+        message.contains("cutver config init"),
         "the message keeps the remedy the human path prints: {message}"
     );
 

@@ -86,7 +86,7 @@ replacement.
 | T7 | ~~The `doctor` row for a deprecated spelling~~ | S3 | dropped | — |
 | T8 | The hints the binary prints: `doctor`'s "or run", the plan tree's `deferred:` line, the CI step-summary headings, the gate and init next steps, and the three doc lines that quote them | S4 | worker | `07e5c7a` |
 | T9 | A `bash` fence may not spell a moved verb, because the shim accepts it and `External` parses it | S7 | parent | `a6f73b6` |
-| T10 | The `Where:`/`Fix:` remediation text in the engine — the strings a user reads and copies when a release is refused | S4 | worker | pending |
+| T10 | The `Where:`/`Fix:` remediation text in the engine — the strings a user reads and copies when a release is refused | S4 | parent | 81de931 |
 
 T10 is bounded on purpose. A bounded grep of `src/cli` and `crates/cutver-core/src` finds two classes of
 `cutver <old>` in the engine, and only one reaches a user:
@@ -167,3 +167,30 @@ Consequence for this record: `2.0.0` is one release carrying two changes — the
 the attestation signing of ADR-0009 — so T6's notes are written once, after the signing lands, and must
 name both. It also means the PR opened for this chain is the taxonomy slice and not the release: a
 release whose notes describe work that does not exist yet is the kind of claim this repository refuses.
+
+**L10** (2026-12-08, evidence): T10 landed on `fix/engine-remediation-spelling` — 53 printed strings
+across ten source files now spell the new tree, and the 14 assertion sites that pin them (**eight**
+files) moved in the same change. Test-first, as with every other task here: the pins were rewritten
+first and five of them reddened against the unchanged engine before any producer string moved.
+
+Two files the task body above does not list are in the change —
+`crates/cutver-core/src/config/gates/store.rs` (`cutver attest` in two `Where:` clauses) and
+`crates/cutver-core/src/preflight.rs` (`cutver bump auto --skip-preflight` in a `Fix:`) — because S4's
+unit is the string a reader meets, and both are printed to stderr. The enumeration in that paragraph was
+written from a grep that stopped at six files; the class it describes is what governed, not the list.
+What stayed outside, also by that line: the `//!`/`///` comments (never printed),
+`docs/reference/cli-groups.md`'s deprecated-side column (S5 requires it there), and
+`tests/documentation_examples.rs`'s stale-fence case, which keeps `cutver bump patch` on purpose because
+rejecting it is what the new check exists to prove.
+
+Known debt carried out of T10, not fixed: 68 developer-facing strings in `tests/` and in the crates'
+`tests.rs` modules still spell the 1.x tree — `.expect("failed to execute cutver bump")`,
+`assert_surface` labels, `e2e_init`'s assertion messages. None of them is program output and no
+expectation reads them, so moving them changes nothing a user meets; they are a mechanical sweep for
+whoever next opens those files.
+
+One consequence of the merge worth recording rather than repairing: #484 was squashed, so the commits
+T8 and T9 cite (`07e5c7a`, `a6f73b6`) are unreachable from `main` — they resolve only in a clone that
+still holds the deleted branch's objects. The rows stay as written, because the work landed and the
+names are what held it; a reader on a fresh clone cannot resolve them, and the next record should cite
+the merge commit instead.

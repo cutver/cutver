@@ -67,11 +67,17 @@ so no stale transcript may remain. **The archive is not rewritten**: `odd/tasks/
 `docs/reference/cli.md` also lists each deprecated spelling and its replacement.
 `tests/cli_reference_parity.rs` walks real clap commands against `docs/reference/**`, so both must agree.
 
-**S6 — The release is `2.0.0` and says why.** The commits that move the tree carry a `BREAKING CHANGE:`
-footer naming the mapping in S2, `tests/breaking_change_declaration.rs` holds the declaration, and
-`.github/releases/v2.0.0.md` names the commits the release-notes preflight looks for. The migration half
-is one line per moved verb plus the deprecation warnings that make a stale invocation name its
-replacement.
+**S6 — The release is `2.0.0` and says why.** The commit that moves the tree declares the break — `4839f95`
+carries `feat(cli)!:`, which is one of the three spellings `conventional::parse` accepts — and
+`.github/releases/v2.0.0.md` names that commit's pull request, which is what `cutver doctor --check-notes`
+looks for in a breaking range. The migration half is one line per moved verb plus the deprecation warnings
+that make a stale invocation name its replacement.
+
+**Rewritten 2026-12-08 (L11):** the notes cover the taxonomy alone. The claim they were originally scoped to
+after — the attestation signing of ADR-0009 — is designed and **not implemented**: `signature` is reserved
+and inert (`crates/cutver-core/src/config/gates/store.rs:50`) and no task document exists for it. Shipping
+notes that describe it would be the claim this record refuses elsewhere, so the signing moves to its own
+release, whose number is decided when that work is planned.
 
 ## Tasks
 
@@ -82,7 +88,7 @@ replacement.
 | T3 | `docs/reference/cli.md`: canonical rows plus deprecated rows; parity green | S4, S5 | worker | pending |
 | T4 | Guides, internals, integrations, `README.md`, `CONTRACT.md` | S4 | worker | pending |
 | T5 | `.github/workflows`, `.agents/skills/*`, `examples/` | S4 | worker | pending |
-| T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table. The notes cover **both** what this record moves and the attestation signing of ADR-0009, so they are written after that work lands, not before it | S6 | parent | pending |
+| T6 | `2.0.0` declaration: `BREAKING CHANGE:` footer, `.github/releases/v2.0.0.md`, migration table. **Rewritten 2026-12-08 (L11): the notes describe the noun taxonomy alone.** The attestation signing of ADR-0009 does not ship in `2.0.0`, because it is designed and not implemented, so it moves to its own release rather than being described here before it exists | S6 | parent | pending |
 | T7 | ~~The `doctor` row for a deprecated spelling~~ | S3 | dropped | — |
 | T8 | The hints the binary prints: `doctor`'s "or run", the plan tree's `deferred:` line, the CI step-summary headings, the gate and init next steps, and the three doc lines that quote them | S4 | worker | `07e5c7a` |
 | T9 | A `bash` fence may not spell a moved verb, because the shim accepts it and `External` parses it | S7 | parent | `a6f73b6` |
@@ -194,3 +200,19 @@ T8 and T9 cite (`07e5c7a`, `a6f73b6`) are unreachable from `main` — they resol
 still holds the deleted branch's objects. The rows stay as written, because the work landed and the
 names are what held it; a reader on a fresh clone cannot resolve them, and the next record should cite
 the merge commit instead.
+
+**L11** (2026-12-08, verbatim): "Vamos con T6" — and, asked how to resolve that T6's precondition was
+unmet, the maintainer chose **"T6 acotado a lo entregado"**: "Escribo v2.0.0.md con la taxonomía y T10, y
+registro en el Log que la firma se muda a su propio release (cambia S6/L9: decisión tuya)".
+
+Consequence: S6 is rewritten to scope the notes to the taxonomy, and the two-halves-of-one-release plan in
+L9 is superseded. What did not change: L9's decision that the signing is wanted, and that its gate push
+and pull request are the maintainer's to authorize.
+
+T6 landed as `.github/releases/v2.0.0.md` (96 lines) plus this record. Its claims, each checked in the tree
+it ships with: the mapping table and the removal version `3.0.0` (`docs/reference/cli-groups.md`), the
+`warning:` line quoted verbatim from `src/cli/args/normalize.rs:36`, the flag-value and `--` exceptions
+(the shim reads the command position only), 53 remediated strings and 68 developer-facing ones left
+(L10), `gate verify` absent from `src/cli/args/commands.rs`, and `signature` inert at
+`config/gates/store.rs:50`. The date is the local day of the merge, which is the convention
+`v1.0.1.md` already follows (notes dated 2026-12-06, tag cut 2026-12-07T01:20Z).

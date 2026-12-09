@@ -2534,3 +2534,37 @@ fn the_submit_counts_open_pull_requests_before_touching_the_branch() {
          is zero and a second pull request opens for a version that already had one: {script}"
     );
 }
+
+/// A run that pushed the release tag and died before the floating major tag leaves its own tag in the
+/// way, and a plain `publish` refuses it even when it points at the release commit — the state
+/// `v1.0.1` was abandoned in, with the branch and tag published, `v1` still on `1.0.0`, and every
+/// re-dispatch refusing on the tag. The step decides from the remote tag's commit, never from an
+/// error string, and resumes in the same invocation.
+#[test]
+fn the_publish_step_resumes_when_the_release_tag_already_points_at_the_release_commit() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let step = workflow
+        .split("- name: Publish the release")
+        .nth(1)
+        .expect("the publish job has a step named `Publish the release`");
+    let step = step.split("- name: ").next().unwrap_or(step);
+
+    assert!(
+        step.contains(r#"refs/tags/${{ needs.version.outputs.tag }}^{}"#),
+        "the step asks the remote what the release tag points at, peeled to its commit: {step}"
+    );
+    assert!(
+        step.contains("--resume") && step.contains("$resume"),
+        "and resumes when that commit is the release commit, because a plain publish refuses a tag \
+         that already exists: {step}"
+    );
+    assert!(
+        step.contains("--notes-file - $resume"),
+        "one invocation for both paths, with the flag appended, so they cannot drift and an empty \
+         `$resume` contributes no argument: {step}"
+    );
+    assert!(
+        step.contains("--notes-file -"),
+        "the notes still arrive on stdin, the property #306 pins: {step}"
+    );
+}

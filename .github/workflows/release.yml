@@ -610,7 +610,20 @@ jobs:
         # `--notes-file -` reads the notes from stdin: the closing phase never names a notes path, so
         # the clean-tree guard exempts nothing and an empty stream fails closed instead of creating a
         # release with no body (#306).
-        run: cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver release publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --notes-file -
+        #
+        # `--resume` when the release tag already points at the release commit. That is the state a run
+        # leaves behind when it published the branch and the tag and died before the floating major
+        # tag: a plain `publish` then refuses its own tag even though the tag is right, and every
+        # re-dispatch dies on the same wall — how `v1.0.1` was abandoned, with `v1` still on 1.0.0. The
+        # decision reads the remote, never an error string, and a tag pointing anywhere else takes the
+        # plain path, where `publish` refuses it as it should. `$resume` is deliberately unquoted: empty
+        # contributes no argument, exactly as it must for the fresh path.
+        run: |
+          resume=""
+          if [ "$(git ls-remote --tags origin "refs/tags/${{ needs.version.outputs.tag }}^{}" | cut -f1)" = "${{ needs.version.outputs.commit }}" ]; then
+            resume=--resume
+          fi
+          cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver release publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --notes-file - $resume
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           # Declared in permissions.env, so these are the only keys the plugin sees: both the WASM

@@ -568,7 +568,7 @@ fn a_failed_plan_writes_no_output_and_no_summary() {
     let stderr = stderr_of(&out);
     let annotation = stderr.lines().next().expect("the failure is annotated");
     assert!(
-        annotation.starts_with("::error::cutver plan cannot report the notes for"),
+        annotation.starts_with("::error::cutver release plan cannot report the notes for"),
         "the annotation carries the human text: {annotation}"
     );
     assert!(

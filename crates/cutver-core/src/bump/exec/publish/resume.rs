@@ -29,7 +29,7 @@ const REMOTE: &str = "origin";
 const COMMAND_GATE_PREFIX: &str = "publish-";
 
 /// The `Where:` clause the tag and the command preconditions share.
-const RESUME_SITE: &str = "`cutver publish --resume` preconditions, before the tag, the pushes and the \
+const RESUME_SITE: &str = "`cutver release publish --resume` preconditions, before the tag, the pushes and the \
                           publish commands";
 
 /// The refusal for `cutver publish --resume` without `--commit` (D5).
@@ -39,11 +39,11 @@ const RESUME_SITE: &str = "`cutver publish --resume` preconditions, before the t
 pub(super) fn require_commit() -> Error {
     let verdict = PolicyVerdict::refused(
         Policy::ResumeNeedsCommit,
-        "`cutver publish --resume` requires `--commit`: a resume cannot re-identify the release it \
+        "`cutver release publish --resume` requires `--commit`: a resume cannot re-identify the release it \
          continues",
     )
     .with_site(
-        "`cutver publish --resume` preconditions, before the clean-tree check and before the tag, the \
+        "`cutver release publish --resume` preconditions, before the clean-tree check and before the tag, the \
          pushes and the publish commands",
     )
     .with_fix(
@@ -90,7 +90,7 @@ fn same_commit(tag: &str, found: &str, expected: &str, actual: String) -> Result
     let verdict = PolicyVerdict::refused(
         Policy::ResumeTag,
         format!(
-            "`cutver publish --resume` cannot continue release '{tag}': the tag points at {actual} \
+            "`cutver release publish --resume` cannot continue release '{tag}': the tag points at {actual} \
              {found}, not at the release commit {expected}"
         ),
     )
@@ -131,7 +131,7 @@ fn require_publish_commands(config: &Config, commit: &str) -> Result<(), Error> 
         let verdict = PolicyVerdict::refused(
             Policy::ResumeCommand,
             format!(
-                "`cutver publish --resume` will not repeat `[publish] commands` entry {index} \
+                "`cutver release publish --resume` will not repeat `[publish] commands` entry {index} \
                  ('{command}'): the gate channel holds no '{gate}' attestation with conclusion \
                  'success' for release commit {commit} (looked for '{path}')"
             ),
@@ -141,7 +141,7 @@ fn require_publish_commands(config: &Config, commit: &str) -> Result<(), Error> 
             "a `[publish] commands` entry is an arbitrary command, so a resume repeats it only when the \
              gate channel already records it as done for this commit, and '{gate}' names the entry's \
              1-based position in the declaration. Once that step really succeeded, record the verdict \
-             (`cutver attest {gate} --commit {commit} --conclusion success`) and re-run the resume. \
+             (`cutver gate attest {gate} --commit {commit} --conclusion success`) and re-run the resume. \
              Nothing was written, pushed or executed."
         ));
         return Err(policy::checked(

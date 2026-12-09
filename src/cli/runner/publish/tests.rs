@@ -23,7 +23,7 @@ fn a_resume_names_the_plugins_it_left_alone_in_a_stable_order() {
         "the names are sorted and backticked: {line}"
     );
     assert!(
-        line.ends_with("(`cutver publish` without `--resume` dispatches it)"),
+        line.ends_with("(`cutver release publish` without `--resume` dispatches it)"),
         "the line still says how to dispatch them: {line}"
     );
 }

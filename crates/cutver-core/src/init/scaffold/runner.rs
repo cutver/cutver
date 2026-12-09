@@ -19,11 +19,11 @@ use crate::warnings::WarningSink;
 #[derive(Debug, Error)]
 pub enum InitError {
     #[error(
-        "cutver.toml already exists at '{path}'.\n  To discover and add new manifests without overwriting existing settings:\n    cutver init --update\n  To overwrite the existing configuration:\n    cutver init --force"
+        "cutver.toml already exists at '{path}'.\n  To discover and add new manifests without overwriting existing settings:\n    cutver config init --update\n  To overwrite the existing configuration:\n    cutver config init --force"
     )]
     AlreadyExists { path: String },
 
-    #[error("cannot update: '{path}' does not exist.\n  Run 'cutver init' to generate a new configuration.")]
+    #[error("cannot update: '{path}' does not exist.\n  Run 'cutver config init' to generate a new configuration.")]
     NotFoundForUpdate { path: String },
 
     #[error("failed to read existing '{path}': {source}")]

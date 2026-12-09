@@ -137,7 +137,7 @@ pub(super) fn resolve_next_version(
         let Some(plugin_manager) = plugin_manager else {
             return Err(Error::PlanNeedsPlugin {
                 what: "the next version comes from a plugin (`[version] strategy = \"plugin\"`)".to_string(),
-                fix: "run `cutver bump --dry-run` to rehearse a plugin-driven release.".to_string(),
+                fix: "run `cutver release bump --dry-run` to rehearse a plugin-driven release.".to_string(),
             });
         };
         let plugin_name = match &config.version.plugin {

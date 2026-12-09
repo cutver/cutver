@@ -574,7 +574,7 @@ fn a_plugin_driven_version_is_refused_instead_of_dispatched() {
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     let stderr = stderr_of(&output);
     assert!(stderr.contains("strategy = \"plugin\""), "{stderr}");
-    assert!(stderr.contains("cutver bump --dry-run"), "{stderr}");
+    assert!(stderr.contains("cutver release bump --dry-run"), "{stderr}");
     assert_eq!(local_tags(fixture), "", "nothing was tagged");
 }
 

@@ -50,7 +50,9 @@ pub enum ConfigError {
     PreflightInvalidTimeout(String),
     #[error("hooks timeout for '{0}' must be a positive integer")]
     HooksInvalidTimeout(String),
-    #[error("no cutver.toml found in '{0}' or any parent directory.\n  Get started by running:\n    cutver init")]
+    #[error(
+        "no cutver.toml found in '{0}' or any parent directory.\n  Get started by running:\n    cutver config init"
+    )]
     NotFound(String),
     #[error("no manifests declared: at least one [[manifest]] entry is required")]
     NoManifestsDeclared,

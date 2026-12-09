@@ -67,10 +67,12 @@ fn a_refused_verdict_carries_the_clauses_it_was_given() {
         "a bare refusal adds no clause it does not carry"
     );
 
-    let with_site = bare.clone().with_site("`cutver publish --resume` preconditions");
+    let with_site = bare
+        .clone()
+        .with_site("`cutver release publish --resume` preconditions");
     assert_eq!(
         with_site.abort_message(),
-        "the tag names another commit\n  Where: `cutver publish --resume` preconditions"
+        "the tag names another commit\n  Where: `cutver release publish --resume` preconditions"
     );
     assert_eq!(with_site.blocker(), "the tag names another commit");
 
@@ -81,13 +83,13 @@ fn a_refused_verdict_carries_the_clauses_it_was_given() {
             "policy": "resume-tag",
             "outcome": "refused",
             "reason": "the tag names another commit",
-            "site": "`cutver publish --resume` preconditions",
+            "site": "`cutver release publish --resume` preconditions",
             "fix": "point the tag back at the release commit"
         })
     );
     assert_eq!(
         full.abort_message(),
-        "the tag names another commit\n  Where: `cutver publish --resume` preconditions\n  Fix: point \
+        "the tag names another commit\n  Where: `cutver release publish --resume` preconditions\n  Fix: point \
          the tag back at the release commit"
     );
 }
@@ -113,7 +115,7 @@ fn the_clean_tree_verdict_reproduces_the_abort_message_and_the_blocker() {
 #[test]
 fn a_verdict_round_trips_through_its_serialized_shape() {
     let verdict = PolicyVerdict::refused(Policy::ResumeCommand, "the gate channel holds no entry")
-        .with_site("`cutver publish --resume` preconditions")
+        .with_site("`cutver release publish --resume` preconditions")
         .with_fix("record the verdict and re-run the resume");
     let text = serde_json::to_string(&verdict).expect("a verdict is serializable");
     let read: PolicyVerdict = serde_json::from_str(&text).expect("a verdict is deserializable");

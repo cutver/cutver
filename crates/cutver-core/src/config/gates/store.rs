@@ -106,11 +106,11 @@ pub struct Recorded {
 #[derive(Debug, Error)]
 pub enum AttestError {
     #[error(
-        "commit '{commit}' cannot be attested: {reason}\n  Where: `cutver attest`, before anything is written\n  Fix: pass the full commit the gate verified — the sha `git rev-parse HEAD` prints, not a tag, a branch or a short form — so the attestation can be matched against the release commit."
+        "commit '{commit}' cannot be attested: {reason}\n  Where: `cutver gate attest`, before anything is written\n  Fix: pass the full commit the gate verified — the sha `git rev-parse HEAD` prints, not a tag, a branch or a short form — so the attestation can be matched against the release commit."
     )]
     InvalidCommit { commit: String, reason: String },
     #[error(
-        "failed to write the attestation for gate '{gate}' to '{path}': {source}\n  Where: `cutver attest`, while recording the verdict\n  Fix: make '{dir}' writable and re-run. The write is atomic, so no partial attestation is left behind."
+        "failed to write the attestation for gate '{gate}' to '{path}': {source}\n  Where: `cutver gate attest`, while recording the verdict\n  Fix: make '{dir}' writable and re-run. The write is atomic, so no partial attestation is left behind."
     )]
     Write {
         gate: String,

@@ -11,7 +11,7 @@ pub enum Error {
     #[error("failed to read '{path}': {source}")]
     Read { path: String, source: io::Error },
     #[error(
-        "release notes on stdin were empty\n  Where: `cutver publish --notes-file -`, before the tag, the pushes and the publish commands\n  Fix: pipe the rendered notes into the command (`cutver changelog latest --include-header | cutver publish --tag <tag> --notes-file -`). A release published with no notes cannot be corrected by re-running, so this fails closed. Nothing was written."
+        "release notes on stdin were empty\n  Where: `cutver release publish --notes-file -`, before the tag, the pushes and the publish commands\n  Fix: pipe the rendered notes into the command (`cutver changelog latest --include-header | cutver release publish --tag <tag> --notes-file -`). A release published with no notes cannot be corrected by re-running, so this fails closed. Nothing was written."
     )]
     EmptyNotesStream,
     #[error("{0}")]
@@ -58,7 +58,7 @@ pub enum Error {
         source: Box<crate::git::Error>,
     },
     #[error(
-        "tag '{tag}' failed in the closing phase of the release at commit {commit}: {source}\n  Where: tag creation in `cutver publish`, after `cutver bump --defer-publish` already pushed commit {commit} to the remote branch\n  Fix: tag '{tag}' was not created, so no tag push, no floating tag and no publish command ran. Unlike `cutver bump`, this phase starts after the branch push, so the release commit may already be on the remote without a tag: confirm with `git ls-remote origin` before removing anything. Once the cause is fixed, re-run `cutver publish --tag {tag}`, which creates only the missing tag and repeats the remaining steps; do not re-run `cutver bump`, which would bump again."
+        "tag '{tag}' failed in the closing phase of the release at commit {commit}: {source}\n  Where: tag creation in `cutver release publish`, after `cutver release bump --defer-publish` already pushed commit {commit} to the remote branch\n  Fix: tag '{tag}' was not created, so no tag push, no floating tag and no publish command ran. Unlike `cutver release bump`, this phase starts after the branch push, so the release commit may already be on the remote without a tag: confirm with `git ls-remote origin` before removing anything. Once the cause is fixed, re-run `cutver release publish --tag {tag}`, which creates only the missing tag and repeats the remaining steps; do not re-run `cutver release bump`, which would bump again."
     )]
     TagInClosingPhase {
         tag: String,
@@ -77,19 +77,19 @@ pub enum Error {
         source: Box<crate::git::Error>,
     },
     #[error(
-        "release tag '{tag}' does not match the version the manifests declare at HEAD ('{declared}')\n  Where: `cutver publish` validation, before the tag, the pushes and the publish commands\n  Fix: publish the tag this commit declares (`cutver publish --tag {declared}`), or check out the release commit you meant to publish. Nothing was written."
+        "release tag '{tag}' does not match the version the manifests declare at HEAD ('{declared}')\n  Where: `cutver release publish` validation, before the tag, the pushes and the publish commands\n  Fix: publish the tag this commit declares (`cutver release publish --tag {declared}`), or check out the release commit you meant to publish. Nothing was written."
     )]
     PublishTagMismatch { tag: String, declared: String },
     #[error(
-        "release commit '{expected}' is not HEAD ('{actual}')\n  Where: `cutver publish` validation, before the tag, the pushes and the publish commands\n  Fix: check out the commit you meant to publish (`git checkout {expected}`) and re-run. Dropping `--commit` is not an alternative: a plain `cutver publish` with no `--commit` publishes the current HEAD, and `--resume` requires `--commit`. Nothing was written."
+        "release commit '{expected}' is not HEAD ('{actual}')\n  Where: `cutver release publish` validation, before the tag, the pushes and the publish commands\n  Fix: check out the commit you meant to publish (`git checkout {expected}`) and re-run. Dropping `--commit` is not an alternative: a plain `cutver release publish` with no `--commit` publishes the current HEAD, and `--resume` requires `--commit`. Nothing was written."
     )]
     PublishCommitMismatch { expected: String, actual: String },
     #[error(
-        "`cutver publish --resume` requires `--commit`: a resume cannot re-identify the release it continues\n  Where: `cutver publish --resume` preconditions, before the clean-tree check and before the tag, the pushes and the publish commands\n  Fix: pass the release commit an earlier run left behind (`--commit $(git rev-parse HEAD)`). Nothing persists a run record, so `--commit` is the only thing a resume can compare HEAD, the tag and the attestations against; without it the invocation would be a plain publish, which is `cutver publish --tag <tag>` with no `--resume`. Nothing was written, tagged, pushed or executed."
+        "`cutver release publish --resume` requires `--commit`: a resume cannot re-identify the release it continues\n  Where: `cutver release publish --resume` preconditions, before the clean-tree check and before the tag, the pushes and the publish commands\n  Fix: pass the release commit an earlier run left behind (`--commit $(git rev-parse HEAD)`). Nothing persists a run record, so `--commit` is the only thing a resume can compare HEAD, the tag and the attestations against; without it the invocation would be a plain publish, which is `cutver release publish --tag <tag>` with no `--resume`. Nothing was written, tagged, pushed or executed."
     )]
     ResumeNeedsCommit,
     #[error(
-        "`cutver publish --resume` cannot continue release '{tag}': the tag points at {actual} {found}, not at the release commit {expected}\n  Where: `cutver publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a tag naming another commit is a different release, so repeating a step over it would rewrite something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then point the tag back at {expected}: in this repository that is `git tag -f -a {tag} {expected}`. On a remote, the local retag is not enough, because the resume reads the remote tag too, so the remote tag has to be moved explicitly (`git push --force origin {tag}`), which rewrites a published name: do that only if this release must own it. Otherwise publish the release {actual} belongs to. Nothing was written, pushed or executed."
+        "`cutver release publish --resume` cannot continue release '{tag}': the tag points at {actual} {found}, not at the release commit {expected}\n  Where: `cutver release publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a tag naming another commit is a different release, so repeating a step over it would rewrite something this run did not do. Confirm what the remote holds (`git ls-remote origin`), then point the tag back at {expected}: in this repository that is `git tag -f -a {tag} {expected}`. On a remote, the local retag is not enough, because the resume reads the remote tag too, so the remote tag has to be moved explicitly (`git push --force origin {tag}`), which rewrites a published name: do that only if this release must own it. Otherwise publish the release {actual} belongs to. Nothing was written, pushed or executed."
     )]
     ResumeTagElsewhere {
         tag: String,
@@ -98,7 +98,7 @@ pub enum Error {
         actual: String,
     },
     #[error(
-        "`cutver publish --resume` will not repeat `[publish] commands` entry {index} ('{command}'): the gate channel holds no '{gate}' attestation with conclusion 'success' for release commit {commit} (looked for '{path}')\n  Where: `cutver publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a `[publish] commands` entry is an arbitrary command, so a resume repeats it only when the gate channel already records it as done for this commit, and '{gate}' names the entry's 1-based position in the declaration. Once that step really succeeded, record the verdict (`cutver attest {gate} --commit {commit} --conclusion success`) and re-run the resume. Nothing was written, pushed or executed."
+        "`cutver release publish --resume` will not repeat `[publish] commands` entry {index} ('{command}'): the gate channel holds no '{gate}' attestation with conclusion 'success' for release commit {commit} (looked for '{path}')\n  Where: `cutver release publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a `[publish] commands` entry is an arbitrary command, so a resume repeats it only when the gate channel already records it as done for this commit, and '{gate}' names the entry's 1-based position in the declaration. Once that step really succeeded, record the verdict (`cutver gate attest {gate} --commit {commit} --conclusion success`) and re-run the resume. Nothing was written, pushed or executed."
     )]
     ResumePublishCommandUnattested {
         index: usize,
@@ -108,7 +108,7 @@ pub enum Error {
         path: String,
     },
     #[error(
-        "declared artifact '{label}' matched {found} file(s), {required} required (glob '{glob}')\n  Where: `cutver publish` artifact verification, after validation and before the tag, the pushes and the publish commands\n  Fix: build the files the glob names before publishing, or correct the `[[artifact]]` declaration in cutver.toml. Nothing was tagged, pushed or executed."
+        "declared artifact '{label}' matched {found} file(s), {required} required (glob '{glob}')\n  Where: `cutver release publish` artifact verification, after validation and before the tag, the pushes and the publish commands\n  Fix: build the files the glob names before publishing, or correct the `[[artifact]]` declaration in cutver.toml. Nothing was tagged, pushed or executed."
     )]
     ArtifactMissing {
         label: String,
@@ -119,7 +119,7 @@ pub enum Error {
     #[error("{}", .0.text())]
     NeedUnmet(Box<UnmetNeed>),
     #[error(
-        "required gate '{gate}' has no attestation for commit {commit} in '{dir}'\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  {note}\n  Fix: record the verdict for this commit on the machine that verified it (`cutver attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Attestations are data, not trust: cutver reads the file, it cannot verify the gate ran. Nothing was tagged, pushed or executed."
+        "required gate '{gate}' has no attestation for commit {commit} in '{dir}'\n  Where: `cutver release publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  {note}\n  Fix: record the verdict for this commit on the machine that verified it (`cutver gate attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Attestations are data, not trust: cutver reads the file, it cannot verify the gate ran. Nothing was tagged, pushed or executed."
     )]
     GateMissing {
         gate: String,
@@ -128,7 +128,7 @@ pub enum Error {
         note: String,
     },
     #[error(
-        "required gate '{gate}' recorded a failure for commit {commit} ({recorded})\n  Where: `cutver publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  Fix: the gate itself recorded a failure, so publishing would ship a release that did not pass it. Fix what the gate reported and record the passing verdict for this commit (`cutver attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Nothing was tagged, pushed or executed."
+        "required gate '{gate}' recorded a failure for commit {commit} ({recorded})\n  Where: `cutver release publish` gate verification, after validation and before the tag, the pushes and the publish commands\n  Fix: the gate itself recorded a failure, so publishing would ship a release that did not pass it. Fix what the gate reported and record the passing verdict for this commit (`cutver gate attest {gate} --commit {commit} --conclusion success`), or, if this release does not depend on that gate, drop `--require-gate {gate}` and remove it from `[gates] require` in cutver.toml: the flag and the configuration are two sources, and dropping only the flag leaves a configured gate required. Nothing was tagged, pushed or executed."
     )]
     GateFailed {
         gate: String,
@@ -220,7 +220,7 @@ pub enum Error {
         elapsed_ms: u128,
     },
     #[error(
-        "publish push failed: {source}\n  Where: publish push, after commit {commit} and tag '{tag}' exist locally; the refspec that failed is named above and `git push` lists the refs that did land\n  Fix: the refs are pushed one at a time, in order (branch, release tag, floating tag), so nothing after the failed one ran. Inspect the actual remote state with `git ls-remote origin` before removing or reverting anything: a ref this run published stays published until you delete it, and a ref that existed before this run is not yours to delete. Do not re-run `cutver bump` against already-bumped files."
+        "publish push failed: {source}\n  Where: publish push, after commit {commit} and tag '{tag}' exist locally; the refspec that failed is named above and `git push` lists the refs that did land\n  Fix: the refs are pushed one at a time, in order (branch, release tag, floating tag), so nothing after the failed one ran. Inspect the actual remote state with `git ls-remote origin` before removing or reverting anything: a ref this run published stays published until you delete it, and a ref that existed before this run is not yours to delete. Do not re-run `cutver release bump` against already-bumped files."
     )]
     Push {
         commit: String,
@@ -234,7 +234,7 @@ pub enum Error {
         status: std::process::ExitStatus,
     },
     #[error(
-        "a publish command failed after release {tag} at commit {commit}: {source}\n  Where: publish commands, the last step, which run whether or not `[publish] push` is enabled\n  Fix: fix the command and re-run that command alone; do not re-run `cutver bump`, which would bump again. Whether the branch and the tag are on the remote depends on `[publish] push`, so inspect with `git ls-remote origin` before deleting anything: a ref this run published stays published until you remove it, and a pre-existing ref is not yours to delete."
+        "a publish command failed after release {tag} at commit {commit}: {source}\n  Where: publish commands, the last step, which run whether or not `[publish] push` is enabled\n  Fix: fix the command and re-run that command alone; do not re-run `cutver release bump`, which would bump again. Whether the branch and the tag are on the remote depends on `[publish] push`, so inspect with `git ls-remote origin` before deleting anything: a ref this run published stays published until you remove it, and a pre-existing ref is not yours to delete."
     )]
     PublishAfterCommit {
         commit: String,
@@ -243,7 +243,7 @@ pub enum Error {
         source: Box<Error>,
     },
     #[error(
-        "post-release plugin '{plugin}' failed after release {tag} at commit {commit}: {source}\n  Where: lifecycle hook 'on_post_release', the last step, which runs whether or not `[publish] push` is enabled\n  Fix: whether the release is published depends on `[publish] push`; inspect with `git ls-remote origin` before removing anything, because a ref this run published stays published until you delete it. Fix the plugin and dispatch `on_post_release` by hand rather than re-running `cutver bump`."
+        "post-release plugin '{plugin}' failed after release {tag} at commit {commit}: {source}\n  Where: lifecycle hook 'on_post_release', the last step, which runs whether or not `[publish] push` is enabled\n  Fix: whether the release is published depends on `[publish] push`; inspect with `git ls-remote origin` before removing anything, because a ref this run published stays published until you delete it. Fix the plugin and dispatch `on_post_release` by hand rather than re-running `cutver release bump`."
     )]
     PostReleasePlugin {
         plugin: String,
@@ -284,11 +284,11 @@ pub enum Error {
         reason: String,
     },
     #[error(
-        "cutver plan cannot compute this release: {what}\n  Where: `cutver plan`, before it reports anything; the command dispatches no plugin code at all, because its only promise is that it changes nothing. Nothing was written.\n  Fix: {fix}"
+        "cutver release plan cannot compute this release: {what}\n  Where: `cutver release plan`, before it reports anything; the command dispatches no plugin code at all, because its only promise is that it changes nothing. Nothing was written.\n  Fix: {fix}"
     )]
     PlanNeedsPlugin { what: String, fix: String },
     #[error(
-        "cutver plan cannot report the notes for '{tag}': {reason}\n  Where: rendering the entry a real bump would prepend to '{path}', before anything is written (`cutver plan` writes nothing, and it fails closed instead of printing `notes: null`)\n  Fix: give the project a renderable changelog — declare `[changelog] path` in cutver.toml, make that file readable, fix the template it names — and remove any existing '## [{tag}]' entry, which makes the prepend a no-op. Then re-run `cutver plan`."
+        "cutver release plan cannot report the notes for '{tag}': {reason}\n  Where: rendering the entry a real bump would prepend to '{path}', before anything is written (`cutver release plan` writes nothing, and it fails closed instead of printing `notes: null`)\n  Fix: give the project a renderable changelog — declare `[changelog] path` in cutver.toml, make that file readable, fix the template it names — and remove any existing '## [{tag}]' entry, which makes the prepend a no-op. Then re-run `cutver release plan`."
     )]
     PlanNotes { path: String, tag: String, reason: String },
 }

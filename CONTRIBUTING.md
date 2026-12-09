@@ -95,7 +95,7 @@ chat: a summary first, and no markdown once it leaves these files.
 Conventional Commits, `type(scope): subject`, with the types the pull-request labels also use: `feat`, `fix`,
 `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
 
-The reason is mechanical: `cutver bump auto` parses those commits. A `feat` deduces a minor bump, a `fix` or
+The reason is mechanical: `cutver release bump auto` parses those commits. A `feat` deduces a minor bump, a `fix` or
 `perf` or `refactor` a patch, and `!` or a `BREAKING CHANGE:` footer a major. The same parse groups the
 changelog entry. A commit that lies about its type ships a version number that lies with it — the release
 commit itself follows the same grammar, `chore(release): v<version> [skip ci]`, from `[git] commit_message`.
@@ -111,7 +111,7 @@ arriving from the last release candidate should learn what changed since it. `re
 file when it exists and renders the template otherwise, and the `Release notes preflight` step refuses the
 dispatch when a tag in scope has no non-blank notes file or when a breaking commit of a tag's range is named
 there neither as `#<pull request>` nor by its 7-character short hash. The tag a dispatch is about to cut is
-refused by `cutver bump` itself, before its preflight and its hooks, which is why the notes for a release are
+refused by `cutver release bump` itself, before its preflight and its hooks, which is why the notes for a release are
 committed before the dispatch rather than after it. `[release_notes] since = "v0.20.0"` in
 `cutver.toml` is the adoption floor: the four tags from there on carry a file, and anything older predates the
 convention. `cutver doctor --check-notes` runs the same check locally, and the weekly
@@ -132,7 +132,7 @@ cargo publish -p cutver        # `[publish].commands`, run for you at the tail o
 The engine must be on crates.io before the first `cutver` release that depends on it, because `cargo publish`
 strips the `path` from that dependency and resolves the declared version from the registry. That makes the
 failure late: the publish command runs after the tag and the push have landed, and a crate version cannot be
-replaced. Fix the registry state and resume — `cutver publish --resume --commit <sha>` — never re-tag, because
+replaced. Fix the registry state and resume — `cutver release publish --resume --commit <sha>` — never re-tag, because
 a tag naming a different commit is a different release.
 
 ## The pull request

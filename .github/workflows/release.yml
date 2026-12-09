@@ -13,7 +13,7 @@ on:
           - patch
           - minor
           - major
-      # The ladder `cutver bump --channel` publishes on, as a closed choice: `alpha`, `beta` and `rc`
+      # The ladder `cutver release bump --channel` publishes on, as a closed choice: `alpha`, `beta` and `rc`
       # append the channel and start its counter (`0.22.0` becomes `0.22.0-alpha.1`), and `stable`
       # publishes the version itself, which is how `0.22.0-rc.1` is promoted to `0.22.0` (ADR-0005).
       # Empty is the default and means "cut the version the level names", i.e. exactly what every
@@ -52,7 +52,7 @@ jobs:
       released: ${{ steps.cutver.outputs.released }}
       version: ${{ steps.cutver.outputs.version }}
       commit: ${{ steps.cutver.outputs.commit }}
-      # The channel the run produced, reported by `cutver bump` itself. The publish job's promotion
+      # The channel the run produced, reported by `cutver release bump` itself. The publish job's promotion
       # reads it to state the release state explicitly instead of re-deriving it from the tag.
       channel: ${{ steps.cutver.outputs.channel }}
       # The render step owns this path, so the value is a constant: the action output that used to
@@ -63,11 +63,11 @@ jobs:
       # and the draft release are created by the `publish` job below, which runs only once `build`,
       # `build-plugins`, `smoke` and `smoke-plugins` are green: a run whose smoke fails leaves no tag
       # to delete, no crate version burned and no draft to clean up (#259). That is why the bump step
-      # defers — `cutver bump --defer-publish` stops after the branch push and reports what it left
+      # defers — `cutver release bump --defer-publish` stops after the branch push and reports what it left
       # for the closing job in its own step outputs.
       #
       # The `main` ruleset requires `CI gate`, and the bump commit is created inside this job, so no
-      # check run can exist for it when `cutver bump` pushes: the push must therefore authenticate
+      # check run can exist for it when `cutver release bump` pushes: the push must therefore authenticate
       # as the release app, the ruleset's only bypass actor. The app token is therefore mandatory, not
       # opportunistic: the checkout below persists exactly that token, and a missing one now fails
       # this job at the step that mints it, before anything is written, instead of degrading into a
@@ -157,7 +157,7 @@ jobs:
       # history with a gap stops here instead of nineteen minutes later.
       #
       # The tag this dispatch is about to cut is not a tag that exists, and does not come from here: the
-      # `Release (bump only)` step below applies the same two rules to it (`cutver bump`, S9) before its
+      # `Release (bump only)` step below applies the same two rules to it (`cutver release bump`, S9) before its
       # preflight, its hooks and any write. The `--help` probe was retired once releases after `v0.22.0-rc.1`
       # shipped `--check-notes`, so this gate runs unconditionally.
       - name: Release notes preflight
@@ -184,7 +184,7 @@ jobs:
       # runs the byte-identical command it ran before the input existed, and the ladder is opt-in.
       # An empty argument would instead fail at parse time, after the release-profile build.
       #
-      # The step owns the job outputs. `cutver bump` appends `released`, `deferred`, `version`, `tag`
+      # The step owns the job outputs. `cutver release bump` appends `released`, `deferred`, `version`, `tag`
       # and `commit` to `$GITHUB_OUTPUT` itself (phase 4A of #326), so no step after this one parses a
       # report file and the release result has one owner. `--dry-run` reports `released=false`, which
       # is what keeps every downstream job skipped instead of half-run.
@@ -198,15 +198,15 @@ jobs:
           if [ -n "${{ inputs.channel }}" ]; then
             args+=(--channel "${{ inputs.channel }}")
           fi
-          cutver bump "${{ inputs.bump || 'auto' }}" "${args[@]}"
+          cutver release bump "${{ inputs.bump || 'auto' }}" "${args[@]}"
           # Fail closed. Every downstream job is gated on `released`, so an output that is missing —
           # or written with any value other than the two those `if:` conditions compare against —
           # renders `steps.cutver.outputs.released` empty and skips every gated job: a green run that
           # published nothing. That is the failure the report-file check caught before this step read
-          # the tool's own channel, and `cutver bump` always writes `true` (or `false` on
+          # the tool's own channel, and `cutver release bump` always writes `true` (or `false` on
           # `--dry-run`), so `true|false` is the whole legal set.
           if ! grep -qE '^released=(true|false)$' "$GITHUB_OUTPUT"; then
-            echo "::error::cutver bump wrote no usable 'released' step output; nothing was published."
+            echo "::error::cutver release bump wrote no usable 'released' step output; nothing was published."
             exit 1
           fi
         env:
@@ -224,7 +224,7 @@ jobs:
       # that branch, not on a line after the `fi`: as a neighbour it renders on every dispatch,
       # overwrites the committed notes and makes the preference dead.
       #
-      # An empty or whitespace-only notes file fails right here, with a line naming it: `cutver publish
+      # An empty or whitespace-only notes file fails right here, with a line naming it: `cutver release publish
       # --notes-file -` refuses an empty stream (#306), and that refusal would only arrive after the
       # bump push and every build and smoke leg, nineteen minutes into a run that then fails at its
       # last step. It fails rather than falling back because an empty file is an authoring mistake —
@@ -463,7 +463,7 @@ jobs:
           fi
           sh .github/scripts/release-smoke/run-plugins.sh "$1" "${{ needs.version.outputs.version }}"
 
-  # The gate channel, written where `cutver publish` reads it. The two verdicts say the smoke matrix
+  # The gate channel, written where `cutver release publish` reads it. The two verdicts say the smoke matrix
   # ran for the release commit, and nothing else records that: without them the guarantee lives only
   # in the `needs:` graph above, where a reordered job or a re-run of publish alone can skip it. The
   # binary that attests is the plugin-enabled linux artifact the plugins smoke already exercised, not
@@ -495,7 +495,7 @@ jobs:
           bin="$(ls "$RUNNER_TEMP"/unpacked/cutver-plugins-*/cutver)"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           for gate in smoke smoke-plugins; do
-            "$bin" attest "$gate" --commit "$COMMIT" --conclusion success --run "$run_url"
+            "$bin" gate attest "$gate" --commit "$COMMIT" --conclusion success --run "$run_url"
           done
           ls -l .cutver/attestations
         env:
@@ -520,7 +520,7 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # This job is the only place the release is published, and `cutver publish` is what makes it
+      # This job is the only place the release is published, and `cutver release publish` is what makes it
       # irreversible: it creates the tag, pushes it, moves the floating major tag, runs
       # `[publish].commands` (cargo publish) and dispatches `on_post_release`, which creates the
       # draft release. It therefore runs only after the plugin build and its smoke are green, and
@@ -548,7 +548,7 @@ jobs:
           fi
 
       # The release commit, not the tag: the tag is created by the step at the bottom of this job.
-      # `fetch-depth: 0` gives `cutver publish` the history it resolves HEAD against, and the token
+      # `fetch-depth: 0` gives `cutver release publish` the history it resolves HEAD against, and the token
       # is the app's, because the tag push must bypass the ruleset.
       - name: Checkout the release commit
         uses: actions/checkout@v7
@@ -557,7 +557,7 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.release-token.outputs.token }}
 
-      # The tag `cutver publish` creates is annotated, and this job is a fresh runner that inherits
+      # The tag `cutver release publish` creates is annotated, and this job is a fresh runner that inherits
       # no global git config: without an identity `git tag -a` fails with "unable to auto-detect
       # email address", after the bump push and before the release exists. Same bot identity as the
       # version job, so the tag carries the #166 attribution instead of the runner's.
@@ -591,14 +591,14 @@ jobs:
         with:
           name: release-notes
           # Outside the workspace on purpose: nothing transient belongs in the checkout. The notes are
-          # then streamed into `cutver publish`, so the guard is handed no path at all and
+          # then streamed into `cutver release publish`, so the guard is handed no path at all and
           # `[publish].commands` runs `cargo publish` over a tree that never held them (#306).
           path: ${{ runner.temp }}
 
-      # `[gates] require` makes `cutver publish` refuse without these files, so the publisher's
+      # `[gates] require` makes `cutver release publish` refuse without these files, so the publisher's
       # runner has to hold them. They arrive as an artifact rather than from the checkout because an
       # attestation is a machine record, not a source; the directory is exempt from the clean-tree
-      # guard, so landing it in the workspace does not dirty the tree `cutver publish` validates.
+      # guard, so landing it in the workspace does not dirty the tree `cutver release publish` validates.
       - name: Download the gate attestations
         uses: actions/download-artifact@v5
         with:
@@ -610,7 +610,7 @@ jobs:
         # `--notes-file -` reads the notes from stdin: the closing phase never names a notes path, so
         # the clean-tree guard exempts nothing and an empty stream fails closed instead of creating a
         # release with no body (#306).
-        run: cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --notes-file -
+        run: cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver release publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --notes-file -
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           # Declared in permissions.env, so these are the only keys the plugin sees: both the WASM
@@ -646,7 +646,7 @@ jobs:
           GH_TOKEN: ${{ steps.release-token.outputs.token || secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          # The github-publish plugin created this release as a draft when `cutver publish` ran
+          # The github-publish plugin created this release as a draft when `cutver release publish` ran
           # `on_post_release` above, so it must already exist. Only a missing release is an error:
           # creating a second release here would race the plugin. An already-published release is a
           # legitimate retry, so it falls through to the upload. The failure carries gh's own
@@ -661,12 +661,12 @@ jobs:
             esac
           else
             echo "::error::Could not read the release for $TAG: $state"
-            echo "::error::If it does not exist, the github-publish plugin never created its draft: check that `cutver publish` ran on the plugin-enabled build and that on_post_release succeeded."
+            echo "::error::If it does not exist, the github-publish plugin never created its draft: check that `cutver release publish` ran on the plugin-enabled build and that on_post_release succeeded."
             exit 1
           fi
           gh release upload "$TAG" dist/* --clobber
 
-      # S1: the verdicts `cutver publish` refused to proceed without travel with the release, so a
+      # S1: the verdicts `cutver release publish` refused to proceed without travel with the release, so a
       # reader of the release page sees the gates this commit passed instead of having to open the
       # CI run. `.cutver/` is gitignored, so the artifact downloaded above is the only copy here;
       # attaching its files in a step of their own keeps them out of `SHA256SUMS`, which covers the
@@ -681,14 +681,14 @@ jobs:
           set -euo pipefail
           dir=.cutver/attestations
           files=("$dir"/*.json)
-          # `cutver publish` above already refuses a declared gate it holds no verdict for, so an
+          # `cutver release publish` above already refuses a declared gate it holds no verdict for, so an
           # empty directory here means the artifact download lost the files. Uploading nothing would
           # publish a release that claims verdicts it does not carry, which is the gap this closes.
           if [ ! -e "${files[0]}" ]; then
             echo "::error::No gate attestation in $dir: the attestations artifact did not download. Refusing to publish a release without the verdicts it enforced."
             exit 1
           fi
-          # Every file answers for the release commit `cutver publish` verified, never for whatever
+          # Every file answers for the release commit `cutver release publish` verified, never for whatever
           # the artifact happened to hold: a verdict recorded for another commit is not the one this
           # release enforced. The pattern tolerates any spacing around the pair, so a writer that
           # pretty-prints the JSON cannot turn this check into a refusal it cannot explain, and it
@@ -725,7 +725,7 @@ jobs:
           # A failed build never reaches this step, so a draft cannot become public without them.
           #
           # Neither the title nor the body is repeated here: the plugin created the draft from the
-          # entry Cutver rendered (fed by `--notes-file` on `cutver publish`) and the title
+          # entry Cutver rendered (fed by `--notes-file` on `cutver release publish`) and the title
           # `title_template` asked for. Passing either again gave the release a second owner — that
           # is how `title_template` once came out dead.
           #
@@ -742,7 +742,7 @@ jobs:
           # accepts `--draft[=true|false]`, `--prerelease[=true|false]`, `--latest[=true|false]`), so
           # `--prerelease=false` is a value rather than a missing flag.
           #
-          # An unknown channel fails closed. `cutver bump` always reports one, so an empty value means
+          # An unknown channel fails closed. `cutver release bump` always reports one, so an empty value means
           # the tool wrote none: guessing Latest from here is how an alpha becomes the default install.
           case "$CHANNEL" in
             stable)
@@ -752,7 +752,7 @@ jobs:
               gh release edit "$TAG" --draft=false --prerelease --latest=false
               ;;
             *)
-              echo "::error::Refusing to promote $TAG: cutver bump reported channel '$CHANNEL', which decides no release state. Expected stable, alpha, beta or rc."
+              echo "::error::Refusing to promote $TAG: cutver release bump reported channel '$CHANNEL', which decides no release state. Expected stable, alpha, beta or rc."
               exit 1
               ;;
           esac

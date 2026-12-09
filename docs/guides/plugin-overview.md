@@ -53,7 +53,7 @@ Three details decide what runs and when:
 - **`events` picks the slots.** Empty means all three; a non-empty list means exactly those
   (`crates/cutver-core/src/plugin/manager/core.rs:92-104`).
 - **`bump --defer-publish` skips `on_post_release`.** The slot belongs to the closing
-  `cutver publish`, together with the tag pushes, once the built artifacts have been checked
+  `cutver release publish`, together with the tag pushes, once the built artifacts have been checked
   (`crates/cutver-core/src/bump/exec/publish.rs:265-273`).
 - **A dry run still dispatches the slots**, with `dry_run = true` in the payload, so a plugin can
   rehearse.

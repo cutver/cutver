@@ -4,15 +4,15 @@ Ship your first multi-manifest release, with the artifacts verified before anyth
 
 ## 1. Initialize Your Repository
 
-Run `cutver init` in the root of your project:
+Run `cutver config init` in the root of your project:
 
 ```bash
-cutver init
+cutver config init
 ```
 
 It detects your package manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, Gradle, etc.) and scaffolds `cutver.toml`, a Keep-a-Changelog `CHANGELOG.md` and a release template at `.github/templates/cutver/RELEASE.md`. The generated `cutver.toml` holds only what a first release reads — the detected `[[manifest]]` entries, `[changelog]` and `[git]` — plus `[hooks] post_bump` for a Rust project, so `Cargo.lock` cannot fall behind the version the release just wrote; preflight steps and a push channel are written when you want them. Commit those files before releasing: the guard refuses a dirty tree by default.
 
-*Gotcha*: packages you add later are appended by `cutver init --update`, which never overwrites your custom rules or hooks; `cutver init --dry-run` shows that plan before any file is written.
+*Gotcha*: packages you add later are appended by `cutver config init --update`, which never overwrites your custom rules or hooks; `cutver config init --dry-run` shows that plan before any file is written.
 
 ## 2. Check Workspace Health
 
@@ -45,15 +45,15 @@ cutver doctor
 
 Suggested fix:
   • Align version numbers manually across all files.
-  • Or run 'cutver bump patch' to synchronize all manifests in one step.
+  • Or run 'cutver release bump patch' to synchronize all manifests in one step.
 ```
 
 ## 3. Read the Plan
 
-`cutver plan` computes the entire release — target version, manifest diffs, changelog body, commit and tag names, publish steps — and performs none of it:
+`cutver release plan` computes the entire release — target version, manifest diffs, changelog body, commit and tag names, publish steps — and performs none of it:
 
 ```bash
-cutver plan
+cutver release plan
 ```
 
 ```text
@@ -75,7 +75,7 @@ Nothing was written, staged, committed, tagged or pushed.
 
 Read-only means read-only: no file is touched, no preflight step runs and no plugin is dispatched. It exits `0` even when the plan carries blockers, because the release decision is yours.
 
-The level is deduced from the Conventional Commits since your last tag; [Conventional Commit Bump Rules](../internals/references.md) lists every signal with an example commit. An explicit level overrides deduction — `cutver plan minor`, or `patch` and `major` — and the tree then says `(bump)` instead of naming the commits.
+The level is deduced from the Conventional Commits since your last tag; [Conventional Commit Bump Rules](../internals/references.md) lists every signal with an example commit. An explicit level overrides deduction — `cutver release plan minor`, or `patch` and `major` — and the tree then says `(bump)` instead of naming the commits.
 
 ## Declare What the Release Does About Compatibility
 
@@ -86,7 +86,7 @@ Two footers answer the question — write the one that is true:
 - `BREAKING CHANGE: <migration>` — the `BREAKING-CHANGE:` spelling works too, as does a `!` after the type (`feat(api)!: drop the v1 plugin ABI`) — when the release breaks something. The notes render it as the release's warning block plus a `> **Migration**:` line.
 - `NO-BREAKING-CHANGE: <why this release is compatible>` when it breaks nothing. This footer is review provenance: it satisfies the check and never reaches the notes.
 
-A `patch` release is exempt, and so is a workspace with no previous release tag (nothing has been shipped to compare against) and a range with no commits. `cutver plan` reports the missing declaration as a blocker and still exits `0`; `cutver bump` stops before anything is written, staged, committed or pushed:
+A `patch` release is exempt, and so is a workspace with no previous release tag (nothing has been shipped to compare against) and a range with no commits. `cutver release plan` reports the missing declaration as a blocker and still exits `0`; `cutver release bump` stops before anything is written, staged, committed or pushed:
 
 ```text
 Error: the minor release over 'v0.19.0..HEAD' declares no compatibility decision
@@ -96,10 +96,10 @@ Error: the minor release over 'v0.19.0..HEAD' declares no compatibility decision
 
 ## 4. Prepare the Release
 
-`cutver bump --defer-publish` runs the pipeline up to and including the release commit and the branch push, then stops:
+`cutver release bump --defer-publish` runs the pipeline up to and including the release commit and the branch push, then stops:
 
 ```bash
-cutver bump --defer-publish
+cutver release bump --defer-publish
 ```
 
 ```text
@@ -110,7 +110,7 @@ cutver bump --defer-publish
 │   └── tag: v0.2.0 [DEFERRED]
 └── Publish
     ├── push: true
-    └── deferred: cutver publish --tag v0.2.0
+    └── deferred: cutver release publish --tag v0.2.0
 ```
 
 That `[DEFERRED]` marker is the whole point: no tag is created, no floating major tag moves, no `[publish]` command runs and no `on_post_release` plugin is dispatched. The release commit is on the remote branch — this page's project declares `[publish] push = true`, which the scaffold leaves to you — so a build can smoke the artifacts it produced, and a smoke failure publishes nothing.
@@ -120,7 +120,7 @@ That `[DEFERRED]` marker is the whole point: no tag is created, no floating majo
 The notes handed to the post-release plugins are yours to write once you know what the artifacts say. Pass a file, or a stream with `-`, plus the tag and the commit you verified:
 
 ```bash
-cutver publish --tag v0.2.0 --commit 8ff0bfd4ec2d2685e38e2aba810896e1d66dc499 --notes-file - <<'MD'
+cutver release publish --tag v0.2.0 --commit 8ff0bfd4ec2d2685e38e2aba810896e1d66dc499 --notes-file - <<'MD'
 ## What changes
 
 - `cutver --quiet` keeps the summary tree and drops every other line.
@@ -142,8 +142,8 @@ MD
 
 `--channel` is the prerelease ladder, on `bump` and `plan` alike: `alpha`, `beta` and `rc` append the
 channel and start its counter, and `stable` is the release itself. Promotion is the same flag applied to
-a version that is already a prerelease — there is no separate promotion verb. After `cutver bump minor
---channel rc` cuts `0.3.0-rc.1`, `cutver plan --channel stable` shows what the promotion does:
+a version that is already a prerelease — there is no separate promotion verb. After `cutver release bump
+minor --channel rc` cuts `0.3.0-rc.1`, `cutver release plan --channel stable` shows what the promotion does:
 
 ```text
 # trimmed: manifests and changelog lines
@@ -154,7 +154,7 @@ a version that is already a prerelease — there is no separate promotion verb. 
 ```
 
 The header names the rung the run leaves and the one it lands on, so approving a promotion is not
-reading suffixes by eye. `cutver bump --channel stable` performs it, and what it produces is an ordinary
+reading suffixes by eye. `cutver release bump --channel stable` performs it, and what it produces is an ordinary
 release: the tag is `v0.3.0` with no suffix; with `[git] floating_major_tag = true` the floating major
 tag moves onto that commit exactly as it moves for a release cut without a channel, because both are
 stable releases (a prerelease publishes exactly its own version and moves no floating tag — ADR-0005);
@@ -162,23 +162,23 @@ and the entry prepended is the release's own — `## [v0.3.0]` under the default
 release tag rather than the suffix it promoted from — while the `v0.3.0-rc.1` entry stays where it is,
 because the run prepends one entry and rewrites none.
 
-*Gotcha*: on a prerelease the level is ignored, so `cutver bump major --channel stable` on `0.3.0-rc.1`
-promotes to `0.3.0`. On an already-stable version it is not ignored: `cutver bump minor --channel stable`
+*Gotcha*: on a prerelease the level is ignored, so `cutver release bump major --channel stable` on `0.3.0-rc.1`
+promotes to `0.3.0`. On an already-stable version it is not ignored: `cutver release bump minor --channel stable`
 on `0.3.0` cuts `0.4.0`, which is what lets one `[alpha, beta, rc, stable]` matrix treat its `stable`
 entry as the release itself.
 
-Re-running that entry is harmless: `cutver bump --channel stable` with no level named on a stable version
+Re-running that entry is harmless: `cutver release bump --channel stable` with no level named on a stable version
 releases nothing and says so instead of failing — exit `0`, no file, no commit, no tag, a `No-op` section,
 and the commit and tag it did not make marked `[SKIPPED]`. `--json` reports `"released":false`, so a
 workflow keyed on `released` does not read the re-run as a publication. The transitions — same channel,
-another channel, `stable` and the no-op — are spelled out in the [`bump` reference](../reference/cli.md#cutver-bump).
+another channel, `stable` and the no-op — are spelled out in the [`release bump` reference](../reference/cli.md#cutver-release-bump).
 
 ## The Short Path
 
 When there are no artifacts to smoke first, one command does the whole release — same pipeline, tag and pushes included:
 
 ```bash
-cutver bump auto
+cutver release bump auto
 ```
 
 It is the short path, not the recommendation: nothing can be verified between the commit and the tag.

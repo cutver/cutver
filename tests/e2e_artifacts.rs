@@ -104,7 +104,7 @@ fn porcelain(fixture: &Fixture) -> String {
 
 /// The prepare phase: commit and push the branch, leave the tag to `publish`.
 fn prepare(fixture: &Fixture) -> String {
-    let out = cutver(fixture, &["bump", "minor", "--defer-publish"]);
+    let out = cutver(fixture, &["release", "bump", "minor", "--defer-publish"]);
     assert!(
         out.status.success(),
         "the prepare phase must succeed; stderr:\n{}",
@@ -114,7 +114,7 @@ fn prepare(fixture: &Fixture) -> String {
 }
 
 fn publish(fixture: &Fixture, commit: &str, dry_run: bool) -> Output {
-    let mut args = vec!["publish", "--tag", "v1.3.0", "--commit", commit];
+    let mut args = vec!["release", "publish", "--tag", "v1.3.0", "--commit", commit];
     if dry_run {
         args.push("--dry-run");
     }

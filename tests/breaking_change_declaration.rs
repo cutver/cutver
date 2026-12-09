@@ -147,7 +147,7 @@ fn an_undeclared_minor_range_fails_before_anything_is_written() {
     let head_before = head(fixture);
     let tags_before = tags(fixture);
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(
         output.status.code(),
@@ -203,7 +203,7 @@ fn the_reviewed_none_footer_lets_the_same_range_release() {
         &format!("docs(api): record the compatibility review\n\n{REVIEWED_NONE}"),
     );
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(
@@ -229,7 +229,7 @@ fn a_breaking_change_footer_declares_an_explicitly_named_level() {
         &format!("refactor(plugin): rewrite the handshake\n\n{MIGRATION}"),
     );
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(
@@ -246,7 +246,7 @@ fn a_breaking_header_declares_the_range() {
     let fixture = guard.fixture();
     commit(fixture, "feat(api)!: replace the plugin handshake");
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
@@ -259,7 +259,7 @@ fn a_patch_release_is_exempt_from_the_declaration() {
     let fixture = guard.fixture();
     commit(fixture, "feat(api): add the gallery endpoint");
 
-    let output = cutver_in(fixture, &["bump", "patch"]);
+    let output = cutver_in(fixture, &["release", "bump", "patch"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(fixture.read("package.json").contains("\"version\": \"1.2.4\""));
@@ -272,7 +272,7 @@ fn a_minor_release_over_an_empty_range_has_nothing_to_declare() {
     let guard = released("declaration-empty-range");
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
@@ -286,7 +286,7 @@ fn a_first_release_with_no_previous_tag_has_nothing_to_declare() {
     let fixture = guard.fixture();
     commit(fixture, "feat(api): add the gallery endpoint");
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr_of(&output));
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
@@ -299,7 +299,7 @@ fn auto_that_deduces_minor_is_held_to_the_same_rule() {
     let fixture = guard.fixture();
     commit(fixture, "feat(api): add the gallery endpoint");
 
-    let undeclared = cutver_in(fixture, &["bump", "auto"]);
+    let undeclared = cutver_in(fixture, &["release", "bump", "auto"]);
     assert_eq!(undeclared.status.code(), Some(1), "stdout: {}", stdout_of(&undeclared));
     assert!(
         stderr_of(&undeclared).contains("the minor release over 'v1.2.3..HEAD'"),
@@ -311,7 +311,7 @@ fn auto_that_deduces_minor_is_held_to_the_same_rule() {
         fixture,
         &format!("docs(api): record the compatibility review\n\n{REVIEWED_NONE}"),
     );
-    let declared = cutver_in(fixture, &["bump", "auto"]);
+    let declared = cutver_in(fixture, &["release", "bump", "auto"]);
     assert_eq!(declared.status.code(), Some(0), "stderr: {}", stderr_of(&declared));
     assert!(fixture.read("package.json").contains("\"version\": \"1.3.0\""));
 }
@@ -323,7 +323,7 @@ fn a_named_major_release_owes_the_same_declaration() {
     let fixture = guard.fixture();
     commit(fixture, "fix(api): stop dropping scoped commits");
 
-    let output = cutver_in(fixture, &["bump", "major"]);
+    let output = cutver_in(fixture, &["release", "bump", "major"]);
 
     assert_eq!(output.status.code(), Some(1), "stdout: {}", stdout_of(&output));
     assert!(
@@ -348,7 +348,7 @@ fn the_plan_reports_the_undeclared_range_as_a_blocker() {
     let head_before = head(fixture);
     let tags_before = tags(fixture);
 
-    let plan = plan_json(fixture, &["plan", "--json", "minor"]);
+    let plan = plan_json(fixture, &["release", "plan", "--json", "minor"]);
 
     let blockers: Vec<&str> = plan["blockers"]
         .as_array()
@@ -376,7 +376,7 @@ fn the_plan_reports_the_undeclared_range_as_a_blocker() {
     assert_eq!(head(fixture), head_before, "a plan creates no commit");
     assert_eq!(tags(fixture), tags_before, "a plan creates no tag");
 
-    let human = cutver_in(fixture, &["plan", "minor"]);
+    let human = cutver_in(fixture, &["release", "plan", "minor"]);
     assert_eq!(human.status.code(), Some(0), "the human path exits 0 too");
     assert!(
         stdout_of(&human).contains("A real bump would abort on 1 blocker(s)"),
@@ -395,7 +395,7 @@ fn a_declared_range_plans_without_a_blocker() {
         &format!("refactor(plugin): rewrite the handshake\n\n{MIGRATION}"),
     );
 
-    let plan = plan_json(fixture, &["plan", "--json", "minor"]);
+    let plan = plan_json(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(
         plan["blockers"],
@@ -416,7 +416,7 @@ fn prose_naming_the_footer_does_not_satisfy_the_check() {
         "docs(api): record the review\n\nThe review asked whether\nNO-BREAKING-CHANGE: would be the honest\ndeclaration here, and left it for the next release to write.",
     );
 
-    let output = cutver_in(fixture, &["bump", "minor"]);
+    let output = cutver_in(fixture, &["release", "bump", "minor"]);
 
     assert_eq!(
         output.status.code(),

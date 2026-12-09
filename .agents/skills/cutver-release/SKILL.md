@@ -1,6 +1,6 @@
 ---
 name: cutver-release
-description: "Trigger: cutver bump, cutver release, cut release, bump version, semver bump, first release. Execute safe semantic version bumps with mandatory dry-run simulation and health checks."
+description: "Trigger: cutver release bump, cutver release, cut release, bump version, semver bump, first release. Execute safe semantic version bumps with mandatory dry-run simulation and health checks."
 license: Apache-2.0
 metadata:
   author: cutver
@@ -8,10 +8,10 @@ metadata:
 ---
 
 ## Activation Contract
-Activate when the user requests a version bump, cutting a release, creating a new tag, or running `cutver bump`/`cutver release`.
+Activate when the user requests a version bump, cutting a release, creating a new tag, or running `cutver release bump`/`cutver release`.
 
 ## Hard Rules
-- GOLDEN RULE: ALWAYS execute `cutver bump auto --dry-run` (or explicit level with `--dry-run`) FIRST before mutating files or creating git commits/tags.
+- GOLDEN RULE: ALWAYS execute `cutver release bump auto --dry-run` (or explicit level with `--dry-run`) FIRST before mutating files or creating git commits/tags.
 - Verify clean working tree (`git status --porcelain` must be empty) before applying any mutating release.
 - Use `--first-release` for initial project release without incrementing version.
 - Ensure `floating_major_tag` is respected when configured.
@@ -41,13 +41,13 @@ Activate when the user requests a version bump, cutting a release, creating a ne
    Halt if exit code is non-zero.
 3. Simulate bump in dry-run mode:
    ```bash
-   cutver bump auto --dry-run
+   cutver release bump auto --dry-run
    ```
    (Replace `auto` with `patch`/`minor`/`major` or add `--first-release` as selected).
 4. Present simulated plan to user: current version, target version, affected manifests, commit summary.
 5. Upon user confirmation, execute the mutating bump:
    ```bash
-   cutver bump auto
+   cutver release bump auto
    ```
 6. Verify resulting commit and tag:
    ```bash
@@ -60,5 +60,5 @@ Activate when the user requests a version bump, cutting a release, creating a ne
 - Mutated state summary: updated files, generated commit hash, created tag name, push status.
 
 ## References
-- CLI Bump command: `cutver bump [auto|patch|minor|major] [--dry-run] [--first-release]`
+- CLI Bump command: `cutver release bump [auto|patch|minor|major] [--dry-run] [--first-release]`
 - Preflight doctor check: `cutver doctor --check-changelog`

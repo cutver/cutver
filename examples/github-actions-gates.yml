@@ -1,8 +1,8 @@
 # A release workflow slice that wires `[gates] require` into the release it protects.
 #
 # Copy these two jobs into the workflow that cuts your releases, next to the `version` job that runs
-# `cutver bump --defer-publish`: that job is what publishes `tag` and `commit` as outputs, and both jobs
-# below read them. `cutver gate add <gate>` prints this same order, and `cutver plan --json` reports the
+# `cutver release bump --defer-publish`: that job is what publishes `tag` and `commit` as outputs, and both jobs
+# below read them. `cutver gate add <gate>` prints this same order, and `cutver release plan --json` reports the
 # gates a release requires before you dispatch anything.
 #
 # Two traps, both measured in this repository:
@@ -39,13 +39,13 @@ jobs:
         run: echo "the check this gate stands for runs here"
 
       # 2. Record the verdict for the commit, not for the branch. `--commit` is required: an
-      # attestation answers for one commit, and `cutver publish` compares it against the one it is
+      # attestation answers for one commit, and `cutver release publish` compares it against the one it is
       # about to tag.
       - name: Attest the gate
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cutver attest smoke \
+          cutver gate attest smoke \
             --commit "${{ needs.version.outputs.commit }}" \
             --conclusion success \
             --run "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -80,7 +80,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cutver publish \
+          cutver release publish \
             --tag "${{ needs.version.outputs.tag }}" \
             --commit "${{ needs.version.outputs.commit }}" \
             --require-gate smoke

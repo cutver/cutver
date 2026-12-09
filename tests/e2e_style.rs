@@ -28,7 +28,7 @@ field = "version"
     // Run bump dry-run with NO_COLOR=1
     let output = cutver_command(&fixture.dir)
         .env("NO_COLOR", "1")
-        .args(["bump", "patch", "--dry-run"])
+        .args(["release", "bump", "patch", "--dry-run"])
         .output()
         .expect("failed to execute cutver binary");
 
@@ -82,7 +82,7 @@ field = "version"
     // Run bump dry-run with CLICOLOR_FORCE=1 (piped execution normally has no TTY)
     let output = cutver_command(&fixture.dir)
         .env("CLICOLOR_FORCE", "1")
-        .args(["bump", "patch", "--dry-run"])
+        .args(["release", "bump", "patch", "--dry-run"])
         .output()
         .expect("failed to execute cutver binary");
 

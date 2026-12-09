@@ -33,7 +33,7 @@ Activate when the user asks to run diagnostics, verify manifests, check for vers
 2. Capture standard output, standard error, and exit status code.
 3. If exit code is `1`:
    - Read the error message: it names the configuration path, manifest path, plugin, or git command that failed.
-   - Repair that cause at the named path. `cutver init --update` is not a repair here: it only appends manifests whose path is not yet declared and otherwise prints `ℹ cutver.toml is already up to date (no new manifests discovered).` Regenerating with `cutver init --force` does rewrite a stale entry, at the cost of every manual setting, so confirm with the user first.
+   - Repair that cause at the named path. `cutver config init --update` is not a repair here: it only appends manifests whose path is not yet declared and otherwise prints `ℹ cutver.toml is already up to date (no new manifests discovered).` Regenerating with `cutver config init --force` does rewrite a stale entry, at the cost of every manual setting, so confirm with the user first.
 4. If exit code is `2`:
    - Extract mismatched manifest versions and paths from doctor output.
    - If version drift: align divergent manifests to canonical target version.

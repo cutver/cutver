@@ -11,7 +11,7 @@ metadata:
 Activate when the user asks to view, extract, preview, or render release notes, changelogs, or PR descriptions using Cutver.
 
 ## Hard Rules
-- Never mutate `CHANGELOG.md` directly via ad-hoc string replacement or file writes; use `cutver bump` for automated updates.
+- Never mutate `CHANGELOG.md` directly via ad-hoc string replacement or file writes; use `cutver release bump` for automated updates.
 - Use `cutver changelog latest` to extract notes for the current/most recent release.
 - Use `cutver changelog show <version>` to extract historical release notes.
 - Emit cleanly formatted markdown suitable for piping into GitHub Releases (`gh release create`) or release notifications.

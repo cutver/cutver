@@ -1,6 +1,6 @@
 ---
 name: cutver-init
-description: "Trigger: cutver init, init cutver, onboard cutver, scaffold cutver, configure cutver. Autodiscover workspace manifests and generate canonical cutver.toml configuration."
+description: "Trigger: cutver config init, init cutver, onboard cutver, scaffold cutver, configure cutver. Autodiscover workspace manifests and generate canonical cutver.toml configuration."
 license: Apache-2.0
 metadata:
   author: cutver
@@ -8,7 +8,7 @@ metadata:
 ---
 
 ## Activation Contract
-Activate when the user asks to initialize, scaffold, onboard, or configure Cutver in a workspace, or runs commands matching `cutver init`.
+Activate when the user asks to initialize, scaffold, onboard, or configure Cutver in a workspace, or runs commands matching `cutver config init`.
 
 ## Hard Rules
 - Always run discovery from the workspace repository root.
@@ -26,12 +26,12 @@ Activate when the user asks to initialize, scaffold, onboard, or configure Cutve
 
 ## Execution Steps
 1. Scan the repository root and subdirectories to identify manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, `build.gradle*`, `tauri.conf.json`).
-2. Verify whether `cutver.toml` already exists. `cutver init` never prompts: with the file present it exits `1` and names both options in the error.
-   - Add newly discovered manifests, keeping existing settings: `cutver init --update`.
-   - Overwrite the file and the default template: `cutver init --force`, only after user confirmation.
+2. Verify whether `cutver.toml` already exists. `cutver config init` never prompts: with the file present it exits `1` and names both options in the error.
+   - Add newly discovered manifests, keeping existing settings: `cutver config init --update`.
+   - Overwrite the file and the default template: `cutver config init --force`, only after user confirmation.
 3. Execute initialization command:
    ```bash
-   cutver init
+   cutver config init
    ```
    There is no `--yes` flag. Also available: `-p/--path <DIR>` (target directory) and `--no-template` (visible alias `--nt`, skips `.github/templates/cutver/RELEASE.md`).
 4. Verify the generated `cutver.toml` by running:

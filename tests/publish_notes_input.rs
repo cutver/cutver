@@ -90,7 +90,7 @@ fn porcelain(fixture: &Fixture) -> String {
 
 /// The prepare phase: commit and push the branch, leave the tag to `publish`.
 fn prepare(fixture: &Fixture) -> String {
-    let out = cutver(fixture, &["bump", "minor", "--defer-publish"]);
+    let out = cutver(fixture, &["release", "bump", "minor", "--defer-publish"]);
     assert!(
         out.status.success(),
         "the prepare phase must succeed; stderr:\n{}",
@@ -102,7 +102,16 @@ fn prepare(fixture: &Fixture) -> String {
 fn publish(fixture: &Fixture, commit: &str, notes: &str) -> Output {
     cutver(
         fixture,
-        &["publish", "--tag", "v1.3.0", "--commit", commit, "--notes-file", notes],
+        &[
+            "release",
+            "publish",
+            "--tag",
+            "v1.3.0",
+            "--commit",
+            commit,
+            "--notes-file",
+            notes,
+        ],
     )
 }
 

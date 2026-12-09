@@ -40,10 +40,10 @@ or published.
 
 The action cannot express that boundary: it can run the bump, but only as one pass that closes the
 release itself — the tag, the pushes and the publish commands all fire inside it, before your build job
-has seen the commit — and it has no way to call `cutver publish` afterwards. It also pins no CLI version
+has seen the commit — and it has no way to call `cutver release publish` afterwards. It also pins no CLI version
 of its own, so the binary that cuts the release is whatever `cutver/setup` last resolved. This
 repository's own release workflow builds the CLI from the commit being released, puts it first on
-`PATH`, and only then runs `cutver bump` (`.github/workflows/release.yml:103-166`).
+`PATH`, and only then runs `cutver release bump` (`.github/workflows/release.yml:103-166`).
 
 ---
 
@@ -51,22 +51,22 @@ repository's own release workflow builds the CLI from the commit being released,
 
 | Action input | What the action did with it | CLI equivalent |
 | :--- | :--- | :--- |
-| `command: release` (default) | doctor, then bump, then `changelog latest` | three steps: `cutver doctor --check-changelog`, `cutver bump <level> …`, `cutver changelog latest …` |
-| `command: bump` | `cutver bump` only | `cutver bump <level> [--dry-run] [--first-release] [--skip-preflight <step>]` |
+| `command: release` (default) | doctor, then bump, then `changelog latest` | three steps: `cutver doctor --check-changelog`, `cutver release bump <level> …`, `cutver changelog latest …` |
+| `command: bump` | `cutver release bump` only | `cutver release bump <level> [--dry-run] [--first-release] [--skip-preflight <step>]` |
 | `command: changelog` | `changelog latest`, written to `notes-file` | `cutver changelog latest --template <path> > <file>` |
 | `command: doctor` | `cutver doctor` | `cutver doctor [--check-changelog]` |
-| `bump` (default `auto`) | level passed as `cutver bump <level>` | the `bump` positional argument |
-| `first-release` | `--first-release` on the bump | `cutver bump <level> --first-release` |
+| `bump` (default `auto`) | level passed as `cutver release bump <level>` | the `<level>` positional argument |
+| `first-release` | `--first-release` on the bump | `cutver release bump <level> --first-release` |
 | `config` | `-c <path>`, passed to the command and again to `changelog` | `-c <path>` on each `cutver` invocation |
-| `dry-run` | `--dry-run` on the bump | `cutver bump <level> --dry-run` |
+| `dry-run` | `--dry-run` on the bump | `cutver release bump <level> --dry-run` |
 | `skip-preflight` | comma-separated steps, one `--skip-preflight` each | `--skip-preflight <step>`, repeated |
 | `check-changelog` (default `true`) | `--check-changelog` on doctor | `cutver doctor --check-changelog` |
 | `notes-file` (default `RELEASE_NOTES.md`) | file the notes were written to | the shell redirection target |
 | `template` | `--template <path>` on `changelog latest` | `cutver changelog latest --template <path>` |
 
-The outputs become one file: `cutver bump --report <path>` writes `released`, `deferred`, `version`,
+The outputs become one file: `cutver release bump --report <path>` writes `released`, `deferred`, `version`,
 `tag`, `commit`, `floating_tag`, `publish_push_command` and `publish_commands`
-([CLI reference](../reference/cli.md#cutver-bump)).
+([CLI reference](../reference/cli.md#cutver-release-bump)).
 
 | Action output | Replaced by |
 | :--- | :--- |
@@ -74,7 +74,7 @@ The outputs become one file: `cutver bump --report <path>` writes `released`, `d
 | `version` | the `version` field, stated by the bump instead of recovered with `git describe` |
 | `tag` | the `tag` field, same |
 | `notes-path` | the file you redirected `changelog latest` into |
-| `release-notes` | that file's contents, streamed into `cutver publish --notes-file -` |
+| `release-notes` | that file's contents, streamed into `cutver release publish --notes-file -` |
 
 ---
 
@@ -83,11 +83,11 @@ The outputs become one file: `cutver bump --report <path>` writes `released`, `d
 ```bash
 cutver doctor --check-changelog
 cutver plugin restore                     # only when cutver.toml declares plugins
-cutver bump auto --defer-publish --report .cutver-release.json
+cutver release bump auto --defer-publish --report .cutver-release.json
 jq -r .commit .cutver-release.json        # the commit the artifacts must be built from
 cutver changelog latest --template .github/templates/cutver/RELEASE.md > RELEASE_NOTES.md
 # build and smoke the artifacts from that commit
-cat RELEASE_NOTES.md | cutver publish --tag "$TAG" --commit "$COMMIT" --notes-file -
+cat RELEASE_NOTES.md | cutver release publish --tag "$TAG" --commit "$COMMIT" --notes-file -
 ```
 
 `--notes-file -` reads the notes from standard input, and an empty stream is refused before the tag is

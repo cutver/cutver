@@ -1,15 +1,20 @@
 use super::commands::{BumpLevel, ChangelogCommands, Cli, Commands, Conclusion};
-use super::normalize::normalize_args;
+use super::config::ConfigCommands;
 use super::plugin::PluginCommands;
+use super::release::ReleaseCommands;
+use super::test_support::{into_config, into_gate, into_release};
 use clap::Parser;
 use std::path::PathBuf;
 
+mod deprecated_spellings;
+mod noun_taxonomy;
 mod plugin_args;
 
 #[test]
 fn bump_patch_defaults() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch"]).unwrap();
-    let Commands::Bump {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch"]).unwrap();
+    assert!(cli.global.config.is_none());
+    let ReleaseCommands::Bump {
         level,
         dry_run,
         skip_preflight,
@@ -18,7 +23,7 @@ fn bump_patch_defaults() {
         json,
         report,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected bump")
     };
@@ -29,14 +34,13 @@ fn bump_patch_defaults() {
     assert!(!defer_publish);
     assert!(!json);
     assert!(report.is_none());
-
-    assert!(cli.global.config.is_none());
 }
 
 #[test]
 fn bump_minor_dry_run_and_skip_preflight() {
     let cli = Cli::try_parse_from([
         "cutver",
+        "release",
         "bump",
         "minor",
         "--dry-run",
@@ -46,7 +50,7 @@ fn bump_minor_dry_run_and_skip_preflight() {
         "build",
     ])
     .unwrap();
-    let Commands::Bump {
+    let ReleaseCommands::Bump {
         level,
         dry_run,
         skip_preflight,
@@ -55,7 +59,7 @@ fn bump_minor_dry_run_and_skip_preflight() {
         json,
         report,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected bump")
     };
@@ -70,8 +74,8 @@ fn bump_minor_dry_run_and_skip_preflight() {
 
 #[test]
 fn bump_auto_cli() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "auto"]).unwrap();
-    let Commands::Bump {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "auto"]).unwrap();
+    let ReleaseCommands::Bump {
         level,
         dry_run,
         skip_preflight,
@@ -80,7 +84,7 @@ fn bump_auto_cli() {
         json,
         report,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected bump")
     };
@@ -95,16 +99,16 @@ fn bump_auto_cli() {
 
 #[test]
 fn bump_defer_publish_parses_and_defaults_to_false() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "auto"]).unwrap();
-    let Commands::Bump { defer_publish, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "auto"]).unwrap();
+    let ReleaseCommands::Bump { defer_publish, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert!(!defer_publish);
 
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch", "--defer-publish"]).unwrap();
-    let Commands::Bump {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch", "--defer-publish"]).unwrap();
+    let ReleaseCommands::Bump {
         level, defer_publish, ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected bump")
     };
@@ -114,14 +118,14 @@ fn bump_defer_publish_parses_and_defaults_to_false() {
 
 #[test]
 fn bump_json_flag_parses_and_defaults_to_false() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch"]).unwrap();
-    let Commands::Bump { json, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch"]).unwrap();
+    let ReleaseCommands::Bump { json, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert!(!json);
 
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch", "--json"]).unwrap();
-    let Commands::Bump { json, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch", "--json"]).unwrap();
+    let ReleaseCommands::Bump { json, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert!(json);
@@ -129,15 +133,15 @@ fn bump_json_flag_parses_and_defaults_to_false() {
 
 #[test]
 fn publish_parses_its_arguments_and_requires_the_tag() {
-    let cli = Cli::try_parse_from(["cutver", "publish", "--tag", "v1.3.0"]).unwrap();
-    let Commands::Publish {
+    let cli = Cli::try_parse_from(["cutver", "release", "publish", "--tag", "v1.3.0"]).unwrap();
+    let ReleaseCommands::Publish {
         tag,
         commit,
         notes_file,
         require_gate,
         dry_run,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected publish")
     };
@@ -149,6 +153,7 @@ fn publish_parses_its_arguments_and_requires_the_tag() {
 
     let cli = Cli::try_parse_from([
         "cutver",
+        "release",
         "publish",
         "--tag",
         "v1.3.0",
@@ -163,14 +168,14 @@ fn publish_parses_its_arguments_and_requires_the_tag() {
         "--dry-run",
     ])
     .unwrap();
-    let Commands::Publish {
+    let ReleaseCommands::Publish {
         tag,
         commit,
         notes_file,
         require_gate,
         dry_run,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected publish")
     };
@@ -185,28 +190,28 @@ fn publish_parses_its_arguments_and_requires_the_tag() {
     assert!(dry_run);
 
     assert!(
-        Cli::try_parse_from(["cutver", "publish"]).is_err(),
+        Cli::try_parse_from(["cutver", "release", "publish"]).is_err(),
         "the tag is required"
     );
 }
 
 #[test]
 fn bump_report_parses_its_path_and_is_independent_of_json() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch"]).unwrap();
-    let Commands::Bump { report, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch"]).unwrap();
+    let ReleaseCommands::Bump { report, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert!(report.is_none(), "no report file is written unless asked");
 
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch", "--report", "out/release.json"]).unwrap();
-    let Commands::Bump { report, json, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch", "--report", "out/release.json"]).unwrap();
+    let ReleaseCommands::Bump { report, json, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert_eq!(report, Some(PathBuf::from("out/release.json")));
     assert!(!json, "--report must not imply --json");
 
-    let cli = Cli::try_parse_from(["cutver", "bump", "patch", "--report", "r.json", "--json"]).unwrap();
-    let Commands::Bump { report, json, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "patch", "--report", "r.json", "--json"]).unwrap();
+    let ReleaseCommands::Bump { report, json, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert_eq!(report, Some(PathBuf::from("r.json")));
@@ -215,8 +220,8 @@ fn bump_report_parses_its_path_and_is_independent_of_json() {
 
 #[test]
 fn bump_auto_dry_run() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "auto", "--dry-run"]).unwrap();
-    let Commands::Bump { level, dry_run, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "auto", "--dry-run"]).unwrap();
+    let ReleaseCommands::Bump { level, dry_run, .. } = into_release(cli) else {
         panic!("expected bump")
     };
     assert_eq!(level, BumpLevel::Auto);
@@ -225,14 +230,14 @@ fn bump_auto_dry_run() {
 
 #[test]
 fn plan_defaults_to_auto_and_the_plan_tree() {
-    let cli = Cli::try_parse_from(["cutver", "plan"]).unwrap();
-    let Commands::Plan {
+    let cli = Cli::try_parse_from(["cutver", "release", "plan"]).unwrap();
+    let ReleaseCommands::Plan {
         level,
         json,
         skip_preflight,
         first_release,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected plan")
     };
@@ -246,6 +251,7 @@ fn plan_defaults_to_auto_and_the_plan_tree() {
 fn plan_takes_a_level_json_and_skipped_preflight_steps() {
     let cli = Cli::try_parse_from([
         "cutver",
+        "release",
         "plan",
         "minor",
         "--json",
@@ -256,13 +262,13 @@ fn plan_takes_a_level_json_and_skipped_preflight_steps() {
         "--first-release",
     ])
     .unwrap();
-    let Commands::Plan {
+    let ReleaseCommands::Plan {
         level,
         json,
         skip_preflight,
         first_release,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected plan")
     };
@@ -274,8 +280,8 @@ fn plan_takes_a_level_json_and_skipped_preflight_steps() {
 
 #[test]
 fn plan_accepts_the_visible_first_release_alias() {
-    let cli = Cli::try_parse_from(["cutver", "plan", "--fr"]).unwrap();
-    let Commands::Plan { first_release, .. } = cli.command else {
+    let cli = Cli::try_parse_from(["cutver", "release", "plan", "--fr"]).unwrap();
+    let ReleaseCommands::Plan { first_release, .. } = into_release(cli) else {
         panic!("expected plan")
     };
     assert!(first_release);
@@ -284,14 +290,14 @@ fn plan_accepts_the_visible_first_release_alias() {
 #[test]
 fn plan_has_no_dry_run_flag_because_it_never_writes() {
     assert!(
-        Cli::try_parse_from(["cutver", "plan", "--dry-run"]).is_err(),
+        Cli::try_parse_from(["cutver", "release", "plan", "--dry-run"]).is_err(),
         "`plan` is what `--dry-run` means, so the flag has nothing left to ask for"
     );
 }
 
 #[test]
 fn the_two_ci_flags_are_global_so_every_subcommand_can_opt_out() {
-    let cli = Cli::try_parse_from(["cutver", "plan", "--ci"]).unwrap();
+    let cli = Cli::try_parse_from(["cutver", "release", "plan", "--ci"]).unwrap();
     assert!(cli.global.ci, "`--ci` turns the channel on");
     assert!(!cli.global.no_ci);
 
@@ -307,7 +313,7 @@ fn the_two_ci_flags_are_global_so_every_subcommand_can_opt_out() {
     );
 
     assert!(
-        Cli::try_parse_from(["cutver", "bump", "--ci", "--no-ci"]).is_err(),
+        Cli::try_parse_from(["cutver", "release", "bump", "--ci", "--no-ci"]).is_err(),
         "`--ci` and `--no-ci` are opposite answers to one question"
     );
 }
@@ -558,17 +564,14 @@ fn config_override_global() {
 
 #[test]
 fn init_defaults() {
-    let cli = Cli::try_parse_from(["cutver", "init"]).unwrap();
-    let Commands::Init {
+    let cli = Cli::try_parse_from(["cutver", "config", "init"]).unwrap();
+    let ConfigCommands::Init {
         update,
         force,
         path,
         no_template,
         ..
-    } = cli.command
-    else {
-        panic!("expected init");
-    };
+    } = into_config(cli);
     assert!(!update);
     assert!(!force);
     assert!(!no_template);
@@ -579,6 +582,7 @@ fn init_defaults() {
 fn init_with_long_flags() {
     let cli = Cli::try_parse_from([
         "cutver",
+        "config",
         "init",
         "--update",
         "--force",
@@ -587,16 +591,13 @@ fn init_with_long_flags() {
         "--no-template",
     ])
     .unwrap();
-    let Commands::Init {
+    let ConfigCommands::Init {
         update,
         force,
         path,
         no_template,
         ..
-    } = cli.command
-    else {
-        panic!("expected init");
-    };
+    } = into_config(cli);
     assert!(update);
     assert!(force);
     assert!(no_template);
@@ -605,8 +606,8 @@ fn init_with_long_flags() {
 
 #[test]
 fn bump_first_release_flags_and_defaults() {
-    let cli = Cli::try_parse_from(["cutver", "bump", "--first-release"]).unwrap();
-    let Commands::Bump {
+    let cli = Cli::try_parse_from(["cutver", "release", "bump", "--first-release"]).unwrap();
+    let ReleaseCommands::Bump {
         level,
         dry_run,
         skip_preflight,
@@ -615,7 +616,7 @@ fn bump_first_release_flags_and_defaults() {
         json,
         report,
         ..
-    } = cli.command
+    } = into_release(cli)
     else {
         panic!("expected bump")
     };
@@ -627,111 +628,37 @@ fn bump_first_release_flags_and_defaults() {
     assert!(!json);
     assert!(report.is_none());
 
-    let cli2 = Cli::try_parse_from(["cutver", "bump", "auto", "--first-release"]).unwrap();
-    let Commands::Bump {
+    let cli2 = Cli::try_parse_from(["cutver", "release", "bump", "auto", "--first-release"]).unwrap();
+    let ReleaseCommands::Bump {
         level: l2,
         first_release: fr2,
         ..
-    } = cli2.command
+    } = into_release(cli2)
     else {
         panic!("expected bump")
     };
     assert_eq!(l2, BumpLevel::Auto);
     assert!(fr2);
 
-    let cli3 = Cli::try_parse_from(["cutver", "bump", "--fr"]).unwrap();
-    let Commands::Bump { first_release: fr3, .. } = cli3.command else {
+    let cli3 = Cli::try_parse_from(["cutver", "release", "bump", "--fr"]).unwrap();
+    let ReleaseCommands::Bump { first_release: fr3, .. } = into_release(cli3) else {
         panic!("expected bump")
     };
     assert!(fr3);
 }
 
 #[test]
-fn test_normalize_args() {
-    let normalized = normalize_args(["cutver", "bump", "-fr"]);
-    assert_eq!(normalized, vec!["cutver", "bump", "--first-release"]);
-
-    let cli = Cli::try_parse_from(normalized).unwrap();
-    let Commands::Bump { first_release, .. } = cli.command else {
-        panic!("expected bump");
-    };
-    assert!(first_release);
-    let normalized_nt = normalize_args(["cutver", "init", "-nt"]);
-    assert_eq!(normalized_nt, vec!["cutver", "init", "--no-template"]);
-    let cli_nt = Cli::try_parse_from(normalized_nt).unwrap();
-    let Commands::Init { no_template, .. } = cli_nt.command else {
-        panic!("expected init");
-    };
-    assert!(no_template);
-}
-
-#[test]
 fn init_with_short_flags() {
-    let cli = Cli::try_parse_from(["cutver", "init", "-u", "-f", "-p", "sub/dir"]).unwrap();
-    let Commands::Init {
+    let cli = Cli::try_parse_from(["cutver", "config", "init", "-u", "-f", "-p", "sub/dir"]).unwrap();
+    let ConfigCommands::Init {
         update,
         force,
         path,
         no_template,
         ..
-    } = cli.command
-    else {
-        panic!("expected init");
-    };
+    } = into_config(cli);
     assert!(update);
     assert!(force);
     assert!(!no_template);
     assert_eq!(path, Some(PathBuf::from("sub/dir")));
-}
-
-#[test]
-fn attest_parses_its_arguments_and_requires_a_conclusion() {
-    let cli = Cli::try_parse_from([
-        "cutver",
-        "attest",
-        "ci",
-        "--commit",
-        "abc1234",
-        "--conclusion",
-        "success",
-    ])
-    .unwrap();
-    let Commands::Attest {
-        gate,
-        commit,
-        conclusion,
-        run,
-        ..
-    } = cli.command
-    else {
-        panic!("expected attest")
-    };
-    assert_eq!(gate, "ci");
-    assert_eq!(commit, "abc1234");
-    assert_eq!(conclusion, Conclusion::Success);
-    assert!(run.is_none(), "the run is optional");
-
-    let cli = Cli::try_parse_from([
-        "cutver",
-        "attest",
-        "e2e-linux",
-        "--commit",
-        "abc1234",
-        "--conclusion",
-        "failure",
-        "--run",
-        "https://ci.example/run/7",
-    ])
-    .unwrap();
-    let Commands::Attest { conclusion, run, .. } = cli.command else {
-        panic!("expected attest")
-    };
-    assert_eq!(conclusion, Conclusion::Failure);
-    assert_eq!(run.as_deref(), Some("https://ci.example/run/7"));
-
-    // The conclusion is a closed set, and both `--commit` and `--conclusion` are required.
-    assert!(Cli::try_parse_from(["cutver", "attest", "ci", "--commit", "abc1234", "--conclusion", "maybe"]).is_err());
-    assert!(Cli::try_parse_from(["cutver", "attest", "ci", "--commit", "abc1234"]).is_err());
-    assert!(Cli::try_parse_from(["cutver", "attest", "ci", "--conclusion", "success"]).is_err());
-    assert!(Cli::try_parse_from(["cutver", "attest", "--commit", "abc1234", "--conclusion", "success"]).is_err());
 }

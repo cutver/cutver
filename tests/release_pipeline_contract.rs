@@ -50,7 +50,7 @@ fn job<'a>(workflow: &'a str, id: &str) -> &'a str {
 /// The lines of a workflow fragment that are not comments.
 ///
 /// A comment can name a command — the version job's preamble explains why the bump step defers and
-/// says `cutver bump` while doing it — so a pin has to read what the runner executes, not the prose
+/// says `cutver release bump` while doing it — so a pin has to read what the runner executes, not the prose
 /// around it.
 fn code(text: &str) -> String {
     text.lines()
@@ -282,11 +282,11 @@ fn holds(test: &str, dispatch: &[(&str, &str)]) -> bool {
 const PROMOTE_STABLE: &str = "gh release edit \"$TAG\" --draft=false --prerelease=false --latest=true";
 const PROMOTE_PRERELEASE: &str = "gh release edit \"$TAG\" --draft=false --prerelease --latest=false";
 
-/// The `cutver bump` invocation exactly as the pipeline runs it today.
+/// The `cutver release bump` invocation exactly as the pipeline runs it today.
 ///
 /// Byte-identical is the requirement for a dispatch that sets no channel: the channel is appended to
 /// the argument array, so this line never learns about it and an untouched dispatch cannot change.
-const BUMP_CALL: &str = "cutver bump \"${{ inputs.bump || 'auto' }}\" \"${args[@]}\"";
+const BUMP_CALL: &str = "cutver release bump \"${{ inputs.bump || 'auto' }}\" \"${args[@]}\"";
 
 /// The argv the bump step produces for one dispatch, read from the shell it runs.
 ///
@@ -298,8 +298,8 @@ const BUMP_CALL: &str = "cutver bump \"${{ inputs.bump || 'auto' }}\" \"${args[@
 fn bump_arguments(step: &str, dispatch: &[(&str, &str)]) -> Vec<String> {
     let script = run_script(step);
     let call_at = script
-        .find("cutver bump \"")
-        .unwrap_or_else(|| panic!("the version job must run `cutver bump`: {script}"));
+        .find("cutver release bump \"")
+        .unwrap_or_else(|| panic!("the version job must run `cutver release bump`: {script}"));
     let (head, rest) = script.split_at(call_at);
     let call = rest.lines().next().unwrap_or_default();
     assert_eq!(
@@ -308,7 +308,13 @@ fn bump_arguments(step: &str, dispatch: &[(&str, &str)]) -> Vec<String> {
          spliced into the call line, or a dispatch that sets no channel stops running today's argv"
     );
 
-    let mut arguments = vec!["bump".to_string(), expand("${{ inputs.bump || 'auto' }}", dispatch)];
+    // The noun and the verb `BUMP_CALL` opens with, then the level: the argv the shell hands the
+    // binary, which is what a CLI named under a noun has to receive.
+    let mut arguments = vec![
+        "release".to_string(),
+        "bump".to_string(),
+        expand("${{ inputs.bump || 'auto' }}", dispatch),
+    ];
     // `None` while no branch is open, `Some(false)` while skipping the branch that did not apply.
     let mut branch: Option<bool> = None;
     for line in head.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -419,7 +425,7 @@ fn the_release_is_cut_by_the_cli_built_from_the_released_commit() {
     let on_path = version.find("Put the built CLI first on PATH").expect("PATH step");
     let restored = version.find("run: cutver plugin restore").expect("plugin restore step");
     let bump = version
-        .find("cutver bump \"${{ inputs.bump || 'auto' }}\"")
+        .find("cutver release bump \"${{ inputs.bump || 'auto' }}\"")
         .expect("bump step");
     assert!(
         built < on_path && on_path < restored && restored < bump,
@@ -527,7 +533,7 @@ fn workflow_requests_the_plugin_build_and_forwards_dry_run() {
 
 /// S1: the channel is the dispatch's own closed choice, and its empty default is load-bearing.
 ///
-/// The option set is `cutver bump --channel`'s ladder and nothing else: a free-text input accepts
+/// The option set is `cutver release bump --channel`'s ladder and nothing else: a free-text input accepts
 /// `alhpa`, and the bump then fails after the token mint, the checkout and the release-profile build
 /// instead of at the dispatch form. The empty option is what keeps a dispatch that never heard of the
 /// ladder on today's argv, so it has to be the default rather than the first channel in the list.
@@ -560,7 +566,7 @@ fn the_dispatch_declares_the_channel_as_a_choice_input() {
     assert_eq!(
         options,
         ["\"\"", "alpha", "beta", "rc", "stable"],
-        "the `channel` options must be the empty choice followed by the ladder `cutver bump --channel` \
+        "the `channel` options must be the empty choice followed by the ladder `cutver release bump --channel` \
          accepts, in that order: a free-text or differently-spelled option set fails at the bump, \
          after the build, instead of at the dispatch form: {input}"
     );
@@ -574,9 +580,11 @@ fn the_version_job_publishes_nothing_irreversible() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
     let version_code = code(version);
-    let bump_step = step_containing(version, "cutver bump");
+    let bump_step = step_containing(version, "cutver release bump");
     let bump_code = code(bump_step);
-    for forbidden in ["cutver publish", "cargo publish", "git tag"] {
+    // Both spellings of the closing verb: the deprecated one is still reachable through the 2.0.0
+    // shim (ADR-0008 rule 3), so a version job that regressed to it would still publish here.
+    for forbidden in ["cutver release publish", "cutver publish", "cargo publish", "git tag"] {
         assert!(
             !version_code.contains(forbidden),
             "the version job must not run `{forbidden}`: an irreversible step there means a run whose \
@@ -585,7 +593,7 @@ fn the_version_job_publishes_nothing_irreversible() {
     }
     assert!(
         bump_code.contains("--defer-publish"),
-        "the bump step must pass `--defer-publish`, or `cutver bump` runs the tag, the registry and \
+        "the bump step must pass `--defer-publish`, or `cutver release bump` runs the tag, the registry and \
          `on_post_release` inside the version job again"
     );
     assert!(
@@ -593,12 +601,12 @@ fn the_version_job_publishes_nothing_irreversible() {
         "the job outputs must come from a step that carries `id: cutver`, which is what \
          `steps.cutver.outputs.*` reads"
     );
-    // Phase 4B of #326: the bump step owns the job outputs. `cutver bump` writes them to
+    // Phase 4B of #326: the bump step owns the job outputs. `cutver release bump` writes them to
     // `$GITHUB_OUTPUT` itself, so a `--report` or a `jq` back in this job is not a style regression:
     // it is a second authority over the release result, and two authorities drift.
     assert!(
         bump_code.contains("id: cutver"),
-        "the job outputs read `steps.cutver.outputs.*`, so the step that runs `cutver bump` must \
+        "the job outputs read `steps.cutver.outputs.*`, so the step that runs `cutver release bump` must \
          carry `id: cutver` — and it must be that step, not a second one that parses its output"
     );
     assert!(
@@ -620,7 +628,7 @@ fn the_version_job_publishes_nothing_irreversible() {
     );
     assert!(
         !version_code.contains("jq"),
-        "the version job must not parse a release report with `jq`: `cutver bump` writes the outputs \
+        "the version job must not parse a release report with `jq`: `cutver release bump` writes the outputs \
          the downstream jobs read, so a parser here would silently go stale"
     );
 }
@@ -637,11 +645,11 @@ fn the_bump_step_fails_closed_when_the_tool_wrote_no_outputs() {
     const GUARD: &str = "grep -qE '^released=(true|false)$' \"$GITHUB_OUTPUT\"";
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
-    let bump_code = code(step_containing(version, "cutver bump"));
+    let bump_code = code(step_containing(version, "cutver release bump"));
 
     let call_at = bump_code
-        .find("cutver bump \"")
-        .expect("the version job must run `cutver bump`");
+        .find("cutver release bump \"")
+        .expect("the version job must run `cutver release bump`");
     let guard_at = bump_code.find(GUARD).unwrap_or_else(|| {
         panic!(
             "the bump step must read exactly `released=true` or `released=false` from \
@@ -651,7 +659,7 @@ fn the_bump_step_fails_closed_when_the_tool_wrote_no_outputs() {
     });
     assert!(
         call_at < guard_at,
-        "the guard must read $GITHUB_OUTPUT after `cutver bump` wrote it: checked before the call it \
+        "the guard must read $GITHUB_OUTPUT after `cutver release bump` wrote it: checked before the call it \
          reads a stale or absent file and fails a healthy release: {bump_code}"
     );
     assert!(
@@ -660,7 +668,8 @@ fn the_bump_step_fails_closed_when_the_tool_wrote_no_outputs() {
          run green, which is the silent no-release the report-file check used to catch: {bump_code}"
     );
     assert!(
-        bump_code.contains("::error::cutver bump wrote no usable 'released' step output; nothing was published."),
+        bump_code
+            .contains("::error::cutver release bump wrote no usable 'released' step output; nothing was published."),
         "the guard must fail with the actionable `::error::` line that says nothing was published: \
          an exit without it surfaces as a bare step failure with no cause: {bump_code}"
     );
@@ -674,28 +683,28 @@ fn the_bump_step_fails_closed_when_the_tool_wrote_no_outputs() {
 /// #259/S1: an argument array the call never expands publishes the release from the version job.
 ///
 /// `--defer-publish` is what keeps this job harmless, and it only defers if it reaches the command:
-/// the flag sitting in `args` while the invocation runs `cutver bump <level>` creates the tag,
+/// the flag sitting in `args` while the invocation runs `cutver release bump <level>` creates the tag,
 /// publishes the crate and fires `on_post_release` before a single smoke has run.
 #[test]
 fn the_bump_call_expands_the_defer_flag_it_declares() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
-    let bump_code = code(step_containing(version, "cutver bump"));
+    let bump_code = code(step_containing(version, "cutver release bump"));
 
     assert!(
         bump_code.contains("args=(--defer-publish)"),
-        "the bump step must declare `--defer-publish`: without it `cutver bump` runs the tag, the \
+        "the bump step must declare `--defer-publish`: without it `cutver release bump` runs the tag, the \
          registry and `on_post_release` inside the version job"
     );
     let call = bump_code
         .lines()
-        .find(|line| line.contains("cutver bump \"${{ inputs.bump || 'auto' }}\""))
+        .find(|line| line.contains("cutver release bump \"${{ inputs.bump || 'auto' }}\""))
         .unwrap_or_else(|| {
-            panic!("the version job must invoke `cutver bump` with the requested bump level: {bump_code}")
+            panic!("the version job must invoke `cutver release bump` with the requested bump level: {bump_code}")
         });
     assert!(
         call.contains("\"${args[@]}\""),
-        "the `cutver bump` invocation must expand the argument array: a flag left in `args` and \
+        "the `cutver release bump` invocation must expand the argument array: a flag left in `args` and \
          never passed to the command is the same as no flag, and the bump publishes irreversibly \
          before smoke runs: {call}"
     );
@@ -704,28 +713,39 @@ fn the_bump_call_expands_the_defer_flag_it_declares() {
 /// S1: a dispatch that names a channel runs the bump on that channel.
 ///
 /// The argv is the contract, not the presence of a flag: `--channel alpha` has to be two arguments
-/// after `--defer-publish`, exactly as `cutver bump --channel` parses them. Without it the workflow
+/// after `--defer-publish`, exactly as `cutver release bump --channel` parses them. Without it the workflow
 /// cuts a stable version from a dispatch that asked for an alpha, which is the whole ladder lost
 /// silently — the release is green, published, and not the prerelease the maintainer requested.
 #[test]
 fn a_dispatch_channel_reaches_the_bump_arguments() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
-    let step = step_containing(version, "cutver bump");
+    let step = step_containing(version, "cutver release bump");
 
     // The dry run is the first dispatch of the ladder: it has to read the plan for the channel it
     // was asked about, so the flag cannot be skipped when `--dry-run` is set.
     for (dry_run, expected) in [
-        ("false", vec!["bump", "minor", "--defer-publish", "--channel", "alpha"]),
+        (
+            "false",
+            vec!["release", "bump", "minor", "--defer-publish", "--channel", "alpha"],
+        ),
         (
             "true",
-            vec!["bump", "minor", "--defer-publish", "--dry-run", "--channel", "alpha"],
+            vec![
+                "release",
+                "bump",
+                "minor",
+                "--defer-publish",
+                "--dry-run",
+                "--channel",
+                "alpha",
+            ],
         ),
     ] {
         let arguments = bump_arguments(step, &[("bump", "minor"), ("channel", "alpha"), ("dry_run", dry_run)]);
         assert_eq!(
             arguments, expected,
-            "a dispatch with `channel: alpha` and `dry_run: {dry_run}` must run `cutver bump` with \
+            "a dispatch with `channel: alpha` and `dry_run: {dry_run}` must run `cutver release bump` with \
              `--channel alpha`: the bump step is the only place the channel can enter the release, and \
              a run that drops it publishes a stable version instead of the requested prerelease"
         );
@@ -742,23 +762,27 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
 fn an_empty_channel_keeps_todays_bump_arguments() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
-    let step = step_containing(version, "cutver bump");
+    let step = step_containing(version, "cutver release bump");
 
     for (bump, dry_run, expected) in [
-        ("auto", "false", vec!["bump", "auto", "--defer-publish"]),
-        ("minor", "true", vec!["bump", "minor", "--defer-publish", "--dry-run"]),
+        ("auto", "false", vec!["release", "bump", "auto", "--defer-publish"]),
+        (
+            "minor",
+            "true",
+            vec!["release", "bump", "minor", "--defer-publish", "--dry-run"],
+        ),
     ] {
         let arguments = bump_arguments(step, &[("bump", bump), ("channel", ""), ("dry_run", dry_run)]);
         assert_eq!(
             arguments, expected,
             "a dispatch with no channel must run exactly the argv it runs today, `{expected:?}`: the \
              channel is appended only when it is set, and an empty value that still contributed an \
-             argument would hand `cutver bump` a channel it never meant to publish on"
+             argument would hand `cutver release bump` a channel it never meant to publish on"
         );
     }
 }
 
-/// S1: every job output must read a key `cutver bump` writes, from the step that ran it.
+/// S1: every job output must read a key `cutver release bump` writes, from the step that ran it.
 ///
 /// The bump step appends `released`, `deferred`, `version`, `channel`, `tag` and `commit` to
 /// `$GITHUB_OUTPUT` (phase 4A of #326). An output pointing at another step, or naming a key nobody writes, resolves
@@ -766,7 +790,7 @@ fn an_empty_channel_keeps_todays_bump_arguments() {
 /// supposed to run.
 #[test]
 fn every_version_job_output_reads_a_key_the_tool_writes() {
-    /// The keys `cutver bump` writes to `$GITHUB_OUTPUT`.
+    /// The keys `cutver release bump` writes to `$GITHUB_OUTPUT`.
     const WRITTEN: [&str; 6] = ["released", "deferred", "version", "channel", "tag", "commit"];
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
@@ -807,7 +831,7 @@ fn every_version_job_output_reads_a_key_the_tool_writes() {
         let output = output.trim_end_matches(" }}");
         assert!(
             WRITTEN.contains(&output),
-            "`{key}` must read a key `cutver bump` writes ({WRITTEN:?}), not `{output}`: an unwritten \
+            "`{key}` must read a key `cutver release bump` writes ({WRITTEN:?}), not `{output}`: an unwritten \
              key resolves to an empty string and skips the jobs gated on it"
         );
     }
@@ -868,7 +892,7 @@ fn the_built_artifacts_come_from_the_release_commit() {
 fn the_tag_the_crate_and_the_draft_are_published_after_verification() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
-    let closing = publish.find("cutver publish --tag").expect("the closing phase");
+    let closing = publish.find("cutver release publish --tag").expect("the closing phase");
     let assets = publish
         .find("Download all asset artifacts")
         .expect("asset download step");
@@ -878,12 +902,12 @@ fn the_tag_the_crate_and_the_draft_are_published_after_verification() {
     let promote = publish.find(PROMOTE_STABLE).expect("promotion step");
     assert!(
         closing < assets && assets < upload && upload < promote,
-        "`cutver publish` creates the tag and the crate, the assets land in its draft, and only then \
+        "`cutver release publish` creates the tag and the crate, the assets land in its draft, and only then \
          is the draft promoted"
     );
     assert!(
         publish.contains("--commit \"${{ needs.version.outputs.commit }}\""),
-        "`cutver publish` must name the commit the verification jobs built, or it can tag a commit \
+        "`cutver release publish` must name the commit the verification jobs built, or it can tag a commit \
          nobody tested"
     );
     assert!(
@@ -893,9 +917,9 @@ fn the_tag_the_crate_and_the_draft_are_published_after_verification() {
     );
     assert!(
         publish.contains("path: ${{ runner.temp }}")
-            && publish.contains("cat \"${{ runner.temp }}/RELEASE_NOTES.md\" | cutver publish")
+            && publish.contains("cat \"${{ runner.temp }}/RELEASE_NOTES.md\" | cutver release publish")
             && publish.contains("--notes-file -"),
-        "the notes must be downloaded outside the checkout and streamed into `cutver publish`: \
+        "the notes must be downloaded outside the checkout and streamed into `cutver release publish`: \
          handing the guard a notes path makes it the one input it has to excuse, and `cargo publish` \
          in `[publish].commands` runs its own clean-tree check that knows nothing about that \
          exemption (#302, #306)"
@@ -926,7 +950,7 @@ fn the_release_carries_the_gate_verdicts_it_enforced() {
     // Ordering on the job body, comments dropped: a comment naming the command would otherwise
     // satisfy the `find` and place a step that never runs.
     let body = code(publish);
-    let created = body.find("cutver publish --tag").expect("the closing phase");
+    let created = body.find("cutver release publish --tag").expect("the closing phase");
     let assets = body
         .find("gh release upload \"$TAG\" dist/* --clobber")
         .expect("the asset upload step");
@@ -934,14 +958,14 @@ fn the_release_carries_the_gate_verdicts_it_enforced() {
     let promote = body.find(PROMOTE_STABLE).expect("the promotion step");
     assert!(
         created < attach && assets < attach && attach < promote,
-        "the verdicts must land after the plugin created the draft in `cutver publish` and next to \
+        "the verdicts must land after the plugin created the draft in `cutver release publish` and next to \
          the archives, and before the draft is promoted: a release that went public without them \
          cannot be given them afterwards, and announcing a gate it did not carry is the gap this \
          step closes"
     );
 
     // The download step is the only copy of the files — `.cutver/` is gitignored, so nothing is in
-    // the tree `cutver publish` validated — so the reader and the writer must name one directory.
+    // the tree `cutver release publish` validated — so the reader and the writer must name one directory.
     let download = step_containing(publish, "name: attestations");
     assert!(
         download.contains(&format!("path: {ATTESTATION_DIR}")) && script.contains(ATTESTATION_DIR),
@@ -950,7 +974,7 @@ fn the_release_carries_the_gate_verdicts_it_enforced() {
          no artifact ever wrote: {download}"
     );
 
-    // A missing file is refused here rather than uploaded as nothing: `cutver publish` already fails
+    // A missing file is refused here rather than uploaded as nothing: `cutver release publish` already fails
     // closed on a declared gate it holds no verdict for (`crates/cutver-core/src/bump/exec/guard.rs`), so an empty
     // directory at this point means the artifact download lost the files.
     let guard = script
@@ -981,7 +1005,7 @@ fn the_release_carries_the_gate_verdicts_it_enforced() {
 
 /// #259/S1: the publish job runs on its own runner, so it prepares its own copy of the CLI.
 ///
-/// `cutver publish` shells out to the built binary through PATH and fails closed on the
+/// `cutver release publish` shells out to the built binary through PATH and fails closed on the
 /// `[plugins.github-publish]` declaration without the restored plugin artifacts. Moving the
 /// closing step above the PATH export or above `cutver plugin restore` used to leave every other
 /// assertion in this file green, because they are all scoped to the `version` job.
@@ -1001,17 +1025,17 @@ fn the_closing_job_prepares_the_cli_it_runs() {
     let notes = publish
         .find("name: release-notes")
         .expect("the publish job must download the rendered notes");
-    let closing = publish.find("cutver publish --tag").expect("the closing phase");
+    let closing = publish.find("cutver release publish --tag").expect("the closing phase");
     assert!(
         built < on_path && on_path < restored && restored < notes && notes < closing,
         "the publish job must build the CLI, put it on PATH and restore the declared plugins before \
-         `cutver publish` runs: every step in between shells out to whatever `cutver` resolves, and \
-         `cutver publish` needs RELEASE_NOTES.md from the `release-notes` artifact to stream as its \
+         `cutver release publish` runs: every step in between shells out to whatever `cutver` resolves, and \
+         `cutver release publish` needs RELEASE_NOTES.md from the `release-notes` artifact to stream as its \
          notes"
     );
 }
 
-/// #259/S1: `cutver publish` creates the tag with `git tag -a`, which needs an author identity.
+/// #259/S1: `cutver release publish` creates the tag with `git tag -a`, which needs an author identity.
 ///
 /// The only `git config --global user.*` step lives in the `version` job, a different runner: the
 /// publish job inherits no global config, so an annotated tag there fails with `unable to
@@ -1021,14 +1045,14 @@ fn the_closing_job_prepares_the_cli_it_runs() {
 fn the_tag_creating_job_configures_the_git_identity() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
-    let closing = publish.find("cutver publish --tag").expect("the closing phase");
+    let closing = publish.find("cutver release publish --tag").expect("the closing phase");
     for needle in ["git config --global user.name", "git config --global user.email"] {
         let at = publish
             .find(needle)
             .unwrap_or_else(|| panic!("the publish job must configure the tag author with `{needle}`"));
         assert!(
             at < closing,
-            "`{needle}` must run before `cutver publish`: the tag it creates is annotated, and this \
+            "`{needle}` must run before `cutver release publish`: the tag it creates is annotated, and this \
              job inherits no global git identity"
         );
     }
@@ -1114,7 +1138,7 @@ fn publish_steps_pass_gh_token_and_tag() {
 }
 
 /// The version job renders the entry once and saves it as an artifact. The publish job downloads it
-/// and streams it into `cutver publish`, whose `on_post_release` plugin creates the draft from it;
+/// and streams it into `cutver release publish`, whose `on_post_release` plugin creates the draft from it;
 /// the promotion that follows only flips the draft state. Repeating the body there gave the release
 /// a second owner — that is how `title_template` once came out dead.
 #[test]
@@ -1202,14 +1226,14 @@ fn the_promotion_publishes_by_channel() {
     let publish = job(&workflow, "publish");
 
     // The channel travels exactly like `released`, `tag` and `commit`: an output of the step that
-    // ran `cutver bump`, declared on the `version` job and read as `needs.version.outputs.*`.
+    // ran `cutver release bump`, declared on the `version` job and read as `needs.version.outputs.*`.
     let channel = declared_outputs(version)
         .into_iter()
         .find(|(key, _)| key == "channel")
         .map(|(_, value)| value)
         .unwrap_or_else(|| {
             panic!(
-                "the version job must declare a `channel` output: `cutver bump` reports the channel \
+                "the version job must declare a `channel` output: `cutver release bump` reports the channel \
                  the run produced, and without the output the publish job cannot know whether the \
                  release it promotes is Latest or a prerelease — `needs.version.outputs.channel` \
                  then renders empty for every run"
@@ -1217,7 +1241,7 @@ fn the_promotion_publishes_by_channel() {
         });
     assert_eq!(
         channel, "${{ steps.cutver.outputs.channel }}",
-        "the `channel` output must read the step that ran `cutver bump`: that step owns the release \
+        "the `channel` output must read the step that ran `cutver release bump`: that step owns the release \
          result, so a value taken from anywhere else is empty and the promotion fails closed on \
          every stable release"
     );
@@ -1247,7 +1271,7 @@ fn the_promotion_publishes_by_channel() {
     assert_eq!(
         arms[1],
         ("alpha|beta|rc".to_string(), vec![PROMOTE_PRERELEASE.to_string()]),
-        "every channel `cutver bump --channel` accepts must publish as a marked prerelease that is \
+        "every channel `cutver release bump --channel` accepts must publish as a marked prerelease that is \
          never Latest, or `0.22.0-alpha.1` takes the slot `uses: cutver/setup@v0` with `version: \
          latest` installs by default"
     );
@@ -1267,7 +1291,7 @@ fn the_promotion_publishes_by_channel() {
     );
 }
 
-/// The guard every package-manager step carries: the channel `cutver bump` reported decides, and a
+/// The guard every package-manager step carries: the channel `cutver release bump` reported decides, and a
 /// missing token still skips the step instead of failing it.
 const STABLE_ONLY_PACKAGING: &str = "if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')";
 
@@ -1332,7 +1356,7 @@ fn the_package_manager_steps_publish_only_on_a_stable_channel() {
         assert_eq!(
             guard.trim(),
             STABLE_ONLY_PACKAGING,
-            "`{name}` must run only on the channel `cutver bump` reported, and still skip with no token"
+            "`{name}` must run only on the channel `cutver release bump` reported, and still skip with no token"
         );
     }
 
@@ -1770,6 +1794,9 @@ fn the_resubmit_dispatch_repairs_a_released_version_without_a_release() {
          {workflow_code}"
     );
     for forbidden in [
+        // Both spellings of the bump: the deprecated one still reaches the same command through the
+        // 2.0.0 shim (ADR-0008 rule 3), so a repair dispatch that regressed to it still cuts a release.
+        "cutver release bump",
         "cutver bump",
         "gh release create",
         "gh release edit",
@@ -1933,7 +1960,7 @@ fn the_render_step_prefers_the_per_tag_notes_file_and_keeps_the_template_fallbac
     assert!(
         template_line.contains("> RELEASE_NOTES.md"),
         "the fallback must still write RELEASE_NOTES.md, which is the file the `release-notes` \
-         artifact and `cutver publish` consume: {template_line}"
+         artifact and `cutver release publish` consume: {template_line}"
     );
     let template = step
         .find(TEMPLATE)
@@ -1980,7 +2007,7 @@ fn the_fallback_render_is_the_else_branch_of_the_existence_test() {
 
 /// S3a: `RELEASE_NOTES.md` has exactly one writer in the whole workflow, and it is the render step.
 ///
-/// The `release-notes` artifact carries that one file to `cutver publish`, which streams it as the
+/// The `release-notes` artifact carries that one file to `cutver release publish`, which streams it as the
 /// release body. A second writer — another step that redirects into the same path, or copies its own
 /// source over it — means the body comes from two places and which one ships depends on the step
 /// order, not on the file the author committed.
@@ -2043,7 +2070,7 @@ fn only_the_render_step_writes_the_notes_file_the_artifact_carries() {
 
 /// S2a: a notes file that exists but carries no text fails at the render step, not at the publish.
 ///
-/// `cutver publish --notes-file -` refuses an empty or whitespace-only stream (#306), and that
+/// `cutver release publish --notes-file -` refuses an empty or whitespace-only stream (#306), and that
 /// refusal lands after the bump push and every build and smoke leg: nineteen minutes into a dispatch
 /// that then fails at its last step with the branch already moved. Failing here costs one dispatch.
 /// The guard is `grep -q '[^[:space:]]'` and not `-s`, because a file holding a single newline passes
@@ -2065,14 +2092,14 @@ fn an_empty_notes_file_fails_at_the_render_step() {
     assert!(
         !step.contains("[ -s \"$notes\" ]"),
         "the emptiness check must reject whitespace, not just zero bytes: `-s` accepts a file holding \
-         only a newline, the artifact carries it, and `cutver publish` refuses the stream at the end \
+         only a newline, the artifact carries it, and `cutver release publish` refuses the stream at the end \
          of the release: {step}"
     );
     assert!(
         step.contains(GUARD),
         "the render step must test the notes file for content with `{GUARD}`: without it a file that \
          exists and carries nothing is copied to RELEASE_NOTES.md, and the release fails nineteen \
-         minutes later inside `cutver publish` with the bump already pushed: {step}"
+         minutes later inside `cutver release publish` with the bump already pushed: {step}"
     );
     let exists = step.find(EXISTS).expect("the existence test");
     let guard = step.find(GUARD).expect("the guard was found on a line of this step");
@@ -2331,7 +2358,7 @@ fn the_diagnostic_steps_name_no_token() {
 /// first write of the run.
 ///
 /// "Bloquear ambos huecos antes del bump" is a position, not a flag: the same command after
-/// `cutver bump` fails a run whose bump commit is already pushed, so the release needs a revert
+/// `cutver release bump` fails a run whose bump commit is already pushed, so the release needs a revert
 /// instead of a fix. The step is read from the `version` job and compared by index against the bump
 /// call, because a literal anywhere else in the file — a job output, another job's step, the prose
 /// around them — keeps a `contains` on the whole workflow green while the gate runs too late.
@@ -2339,7 +2366,7 @@ fn the_diagnostic_steps_name_no_token() {
 fn the_notes_preflight_runs_before_the_bump_step() {
     const STEP: &str = "name: Release notes preflight";
     const CHECK: &str = "cutver doctor --check-notes";
-    const BUMP: &str = "cutver bump \"${{ inputs.bump || 'auto' }}\"";
+    const BUMP: &str = "cutver release bump \"${{ inputs.bump || 'auto' }}\"";
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
     let step = code(step_containing(version, CHECK));
@@ -2362,7 +2389,7 @@ fn the_notes_preflight_runs_before_the_bump_step() {
         .unwrap_or_else(|| panic!("the version job must run `{BUMP}`: {version}"));
     assert!(
         gate < bump,
-        "the notes preflight must run before the bump step: `cutver bump` commits, pushes and \
+        "the notes preflight must run before the bump step: `cutver release bump` commits, pushes and \
          reports the tag, so a gate after it fails a run whose write already landed — and the tag it \
          blocks is exactly the one that then has to be reverted by hand"
     );

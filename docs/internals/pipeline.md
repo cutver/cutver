@@ -58,9 +58,9 @@ If a filesystem write, hook execution, or Git staging command fails **prior to t
 `[needs.<phase>]` is the one guard that answers a question about the host rather than the repository,
 and it is enforced where the reference page says: `bump` before the release commit, `push` before the
 branch and the release tag reach the remote, `publish` before the tag. The primary answer is
-`ReleasePlan::prepare`, which knows which phases a `cutver bump` will run — so an unmet `[needs.push]`
+`ReleasePlan::prepare`, which knows which phases a `cutver release bump` will run — so an unmet `[needs.push]`
 refuses before the tag exists instead of after it, which is the defect the declaration exists for. The
-closing phase (`cutver publish`, resumed or not) reaches neither `prepare` nor a plan, so
+closing phase (`cutver release publish`, resumed or not) reaches neither `prepare` nor a plan, so
 `publish::finalize` asks the same question at its own three boundaries, and `bump/exec/pipeline.rs`
 asks it once more immediately above `git::commit_ext`, the single line a `MutationTransaction` can no
 longer roll back.
@@ -68,7 +68,7 @@ longer roll back.
 A member of the release that a `path` need names can change between those answers, so the guard is
 asked at the boundary rather than only at the start of the run. What it never does is refuse a step
 that will not happen: a no-op release performs none of them, a `--dry-run` commits, tags and pushes
-nothing, and `bump --defer-publish` does not answer for a `publish` phase it leaves to `cutver publish`.
+nothing, and `bump --defer-publish` does not answer for a `publish` phase it leaves to `cutver release publish`.
 All three keep the exit code they had (S8).
 
 ---
@@ -103,18 +103,18 @@ Arbitrary untracked files and unstaged edits outside declared manifests and the 
 
 ## Two-Phase Release: Prepare, Verify, Publish
 
-`cutver bump` runs the whole release in one process, tag included. A release whose artifacts must be built and smoked first is cut in two instead, because a smoke failure has to publish nothing (issue #259):
+`cutver release bump` runs the whole release in one process, tag included. A release whose artifacts must be built and smoked first is cut in two instead, because a smoke failure has to publish nothing (issue #259):
 
 > [!IMPORTANT]
 > Nothing irreversible — no tag, no tag push, no floating tag move, no `[publish]` command, no `on_post_release` dispatch — happens before the artifacts built from the release commit pass their smoke.
 
-**Prepare** — `cutver bump <level> --defer-publish`:
+**Prepare** — `cutver release bump <level> --defer-publish`:
 
 1. Guard, preflight, in-memory compute, atomic apply, hooks, staging and the commit, all as above.
 2. `git push origin refs/heads/<branch>`, only when `[publish] push = true`. It is the only push the prepare phase makes, and it is what makes the release commit reachable by the jobs that build and smoke it.
-3. Stop. The summary tree marks the tag `[DEFERRED]` and names the `cutver publish --tag <TAG>` command that finishes the release.
+3. Stop. The summary tree marks the tag `[DEFERRED]` and names the `cutver release publish --tag <TAG>` command that finishes the release.
 
-**Publish** — `cutver publish --tag <TAG> [--commit <SHA>] [--notes-file <PATH|->] [--dry-run]`, after the caller verified the artifacts:
+**Publish** — `cutver release publish --tag <TAG> [--commit <SHA>] [--notes-file <PATH|->] [--dry-run]`, after the caller verified the artifacts:
 
 1. Validate, before anything is written or pushed: the working tree is clean (`require_clean_tree`, with the file named by `--notes-file` exempt because it is the command's input rather than a change in the tree — `--notes-file -` reads the notes from standard input instead, which exempts nothing because nothing has to exist in the tree, and an empty stream is refused here), the tag is a valid ref, it equals the version the manifests declare at `HEAD`, `--commit` (when given) is `HEAD`, and no release tag exists locally or remotely.
 2. Create the annotated tag on `HEAD`.
@@ -125,9 +125,9 @@ Arbitrary untracked files and unstaged edits outside declared manifests and the 
 
 Steps 2 to 6 are the code the single-process pipeline runs inline, in that order: it creates the tag first and only then pushes the branch, so a tag that cannot be created never leaves the release commit on the remote. One implementation, two entry points. Without `--defer-publish` the tail still runs in the bump process, so the split is a choice at cut time rather than a new default.
 
-**The residual, stated plainly.** The crate is published by `[publish].commands` (step 5), while the release assets are uploaded and the draft is promoted by CI afterwards. An asset-upload failure therefore leaves a published crate version with a draft nobody can see. Nothing was lost and nothing needs re-cutting: re-run the asset upload and the promotion, which clobbers the assets and treats an already-published release as a no-op. `cutver publish` itself now fails closed on the tag it already created, and a crate version can be yanked but not withdrawn.
+**The residual, stated plainly.** The crate is published by `[publish].commands` (step 5), while the release assets are uploaded and the draft is promoted by CI afterwards. An asset-upload failure therefore leaves a published crate version with a draft nobody can see. Nothing was lost and nothing needs re-cutting: re-run the asset upload and the promotion, which clobbers the assets and treats an already-published release as a no-op. `cutver release publish` itself now fails closed on the tag it already created, and a crate version can be yanked but not withdrawn.
 
-`cutver publish --resume --commit <sha>` re-enters the closing phase of a release whose steps were left undone, and it repeats only what is harmless to repeat. `[publish].commands` is not in that set: a resume refuses to run an entry without a `publish-<n>` success attestation covering the release commit, and it names the entry by its 1-based position in `[publish].commands`. Recording that attestation is what authorizes the repeat, so it must not be recorded for a crate that already went out — this residual is finished by the upload and the promotion, never by attesting a resume over it. `tests/release_deferred_publish.rs` pins both the refusal and the attestation that lifts it.
+`cutver release publish --resume --commit <sha>` re-enters the closing phase of a release whose steps were left undone, and it repeats only what is harmless to repeat. `[publish].commands` is not in that set: a resume refuses to run an entry without a `publish-<n>` success attestation covering the release commit, and it names the entry by its 1-based position in `[publish].commands`. Recording that attestation is what authorizes the repeat, so it must not be recorded for a crate that already went out — this residual is finished by the upload and the promotion, never by attesting a resume over it. `tests/release_deferred_publish.rs` pins both the refusal and the attestation that lifts it.
 
 ---
 

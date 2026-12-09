@@ -98,7 +98,7 @@ fn porcelain(fixture: &Fixture) -> String {
 
 /// The prepare phase: commit and push the branch, leave the tag to `publish`.
 fn prepare(fixture: &Fixture) -> String {
-    let out = cutver(fixture, &["bump", "minor", "--defer-publish"]);
+    let out = cutver(fixture, &["release", "bump", "minor", "--defer-publish"]);
     assert!(
         out.status.success(),
         "the prepare phase must succeed; stderr:\n{}",
@@ -110,7 +110,7 @@ fn prepare(fixture: &Fixture) -> String {
 fn attest_ok(fixture: &Fixture, gate: &str, commit: &str, conclusion: &str) {
     let out = cutver(
         fixture,
-        &["attest", gate, "--commit", commit, "--conclusion", conclusion],
+        &["gate", "attest", gate, "--commit", commit, "--conclusion", conclusion],
     );
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
 }
@@ -120,7 +120,7 @@ fn publish(fixture: &Fixture, commit: &str) -> Output {
 }
 
 fn publish_with(fixture: &Fixture, commit: &str, extra: &[&str]) -> Output {
-    let mut args = vec!["publish", "--tag", "v1.3.0", "--commit", commit];
+    let mut args = vec!["release", "publish", "--tag", "v1.3.0", "--commit", commit];
     args.extend(extra.iter().copied());
     cutver(fixture, &args)
 }
@@ -241,7 +241,7 @@ fn the_plan_reports_the_required_gates_and_the_attested_conclusion() {
     let commit = rev(&fixture.dir, "HEAD");
     attest_ok(fixture, "ci", &commit, "success");
 
-    let out = cutver(fixture, &["plan", "--json", "minor"]);
+    let out = cutver(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let raw = stdout_of(&out);
@@ -274,7 +274,7 @@ fn the_plan_reports_the_required_gates_and_the_attested_conclusion() {
     let commit = rev(&fixture.dir, "HEAD");
     attest_ok(fixture, "ci", &other, "success");
 
-    let out = cutver(fixture, &["plan", "--json", "minor"]);
+    let out = cutver(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let plan: Value = serde_json::from_str(stdout_of(&out).trim()).expect("one JSON object");
@@ -290,7 +290,7 @@ fn the_gates_table_is_a_registered_table_with_a_closed_key_set() {
     let (guard, _remote) = prepared_repo("gates-absent", "");
     let fixture = guard.fixture();
 
-    let out = cutver(fixture, &["plan", "--json", "minor"]);
+    let out = cutver(fixture, &["release", "plan", "--json", "minor"]);
 
     assert_eq!(out.status.code(), Some(0), "stderr:\n{}", stderr_of(&out));
     let plan: Value = serde_json::from_str(stdout_of(&out).trim()).expect("one JSON object");

@@ -22,6 +22,8 @@ use crate::warnings::WarningSink;
 use super::dispatch::print_error;
 use super::loading::load_config_with_path;
 
+mod attest;
+
 /// The next-steps block `add` and `remove` print, verbatim.
 ///
 /// Channel-neutral on purpose: the two steps, the order that makes them work, what `cutver` refuses to
@@ -31,9 +33,9 @@ use super::loading::load_config_with_path;
 const NEXT_STEPS: &str = "\
 Next steps:
   1. Run each gate on the release commit, in the job that can prove it, and record the verdict there:
-       cutver attest <gate> --commit \"$(git rev-parse HEAD)\" --conclusion success --run <run-url>
+       cutver gate attest <gate> --commit \"$(git rev-parse HEAD)\" --conclusion success --run <run-url>
   2. Publish only after the attestations exist, so the release reads the ones that do:
-       cutver publish --tag <tag> --commit \"$(git rev-parse HEAD)\" --require-gate <gate>
+       cutver release publish --tag <tag> --commit \"$(git rev-parse HEAD)\" --require-gate <gate>
 
   Where the steps go: the attest step belongs to the job that already runs the gate, and the publish
   step belongs to the job that closes the release, after it. Neither is a file cutver writes — this
@@ -69,6 +71,26 @@ pub fn run_gate(
             json,
         ),
         GateCommands::List { commit, json } => list(warnings, root, config_override, commit, json),
+        // `attest` writes no `[gates]` key; it records the verdict the other three answer about, which is
+        // why it reports through its own module instead of the edit path above.
+        GateCommands::Attest {
+            gate,
+            commit,
+            conclusion,
+            run,
+            json,
+        } => attest::run(
+            warnings,
+            root,
+            config_override,
+            attest::Request {
+                gate,
+                commit,
+                conclusion: conclusion.into(),
+                run,
+                json,
+            },
+        ),
     }
 }
 
@@ -319,7 +341,7 @@ fn print_list(config: &Config, path: &str, commit: Option<&str>, records: Option
                 println!("  {gate}");
             }
             println!(
-                "\n[gates] dir is not declared in {path}, so no attestation was looked up: declare the directory `cutver attest` writes to (its default is {}) and re-run.",
+                "\n[gates] dir is not declared in {path}, so no attestation was looked up: declare the directory `cutver gate attest` writes to (its default is {}) and re-run.",
                 gates::DEFAULT_DIR
             );
         }

@@ -183,7 +183,7 @@ fn a_plan_renders_notes_for_an_absent_changelog_without_creating_it() {
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["plan", "--json", "minor"])
+        .args(["release", "plan", "--json", "minor"])
         .output()
         .expect("failed to execute the cutver binary");
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();

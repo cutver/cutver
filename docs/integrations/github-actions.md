@@ -61,7 +61,7 @@ jobs:
 
       - name: Release (bump only)
         id: cutver
-        run: cutver bump auto --defer-publish
+        run: cutver release bump auto --defer-publish
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
@@ -71,17 +71,17 @@ jobs:
 
       - name: Publish the release
         if: steps.cutver.outputs.released == 'true'
-        run: cat RELEASE_NOTES.md | cutver publish --tag "${{ steps.cutver.outputs.tag }}" --commit "${{ steps.cutver.outputs.commit }}" --notes-file -
+        run: cat RELEASE_NOTES.md | cutver release publish --tag "${{ steps.cutver.outputs.tag }}" --commit "${{ steps.cutver.outputs.commit }}" --notes-file -
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
 ```
 
 Why the two commands instead of one: `--defer-publish` makes the bump create the release commit and
-push the branch, and `cutver publish` does everything after it — the tag, the floating major tag,
+push the branch, and `cutver release publish` does everything after it — the tag, the floating major tag,
 `[publish].commands` and the `on_post_release` plugins. Anything between the two runs against the exact
 commit the step output names, which is what lets a build and a smoke test sit in front of the tag. The
-step outputs are also the only thing a later step reads: `cutver bump` writes `released`, `deferred`,
+step outputs are also the only thing a later step reads: `cutver release bump` writes `released`, `deferred`,
 `version`, `channel`, `tag` and `commit` to `$GITHUB_OUTPUT` itself, so the job hands them on without a
 report file and a second parser in between.
 

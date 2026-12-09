@@ -11,8 +11,8 @@ current_source = "Cargo.toml"
 # strategy = "plugin"   # route the next version to a versioning.v1 plugin instead of the CLI argument
 
 # --- One version, three files -----------------------------------------------------------
-# `cutver bump` rewrites all three in the same commit. `cutver doctor` fails when they drift,
-# and `cutver plan` predicts the whole release from them without writing anything.
+# `cutver release bump` rewrites all three in the same commit. `cutver doctor` fails when they drift,
+# and `cutver release plan` predicts the whole release from them without writing anything.
 
 [[manifest]]
 path = "Cargo.toml"
@@ -41,11 +41,11 @@ ignore_scopes = ["release"]
 new_contributors = true        # adds a "New Contributors" section when someone is new
 # template_file = "release-notes.md"   # full control: MiniJinja, with grouped `sections`
 
-# --- Release notes: the gate `cutver doctor --check-notes` and `cutver bump` enforce ----------
+# --- Release notes: the gate `cutver doctor --check-notes` and `cutver release bump` enforce ----------
 # One `.github/releases/<tag>.md` per release (that directory is `dir`'s default), each naming the
 # breaking commits of its range by `#PR` or by 7-character short hash. `since` is the adoption floor:
 # every tag at or above it needs a notes file, and everything older is history rather than debt.
-# Declaring this table is what enables the gate: `cutver bump` then refuses the tag it would cut while
+# Declaring this table is what enables the gate: `cutver release bump` then refuses the tag it would cut while
 # that file is missing, blank, or silent about a breaking commit of `<previous tag>..HEAD`.
 [release_notes]
 since = "v1.4.0"
@@ -88,7 +88,7 @@ description = "per-platform archives"
 dir = ".cutver/attestations"
 require = ["ci", "smoke"]
 # Record a verdict, usually from the CI job that ran it:
-#   cutver attest ci --commit "$(git rev-parse HEAD)" --conclusion success --run "$RUN_URL"
+#   cutver gate attest ci --commit "$(git rev-parse HEAD)" --conclusion success --run "$RUN_URL"
 
 # --- What publishing does once everything above is green -----------------------------------
 [publish]
@@ -102,7 +102,7 @@ commands = ["cargo publish"]    # runs only after the tag exists, never before b
 # the home directory, and anything else resolves against the directory this file is in.
 # The phase set is closed to `bump`, `push` and `publish`, and `network` is deliberately not a key:
 # nothing in a lean build would verify it. `cutver doctor` prints one row per need, and
-# `cutver plan --json` carries the same array so CI can preflight a phase without running it.
+# `cutver release plan --json` carries the same array so CI can preflight a phase without running it.
 [needs.publish]
 env = ["CARGO_REGISTRY_TOKEN"]
 path = ["~/.cargo/credentials.toml"]

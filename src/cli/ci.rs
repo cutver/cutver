@@ -181,7 +181,7 @@ pub fn on_bump_success(finished: &Summary) {
     }
     let fields = fields::bump(finished);
     channel.append_outputs(&fields);
-    channel.append_summary(&summary::render("cutver bump", &fields));
+    channel.append_summary(&summary::render("cutver release bump", &fields));
 }
 
 /// Everything the channel carries for a computed `plan`: the outputs, then the summary.
@@ -198,7 +198,7 @@ pub(crate) fn on_plan_success(plan: &ReleasePlan) {
     let mut brief = vec![("level", Some(plan.level.clone()))];
     brief.extend(fields);
     brief.push(("blockers", Some(plan.blockers.len().to_string())));
-    channel.append_summary(&summary::render("cutver plan", &brief));
+    channel.append_summary(&summary::render("cutver release plan", &brief));
 }
 
 /// Everything the channel carries for a finished `publish`: the outputs, then the summary.
@@ -212,7 +212,7 @@ pub(crate) fn on_publish_success(finished: &PublishSummary) {
     }
     let fields = fields::publish(finished);
     channel.append_outputs(&fields);
-    channel.append_summary(&summary::render("cutver publish", &fields));
+    channel.append_summary(&summary::render("cutver release publish", &fields));
 }
 
 /// Appends `text` to `path`, creating the file when the runner named a path that does not exist yet.

@@ -449,7 +449,7 @@ fn list_reports_whether_each_gate_has_an_attestation_when_a_commit_is_named() {
 
     let recorded = cutver(
         fixture,
-        &["attest", "smoke", "--commit", SHA, "--conclusion", "success"],
+        &["gate", "attest", "smoke", "--commit", SHA, "--conclusion", "success"],
     );
     assert_eq!(recorded.status.code(), Some(0), "attest: {}", stderr_of(&recorded));
 

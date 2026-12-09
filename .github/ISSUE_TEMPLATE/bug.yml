@@ -31,7 +31,7 @@ body:
       label: What happened
       description: The command you ran, the output it printed, and the exit code. Paste text rather than a screenshot, so the next reader can search it.
       placeholder: |
-        $ cutver bump minor
+        $ cutver release bump minor
         ...
         $ echo $?
         1
@@ -53,7 +53,7 @@ body:
       description: The fewest steps that still show it — a fresh directory, a `cutver.toml`, one command. If the bug needs real commit history, name the commits and say why they matter.
       placeholder: |
         1. git init, one commit, a Cargo.toml at 0.1.0
-        2. cutver bump auto --dry-run
+        2. cutver release bump auto --dry-run
         3. prints ... instead of ...
     validations:
       required: true

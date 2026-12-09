@@ -1,6 +1,6 @@
-# CLI Reference: Diagnostics, Changelog, Open and Plugins
+# CLI Reference: Diagnostics, Changelog, Repo and Plugins
 
-The four commands that report, read or reach outside the repository, split from the [release command
+The commands that report, read or reach outside the repository, split from the [release command
 reference](cli.md) because nine commands on one page is past the documentation ceiling and compression
 is what deletes facts. Every command supports `--help`. Exit codes and the `--ci` channel are the same
 for all of them and documented once, [there](cli.md#exit-codes).
@@ -17,10 +17,10 @@ Validates configuration syntax, verifies declared manifest files, and detects **
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 
 The release workflow runs the same check on its `Release notes preflight` step, between `Doctor` and
-`cutver bump` (`.github/workflows/release.yml`): drift exits `2` there, a check that could not run exits
+`cutver release bump` (`.github/workflows/release.yml`): drift exits `2` there, a check that could not run exits
 `1`, and either one stops the release before any version is written. It checks the tags that exist, so it
 stops a dispatch whose history has a gap. The tag about to be cut is a different rule and a different
-authority: declaring [`[release_notes]`](configuration-tables.md#release_notes) makes `cutver bump` itself
+authority: declaring [`[release_notes]`](configuration-tables.md#release_notes) makes `cutver release bump` itself
 refuse the release before its preflight and its hooks when `<tag>.md` is missing, blank, or never names a
 breaking commit of `<previous tag>..HEAD`, so no dispatch can cut a tag whose notes nobody wrote. The
 `release: published` audit stays the after-the-fact report, for a tag cut outside this workflow.
@@ -70,10 +70,14 @@ empty commit list. The object opens with `schemaVersion` and then the release co
 
 ---
 
-### `cutver open`
+### `cutver repo`
+
+The noun that reaches outside the workspace. One verb so far, `cutver repo open`.
+
+#### `repo open`
 
 Resolves the repository remote, a release or a tag comparison to a URL and opens it in a browser, or
-prints it: `cutver open [TARGET] [--print-url] [--browser <BROWSER>]`. `TARGET` takes a version
+prints it: `cutver repo open [TARGET] [--print-url] [--browser <BROWSER>]`. `TARGET` takes a version
 (`0.9.1`), a range (`v1.0.0...v1.1.0`) or the literal `compare`, and omitting it targets the repository
 remote. `changelog open` is the same surface reached through the changelog command, listed above with
 the flags it shares.
@@ -105,7 +109,7 @@ cutver plugin remove <NAME> [--keep-artifact]
 
 ## Related Documentation
 
-- [Release Command Reference](cli.md): exit codes, the `--ci` channel and the five release commands.
+- [Release Command Reference](cli.md): exit codes, the `--ci` channel and the release verbs, `config init` and the gate group.
 - [Plugin Reference](plugins.md): the install flow, capabilities and the `[plugins.<name>]` keys.
 - [Complete cutver.toml Configuration Reference](configuration.md): every configuration key.
 - [Machine Contract](../internals/machine-contract.md): `schemaVersion`, every JSON surface, and exit codes.

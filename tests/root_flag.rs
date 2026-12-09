@@ -118,7 +118,7 @@ fn a_root_flag_names_the_directory_init_initializes() {
     target.write("package.json", r#"{"version": "1.2.3"}"#);
 
     let output = cutver_command(&nowhere.dir)
-        .args(["init", "--root"])
+        .args(["config", "init", "--root"])
         .arg(&target.dir)
         .output()
         .expect("failed to run cutver");
@@ -141,7 +141,7 @@ fn a_root_flag_names_the_directory_init_initializes() {
     // The same run without the flag initializes the working directory instead, which is what `init`
     // has always done: with no flag, no behaviour changes.
     let without = cutver_command(&nowhere.dir)
-        .args(["init"])
+        .args(["config", "init"])
         .output()
         .expect("failed to run cutver");
     assert!(without.status.success(), "{}", String::from_utf8_lossy(&without.stderr));

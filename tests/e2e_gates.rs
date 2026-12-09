@@ -103,7 +103,7 @@ fn porcelain(fixture: &Fixture) -> String {
 
 /// The prepare phase: commit and push the branch, leave the tag to `publish`.
 fn prepare(fixture: &Fixture) -> String {
-    let out = cutver(fixture, &["bump", "minor", "--defer-publish"]);
+    let out = cutver(fixture, &["release", "bump", "minor", "--defer-publish"]);
     assert!(
         out.status.success(),
         "the prepare phase must succeed; stderr:\n{}",
@@ -113,7 +113,7 @@ fn prepare(fixture: &Fixture) -> String {
 }
 
 fn attest(fixture: &Fixture, gate: &str, commit: &str, conclusion: &str, run: Option<&str>) -> Output {
-    let mut args = vec!["attest", gate, "--commit", commit, "--conclusion", conclusion];
+    let mut args = vec!["gate", "attest", gate, "--commit", commit, "--conclusion", conclusion];
     if let Some(run) = run {
         args.push("--run");
         args.push(run);
@@ -128,7 +128,7 @@ fn attest_ok(fixture: &Fixture, gate: &str, commit: &str, conclusion: &str) -> O
 }
 
 fn publish(fixture: &Fixture, commit: &str, extra: &[&str]) -> Output {
-    let mut args = vec!["publish", "--tag", "v1.3.0", "--commit", commit];
+    let mut args = vec!["release", "publish", "--tag", "v1.3.0", "--commit", commit];
     args.extend(extra.iter().copied());
     cutver(fixture, &args)
 }

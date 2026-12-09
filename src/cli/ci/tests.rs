@@ -120,7 +120,7 @@ fn a_field_is_one_line_and_an_absent_value_is_omitted() {
 #[test]
 fn the_summary_block_is_a_heading_and_one_bullet_per_field() {
     let block = summary::render(
-        "cutver bump",
+        "cutver release bump",
         &[
             ("released", Some("true".to_string())),
             ("commit", None),
@@ -128,7 +128,10 @@ fn the_summary_block_is_a_heading_and_one_bullet_per_field() {
         ],
     );
 
-    assert_eq!(block, "### cutver bump\n\n- released: `true`\n- tag: `v1.3.0`\n");
+    assert_eq!(
+        block,
+        "### cutver release bump\n\n- released: `true`\n- tag: `v1.3.0`\n"
+    );
 }
 
 /// S3: a value carrying a backtick cannot close its own span, and one carrying a newline cannot open

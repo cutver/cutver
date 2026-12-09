@@ -353,7 +353,7 @@ fn plan_keeps_every_documented_key_in_schema_version_one() {
     let guard = workspace("schema-plan");
     let fixture = guard.fixture();
 
-    let document = stdout_of_success(fixture, &["plan", "--json"], "cutver plan --json");
+    let document = stdout_of_success(fixture, &["release", "plan", "--json"], "cutver plan --json");
 
     assert_surface("`cutver plan --json`", &document, &PLAN_KEYS, COMPACT_PREFIX);
 
@@ -383,7 +383,7 @@ fn bump_dry_run_keeps_every_documented_key_in_schema_version_one() {
 
     let document = stdout_of_success(
         fixture,
-        &["bump", "--json", "--dry-run"],
+        &["release", "bump", "--json", "--dry-run"],
         "cutver bump --json --dry-run",
     );
 
@@ -408,7 +408,7 @@ fn publish_dry_run_keeps_every_documented_key_in_schema_version_one() {
 
     let document = stdout_of_success(
         fixture,
-        &["publish", "--tag", "v1.2.3", "--dry-run", "--json"],
+        &["release", "publish", "--tag", "v1.2.3", "--dry-run", "--json"],
         "cutver publish --dry-run --json",
     );
 
@@ -437,7 +437,16 @@ fn attest_keeps_every_documented_key_in_schema_version_one() {
 
     let document = stdout_of_success(
         fixture,
-        &["attest", "ci", "--commit", &sha, "--conclusion", "success", "--json"],
+        &[
+            "gate",
+            "attest",
+            "ci",
+            "--commit",
+            &sha,
+            "--conclusion",
+            "success",
+            "--json",
+        ],
         "cutver attest --json",
     );
 
@@ -460,7 +469,7 @@ fn init_keeps_every_documented_key_in_schema_version_one() {
     // observable without a `cutver.toml` already existing.
     fixture.write("package.json", PACKAGE_JSON);
 
-    let document = stdout_of_success(fixture, &["init", "--json"], "cutver init --json");
+    let document = stdout_of_success(fixture, &["config", "init", "--json"], "cutver init --json");
 
     assert_surface("`cutver init --json`", &document, &INIT_KEYS, COMPACT_PREFIX);
 
@@ -483,7 +492,7 @@ fn a_refused_publish_keeps_stdout_empty_and_the_envelope_whole() {
     let behind = git_sha(fixture, "HEAD^", "the publish refusal");
 
     let output = cutver_command(&fixture.dir)
-        .args(["publish", "--tag", "v1.2.3", "--commit", &behind, "--json"])
+        .args(["release", "publish", "--tag", "v1.2.3", "--commit", &behind, "--json"])
         .output()
         .expect("failed to execute the cutver binary");
 
@@ -793,7 +802,7 @@ fn the_error_envelope_keeps_every_documented_key_in_schema_version_one() {
     let fixture = guard.fixture();
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "--json"])
+        .args(["release", "bump", "--json"])
         .output()
         .expect("failed to execute the cutver binary");
     assert_eq!(

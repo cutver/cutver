@@ -1,4 +1,4 @@
-//! `cutver bump`: runs the release and reports it — as a tree, as JSON on stdout, or into a file.
+//! `cutver release bump`: runs the release and reports it — as a tree, as JSON on stdout, or into a file.
 //!
 //! `--json` prints the release result as one compact JSON object on stdout. It is the last line
 //! cutver writes there, but it is not necessarily the only one: `[preflight]` steps and the git

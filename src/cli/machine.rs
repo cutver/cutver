@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 
-use super::args::{ChangelogCommands, Commands, PluginCommands};
+use super::args::{ChangelogCommands, Commands, ConfigCommands, PluginCommands, ReleaseCommands};
 use crate::contract::Versioned;
 
 /// Whether this invocation asked for machine output. Written once by [`select`] at the top of the
@@ -32,14 +32,19 @@ pub fn is_machine() -> bool {
 /// object alone, so its failure has to be readable alone too.
 pub fn wants_machine(command: &Commands) -> bool {
     match command {
-        Commands::Bump { json, report, .. } => *json || report.is_some(),
-        Commands::Plan { json, .. } => *json,
-        Commands::Publish { json, .. } => *json,
-        Commands::Attest { json, .. } => *json,
-        // `gate` asks for the envelope per action: `add`, `remove` and `list` each carry `--json`, which
-        // the argument type answers for, the way `plugin`'s subcommands do.
+        // Each family answers for itself, one verb at a time: 2.0.0 moved the verbs and nothing about the
+        // question "did this invocation ask for machine output".
+        Commands::Release { command } => match command {
+            ReleaseCommands::Bump { json, report, .. } => *json || report.is_some(),
+            ReleaseCommands::Plan { json, .. } => *json,
+            ReleaseCommands::Publish { json, .. } => *json,
+        },
+        Commands::Config { command } => match command {
+            ConfigCommands::Init { json, .. } => *json,
+        },
+        // `gate` asks for the envelope per action: `add`, `remove`, `list` and `attest` each carry `--json`,
+        // which the argument type answers for, the way `plugin`'s subcommands do.
         Commands::Gate { command } => command.wants_json(),
-        Commands::Init { json, .. } => *json,
         Commands::Doctor { json, .. } => *json,
         Commands::Changelog { command } => matches!(
             command,
@@ -56,7 +61,7 @@ pub fn wants_machine(command: &Commands) -> bool {
             | PluginCommands::Update(_)
             | PluginCommands::Remove { .. } => false,
         },
-        Commands::Open { .. } | Commands::External(_) => false,
+        Commands::Repo { .. } | Commands::External(_) => false,
     }
 }
 
@@ -165,80 +170,22 @@ pub fn try_emit_failure(code: FailureCode, message: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::args::{BumpLevel, PluginAddArgs, PluginInfoArgs, PluginSearchArgs};
     use clap::Parser;
 
     // The global is deliberately not flipped here: the test binary runs these tests in parallel in
     // one process, so `select`/`is_machine` are proven by `tests/machine_error_contract.rs`.
 
-    fn bump(json: bool, report: Option<&str>) -> Commands {
-        Commands::Bump {
-            level: BumpLevel::Auto,
-            dry_run: false,
-            skip_preflight: Vec::new(),
-            first_release: false,
-            defer_publish: false,
-            channel: None,
-            json,
-            report: report.map(std::path::PathBuf::from),
-        }
-    }
-
-    fn plan(json: bool) -> Commands {
-        Commands::Plan {
-            level: BumpLevel::Auto,
-            json,
-            skip_preflight: Vec::new(),
-            first_release: false,
-            channel: None,
-        }
-    }
-
-    fn plugin(command: PluginCommands) -> Commands {
-        Commands::Plugin { command }
-    }
-
-    fn publish(json: bool) -> Commands {
-        Commands::Publish {
-            tag: "v1.3.0".into(),
-            commit: None,
-            notes_file: None,
-            require_gate: Vec::new(),
-            dry_run: false,
-            resume: false,
-            json,
-        }
-    }
-
-    /// `attest`'s verdict type belongs to `args` and is not re-exported, so the helper parses the
-    /// invocation a user writes instead of naming the type: the flag has to reach the parser anyway.
-    fn attest(json: bool) -> Commands {
-        let mut args = vec![
-            "cutver",
-            "attest",
-            "ci",
-            "--commit",
-            "0123456789abcdef0123456789abcdef01234567",
-            "--conclusion",
-            "success",
-        ];
-        if json {
-            args.push("--json");
-        }
-        crate::cli::args::Cli::try_parse_from(args)
-            .expect("`attest` parses")
+    /// The command one invocation selects, parsed the way the process parses it.
+    ///
+    /// Since 2.0.0 the surface is a tree (ADR-0008), and naming the argv a user writes is both shorter
+    /// than building the nested enum by hand and truer: a test that says `release plan --json` cannot
+    /// drift from the spelling the parser accepts.
+    fn commands(argv: &[&str]) -> Commands {
+        let mut argv = argv.to_vec();
+        argv.insert(0, "cutver");
+        crate::cli::args::Cli::try_parse_from(argv)
+            .expect("the invocation parses")
             .command
-    }
-
-    fn init(json: bool) -> Commands {
-        Commands::Init {
-            update: false,
-            force: false,
-            path: None,
-            no_template: false,
-            dry_run: false,
-            json,
-        }
     }
 
     #[test]
@@ -264,14 +211,21 @@ mod tests {
 
     #[test]
     fn a_multiline_message_stays_inside_one_json_line() {
-        let json =
-            render_failure(FailureCode::Bump, "first line\n  Where: somewhere\n  Fix: do this").expect("it renders");
+        let json = render_failure(
+            FailureCode::Bump,
+            "first line
+  Where: somewhere
+  Fix: do this",
+        )
+        .expect("it renders");
 
         assert_eq!(json.lines().count(), 1, "the envelope is one line: {json}");
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("it is valid JSON");
         assert_eq!(
             parsed["error"]["message"],
-            "first line\n  Where: somewhere\n  Fix: do this"
+            "first line
+  Where: somewhere
+  Fix: do this"
         );
     }
 
@@ -321,76 +275,50 @@ mod tests {
 
     #[test]
     fn a_command_that_asks_for_machine_output_selects_the_envelope() {
-        assert!(wants_machine(&bump(true, None)), "`bump --json`");
-        assert!(wants_machine(&bump(false, Some("release.json"))), "`bump --report`");
-        assert!(wants_machine(&plan(true)), "`plan --json`");
-        assert!(wants_machine(&publish(true)), "`publish --json`");
-        assert!(wants_machine(&attest(true)), "`attest --json`");
-        assert!(wants_machine(&init(true)), "`init --json`");
-        assert!(wants_machine(&Commands::Doctor {
-            check_changelog: false,
-            check_notes: false,
-            json: true
-        }));
-        assert!(wants_machine(&Commands::Changelog {
-            command: ChangelogCommands::Latest {
-                include_header: false,
-                path: None,
-                template: None,
-                json: true,
-            },
-        }));
-        assert!(wants_machine(&Commands::Changelog {
-            command: ChangelogCommands::Show {
-                version: "1.0.0".into(),
-                include_header: false,
-                path: None,
-                template: None,
-                json: true,
-            },
-        }));
-        assert!(wants_machine(&plugin(PluginCommands::List { json: true })));
-        assert!(wants_machine(&plugin(PluginCommands::Info(PluginInfoArgs {
-            name: "github-publish".into(),
-            registry: None,
-            json: true,
-        }))));
-        assert!(wants_machine(&plugin(PluginCommands::Search(PluginSearchArgs {
-            query: None,
-            registry: None,
-            json: true,
-        }))));
+        for argv in [
+            &["release", "bump", "--json"][..],
+            &["release", "bump", "--report", "release.json"],
+            &["release", "plan", "--json"],
+            &["release", "publish", "--tag", "v1.3.0", "--json"],
+            &[
+                "gate",
+                "attest",
+                "ci",
+                "--commit",
+                "abc1234",
+                "--conclusion",
+                "success",
+                "--json",
+            ],
+            &["gate", "list", "--json"],
+            &["config", "init", "--json"],
+            &["doctor", "--json"],
+            &["changelog", "latest", "--json"],
+            &["changelog", "show", "1.0.0", "--json"],
+            &["plugin", "list", "--json"],
+            &["plugin", "info", "github-publish", "--json"],
+            &["plugin", "search", "--json"],
+        ] {
+            assert!(wants_machine(&commands(argv)), "{argv:?} asks for machine output");
+        }
     }
 
     #[test]
     fn a_command_that_asks_for_human_output_keeps_the_human_line() {
-        assert!(!wants_machine(&bump(false, None)), "`bump`");
-        assert!(!wants_machine(&plan(false)), "`plan`");
-        assert!(!wants_machine(&publish(false)), "`publish`");
-        assert!(!wants_machine(&attest(false)), "`attest`");
-        assert!(!wants_machine(&init(false)), "`init`");
-        assert!(!wants_machine(&Commands::Doctor {
-            check_changelog: false,
-            check_notes: false,
-            json: false
-        }));
-        assert!(!wants_machine(&Commands::Changelog {
-            command: ChangelogCommands::Latest {
-                include_header: false,
-                path: None,
-                template: None,
-                json: false,
-            },
-        }));
-        assert!(!wants_machine(&plugin(PluginCommands::List { json: false })));
-        assert!(!wants_machine(&plugin(PluginCommands::Add(PluginAddArgs {
-            name: "github-publish".into(),
-            version: None,
-            registry: None,
-            events: Vec::new(),
-            manifest_match: Vec::new(),
-            dry_run: false,
-            force: false,
-        }))));
+        for argv in [
+            &["release", "bump"][..],
+            &["release", "plan"],
+            &["release", "publish", "--tag", "v1.3.0"],
+            &["gate", "attest", "ci", "--commit", "abc1234", "--conclusion", "success"],
+            &["gate", "add", "ci"],
+            &["config", "init"],
+            &["doctor"],
+            &["changelog", "latest"],
+            &["plugin", "list"],
+            &["plugin", "add", "github-publish"],
+            &["repo", "open"],
+        ] {
+            assert!(!wants_machine(&commands(argv)), "{argv:?} keeps the human channel");
+        }
     }
 }

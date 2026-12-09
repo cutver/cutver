@@ -54,7 +54,7 @@ require_clean_tree = true
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "minor"])
+        .args(["release", "bump", "minor"])
         .output()
         .expect("failed to execute cutver bump");
 
@@ -133,7 +133,7 @@ Contributors:
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "minor"])
+        .args(["release", "bump", "minor"])
         .output()
         .expect("failed to execute cutver bump");
 
@@ -282,7 +282,7 @@ require_clean_tree = true
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "patch"])
+        .args(["release", "bump", "patch"])
         .output()
         .expect("failed to execute cutver bump");
 
@@ -366,7 +366,7 @@ require_clean_tree = true
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "minor"])
+        .args(["release", "bump", "minor"])
         .output()
         .expect("failed to execute cutver bump");
 
@@ -438,7 +438,7 @@ require_clean_tree = true
     );
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "minor"])
+        .args(["release", "bump", "minor"])
         .output()
         .expect("failed to execute cutver bump");
 
@@ -487,7 +487,7 @@ fn test_header_template_evaluation() {
     run_git_ok(&fixture.dir, &["commit", "--allow-empty", "-m", "fix: tiny fix"]);
 
     let output = cutver_command(&fixture.dir)
-        .args(["bump", "patch"])
+        .args(["release", "bump", "patch"])
         .output()
         .expect("failed to execute cutver bump");
 

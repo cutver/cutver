@@ -61,7 +61,7 @@ fn stderr_of(output: &Output) -> String {
 fn a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged() {
     let dir = TempDir::new().expect("a temporary workspace");
 
-    let output = run_in(&dir, &["bump", "--json"]);
+    let output = run_in(&dir, &["release", "bump", "--json"]);
 
     assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr_of(&output));
     assert!(
@@ -97,7 +97,7 @@ fn a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged()
 fn the_human_path_keeps_the_rendered_error_and_prints_no_json() {
     let dir = TempDir::new().expect("a temporary workspace");
 
-    let output = run_in(&dir, &["bump"]);
+    let output = run_in(&dir, &["release", "bump"]);
 
     assert_eq!(output.status.code(), Some(1));
     let stderr = stderr_of(&output);
@@ -119,7 +119,7 @@ fn the_human_path_keeps_the_rendered_error_and_prints_no_json() {
 fn the_report_flag_alone_selects_the_machine_failure() {
     let dir = TempDir::new().expect("a temporary workspace");
 
-    let output = run_in(&dir, &["bump", "--report", "release.json"]);
+    let output = run_in(&dir, &["release", "bump", "--report", "release.json"]);
 
     assert_eq!(output.status.code(), Some(1));
     let stderr = stderr_of(&output);

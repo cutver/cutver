@@ -3,6 +3,38 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v2.0.0 — 2026-12-09
+
+> [!WARNING]
+> **Breaking changes**
+
+> - **cli**: group every first-level command under a noun in [#484](https://github.com/cutver/cutver/pull/484) ([4839f95](https://github.com/cutver/cutver/commit/4839f957d26d56962b9fd210b2967146eb2dd928)) by @Row0902
+>   > **Migration**: the first-level commands `bump`, `plan`, `publish`, `init`,
+
+### 🐛 Fixes
+- **cli**: spell the new tree in the engine's refusal remedies in [#485](https://github.com/cutver/cutver/pull/485) ([2407160](https://github.com/cutver/cutver/commit/240716023588e806226007874d7c1d006c406577)) by @Row0902
+- **plugin**: read a document once per doctor run in [#474](https://github.com/cutver/cutver/pull/474) ([97f2b99](https://github.com/cutver/cutver/commit/97f2b9960c8582c0199892bc91f978e6f93bc869)) by @Row0902
+- **bump**: take the release date from the caller instead of the clock in [#472](https://github.com/cutver/cutver/pull/472) ([99b708a](https://github.com/cutver/cutver/commit/99b708accac910260f2f2a9bdbd8710a3d6abfca)) by @Row0902
+
+### 📚 Documentation
+- **release**: say the signing is deferred in the 2.0.0 notes in [#488](https://github.com/cutver/cutver/pull/488) ([7592cc1](https://github.com/cutver/cutver/commit/7592cc1a6354c265ae64af47336ba363dec52b97)) by @Row0902
+- **adr**: defer ADR-0009 and record what the sigstore spike measured in [#487](https://github.com/cutver/cutver/pull/487) ([e3b3b70](https://github.com/cutver/cutver/commit/e3b3b70f75255125037938357dd1443b74205e9f)) by @Row0902
+- **release**: write the 2.0.0 notes for the command taxonomy in [#486](https://github.com/cutver/cutver/pull/486) ([962f6cd](https://github.com/cutver/cutver/commit/962f6cd73323931b4c9564055c40383f49760aba)) by @Row0902
+- **adr**: record the command taxonomy and the attestation signing design in [#483](https://github.com/cutver/cutver/pull/483) ([0b8069b](https://github.com/cutver/cutver/commit/0b8069b1fd1bc38b772d6a6d4ba197f05277e20a)) by @Row0902
+- **odd**: propose the gates the 1.0.x cycle found missing in [#481](https://github.com/cutver/cutver/pull/481) ([8c0adf0](https://github.com/cutver/cutver/commit/8c0adf099b331987d030681aaf547bace5e0e7df)) by @Row0902
+- **release**: write the 1.0.1 notes in [#477](https://github.com/cutver/cutver/pull/477) ([3e02aa7](https://github.com/cutver/cutver/commit/3e02aa7b3310af41f8b7c459794ec76acd95cabb)) by @Row0902
+- **odd**: close the 1.0.x stabilization cycle in [#476](https://github.com/cutver/cutver/pull/476) ([239f3ce](https://github.com/cutver/cutver/commit/239f3ce27fa60d48bac34f7322079ada5ac07f45)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: revert v1.0.1 to 1.0.0 in [#482](https://github.com/cutver/cutver/pull/482) ([bfe401a](https://github.com/cutver/cutver/commit/bfe401a743711bc10372826e2d5f0e6045954890)) by @Row0902
+- **release**: revert the manual 1.0.1 bump in [#480](https://github.com/cutver/cutver/pull/480) ([f09d8fa](https://github.com/cutver/cutver/commit/f09d8fa7a2de1cf16d40b7e61e09a1bc6b2470b9)) by @Row0902
+- **needs**: prove a need unmet with a variable the host cannot export in [#478](https://github.com/cutver/cutver/pull/478) ([d63511b](https://github.com/cutver/cutver/commit/d63511b32bf53525ecdfcd9f0e2d96d09998d342)) by @Row0902
+- **changelog**: pin that a plugin-shaped entry is found again in [#475](https://github.com/cutver/cutver/pull/475) ([f44b89a](https://github.com/cutver/cutver/commit/f44b89a51533ec563a63b3963d2606e1eaa925d2)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v1.0.0...v2.0.0](https://github.com/cutver/cutver/compare/v1.0.0...v2.0.0)
 ## v1.0.0 — 2026-12-06
 
 > [!WARNING]

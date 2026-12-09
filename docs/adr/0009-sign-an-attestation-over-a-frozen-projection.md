@@ -1,12 +1,18 @@
 # ADR-0009: Sign an attestation over a frozen projection, with two trust roots
 
-**Status**: accepted
+**Status**: accepted, deferred — see the status note
 **Date**: 2026-12-08
 **Owner**: repository maintainer
 **Review date**: 2027-12-08
 
-**Implementation**: not started. Accepted by the maintainer on 2026-12-08 and committed to ship in `2.0.0`
-alongside the noun taxonomy of ADR-0008.
+> **Status note, 2026-12-09**: rule 4 as written cannot be implemented. A spike against `sigstore` 0.15.1
+> found no plain-key signing path, and a verification policy that requires a certificate (the evidence is
+> under rule 4). The record is deferred, not withdrawn: the projection and the reason not to sign the file
+> survive, and both are decided with the verifier present. It did not ship in `2.0.0`, which went out with
+> the taxonomy alone; what reopens it is a consumer outside the machine that writes the record, or a
+> decision that `[gates] require` must stop being self-attestation.
+
+**Implementation**: not started, and not scheduled.
 
 ## Context
 
@@ -83,22 +89,26 @@ Five rules.
    already harmless. A gate has one verdict, so the default assumption is two identities produce two
    records, not two signatures on one.
 
-4. **Two schemes, two trust roots, one payload — and the heavy one outside the engine.** Both schemes
-   sign `PAE(covers, payload)`, byte for byte identical; the scheme selects a **trust root**, never
-   whether the payload is valid.
-   - `ed25519` — `ed25519-dalek`, offline, deterministic. `keyid` is the SHA-256 fingerprint of the
-     public key. The private key never enters the repository or the attestation directory.
-   - `sigstore-bundle-v0.3` — the bundle as sigstore emits it, unre-wrapped. Identity is the OIDC
-     `issuer` plus the SAN `subject`, which is the only check that separates "valid signature" from
-     "valid signature from the workflow this repository trusts".
-   - Placement: `cutver-core` keeps the projection, JCS, PAE and sha256. A new
-     `crates/cutver-attest-sign` holds both schemes — `ed25519-dalek` by default, `sigstore` behind a
-     non-default feature. `tests/lean_dependency_graph.rs` forbids only `extism` and `wasmtime`, so that
-     test does not decide this; the `compile_error!` above and `CONTRACT.md` do.
-   - Every use of `sigstore` passes through a trait owned here, so its pre-1.0 API churn touches one
-     file.
-   - Verification must build and run **without a network stack**: the `verify` feature without
-     `sigstore-trust-root`, with `trusted_root.json` pinned in the repository.
+4. **One scheme signs; a second may only verify. A trust root decides who you accept, never whether the
+   payload is valid — and that is the line `sigstore` cannot walk, because its policy reads the signer out
+   of the certificate.** `sigstore` 0.15.1 cannot sign arbitrary bytes with a plain
+   key: a `SigningContext` holds Fulcio, Rekor and a CTFE keyring, `signer` takes an OIDC identity token,
+   and the artifact carries the issued certificate, so offline signing has no path. Its shipped policy is
+   `Identity { issuer, subject }` read from that certificate, so a key-signed bundle does not verify with
+   it either.
+   - `ed25519` — the only scheme that signs: `ed25519-dalek`, offline, deterministic. `keyid` is the
+     SHA-256 fingerprint of the public key. The private key never enters the repository or the attestation
+     directory, and that is the whole gain: it moves the key off the machine that writes the record.
+   - `sigstore-bundle-v0.3` — **verification only**, over a bundle something else produced, which here
+     means `cosign sign-blob` over `SHA256SUMS` in `.github/workflows/release.yml`. Identity is the OIDC
+     `issuer` plus the SAN `subject`, and that policy is the validity decision, not a root swapped under
+     one payload.
+   - Placement: the signing scheme stays out of `cutver-core`, whose job is the projection, and is one
+     scheme, so it needs no new crate yet. Anything linking `sigstore` requires OpenSSL or aws-lc-rs
+     (`src/crypto/backend/mod.rs:31-33`), so it cannot enter the default build of a binary shipped for
+     eight targets; if it ever enters, it is a non-default feature of a separate crate.
+   - Verification must build and run **without a network stack**: the signing scheme verifies offline, and
+     a `sigstore` verifier pins its own `trusted_root.json`, with the expiry that carries.
 
 5. **Verification is fail-closed and reports three verdicts that never merge.** Integrity (known
    `covers`, digest matches, signature valid against a configured root) runs always and offline.
@@ -107,6 +117,22 @@ Five rules.
    day. Freshness (certificate validity at signing time, Rekor inclusion) is opt-in behind an explicit
    flag: it needs the network and is not deterministic. Unknown `scheme`, unknown `covers`, mismatched
    digest and untrusted signer are refusals, never best effort.
+
+## Open decisions
+
+Two, and they are why this record is deferred rather than implemented. Neither is an implementation
+detail.
+
+1. **Who verifies.** Today writer and reader are one principal: `.cutver/` is gitignored as
+   "machine-written verdicts, never sources" (`.gitignore:9-11`), and `cutver.toml:52-57` has the release
+   workflow write the verdicts that `cutver publish` reads in the same run, on the same ephemeral runner.
+   A signature there authenticates nobody. The narrower question is real: `publish` reads a file it cannot
+   vouch for, so an attestation can be written by hand and the smoke matrix skipped. If that must stop,
+   `ed25519` with the private key in the release workflow's secret and the public key committed is the
+   whole feature.
+2. **Where the trust root lives.** Rule 5 says "against a configured root" and no surface configures one:
+   no `[gates]` key, no flag, no canonical directory. That is a contract decision, and the verifier's verb
+   belongs to ADR-0008 — `gate verify` is a reserved, unimplemented slot.
 
 ## Alternatives
 
@@ -118,7 +144,7 @@ Five rules.
 | Make the whole file a DSSE envelope | Standards-complete on day one | **rejected for now** — same restructuring cost. Rules 1 and 4 keep the DSSE half that matters (`covers` + PAE), so wrapping in a real DSSE envelope later is additive: the signed bytes do not change |
 | `sigstore` for both schemes, using its key interface | One crate, one bundle format | **rejected** — drags OpenSSL or aws-lc-rs into a local signature that needs neither, and makes the local path unbuildable without a C toolchain |
 | `ed25519` only | No supply risk at all | **rejected** — makes the CI identity whoever holds a static key, which is the compromise sigstore exists to remove |
-| **This record**: projection + JCS + PAE, two schemes behind one trait | Two golden-vector sets and a build matrix | **accepted** |
+| **This record**: projection + JCS + PAE, one signing scheme, a verifier that may join later | One golden-vector set now, and a second the day a verifier appears | **accepted, deferred** |
 
 ## Consequences
 
@@ -126,8 +152,8 @@ Five rules.
   trait. No existing record is touched, re-signed or migrated.
 - **Easier**: a semantic change is a new `covers`. Old records keep verifying under the code that read
   them, with no compatibility branch.
-- **Harder**: two golden-vector sets, one per scheme, and the `ed25519` one must hold forever. It is the
-  only thing standing between a serialization refactor and silently invalidating history.
+- **Harder**: one golden-vector set, for `ed25519`, and it must hold forever. It is the only thing
+  standing between a serialization refactor and silently invalidating history.
 - **Harder**: a pinned `trusted_root.json` is a datum with an expiry all its own, and a stale pin makes
   verification fail closed on a valid bundle.
 - **Downside**: `sha2` becomes a non-optional dependency of the engine, and a `sigstore` build carries
@@ -138,21 +164,21 @@ Five rules.
 
 ## Residual
 
-- Not verified: whether `sigstore` 0.15.1 can produce a bundle for arbitrary bytes with a plain key and
-  no Fulcio identity or registry. Its signing path is artifact-digest oriented (`DigestWriter`,
-  `hashedrekord`) and `SigningSession` is Fulcio-centric. Reading `src/bundle/sign.rs` in full is phase
-  3's first step; if a plain-key bundle is not available, the fallback is `cosign` produces the bundle
-  and `cutver` keeps only the verifier.
+- **Answered, 2026-12-09**: `sigstore` 0.15.1 offers no plain-key bundle. `src/bundle/sign.rs:267-348`
+  requires Fulcio, Rekor and an OIDC identity token, and `src/bundle/verify/policy.rs:249-276` reads the
+  signer identity out of the certificate, so a key-signed bundle neither exists nor verifies. If sigstore
+  enters at all, it is as a verifier of what `cosign` emitted — see rule 4.
 - Not verified: which `trusted_root.json` a `cutver` record should pin, and how the pin is refreshed.
 - Not decided here: the verbs that sign and verify. ADR-0008 owns the command surface.
 - Not measured: the build-time and artifact-size cost of the `sigstore` feature.
 
 ## Reopen condition
 
-Reopens when `sigstore` reaches 1.0 with a pure-Rust backend, which would make rule 4's placement
-unnecessary and the separate crate optional; or with evidence that the projection's enumerated set is
-insufficient — a field a policy needs to authenticate that `covers` v1 does not sign. It does not reopen
-on the observation that two schemes are more work than one, which is recorded above.
+Reopens when a consumer verifies an attestation outside the machine that wrote it, or when the maintainer
+rules that `[gates] require` must stop being self-attestation; then the open decisions above are answered
+first and one scheme is implemented, not two. It also reopens when `sigstore` reaches 1.0 with a
+pure-Rust backend, which would make a verifier buildable without a C toolchain. It does not reopen on the
+observation that two schemes are more work than one — that is recorded above as measured, not as taste.
 
 ## Traceability
 

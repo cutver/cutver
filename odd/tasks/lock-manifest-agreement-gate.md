@@ -31,7 +31,10 @@ the manifests, **before** any CI leg runs a `--locked` command. One work unit, r
   two tests. S1.
 - **T4** — `docs/internals/local-gate.md`: the new step in the table, and why it cannot be a cargo
   command. S1.
-- **T5** — One commit on a feature branch; commit recorded here.
+- **T5** — One commit on a feature branch: **`21f8f05`**, on `feat/lock-manifest-agreement-gate`, created
+  off `main` (`82a52e8`). The branch is **not pushed** and no pull request exists: push and pull
+  request are the owner's decisions, not this task's. This line lands as its own documentation commit,
+  because recording a SHA inside the commit it names would change that SHA.
 
 ## Log
 

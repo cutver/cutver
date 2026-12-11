@@ -116,10 +116,16 @@ SKIP_NO_TARGET="the $LINUX_TARGET target is not installed; \`rustup target add $
 SKIP_NO_CC="zstd-sys (via extism) compiles C for $LINUX_TARGET and needs $LINUX_CC, which is not on PATH here"
 
 # --- the steps, in the workflow's order --------------------------------------------------------
-STEPS='toolchain dependency-shape build test test-plugins clippy clippy-plugins linux-clippy linux-plugins-clippy fmt'
+# `lock` comes first, ahead of every other step and of the workflow's own order, because an outdated
+# `Cargo.lock` is not a defect any of them can report: cargo dies while resolving the graph, so even
+# `build` would answer `cannot update the lock file … because --locked was passed` and stop there
+# (`odd/tasks/ecosystem-gates.md` S2). This step is also the only one that runs without cargo, which
+# is the whole reason it can.
+STEPS='lock toolchain dependency-shape build test test-plugins clippy clippy-plugins linux-clippy linux-plugins-clippy fmt'
 
 label() {
 	case "$1" in
+	lock) printf 'lock/manifest agreement (Cargo.lock matches the manifests)' ;;
 	toolchain) printf 'toolchain (rustc -V, cargo -V)' ;;
 	dependency-shape) printf 'lean dependency shape (no WebAssembly runtime)' ;;
 	build) printf 'build (default features)' ;;
@@ -136,6 +142,13 @@ label() {
 # One step: return 0 for passed, 2 for "not run here" with $SKIP_REASON set, anything else failed.
 run_step() {
 	case "$1" in
+	lock)
+		# POSIX sh and one awk pass: no cargo, no network, no temporary files. It is here rather
+		# than in `tests/` because a `#[test]` needs cargo to build it, and cargo is what a stale
+		# lock kills first — the proof that this check goes red lives in
+		# `tests/lock_agreement_gate.rs` instead.
+		sh scripts/lock-agreement.sh .
+		;;
 	toolchain)
 		rustc -V && cargo -V
 		;;

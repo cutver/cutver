@@ -49,6 +49,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      # S2 (`odd/tasks/ecosystem-gates.md`): an outdated `Cargo.lock` used to surface as `cannot
+      # update the lock file … because --locked was passed` at the first `--locked` step of every
+      # leg, costing a full push-to-red cycle per incident. This step runs before all of them, needs
+      # no toolchain because it invokes no cargo, and names the package that moved. `shell: bash`
+      # because the Windows runner defaults to `pwsh`, where this script cannot execute.
+      - name: Lock/manifest agreement
+        shell: bash
+        run: sh scripts/lock-agreement.sh
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # `cargo tree` needs a cargo invocation that must not nest inside `cargo test`, which is why
@@ -121,6 +129,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      # S2: every job that runs a `--locked` command runs the gate in its own steps first. Jobs run
+      # concurrently, so a step in `test` protects nothing here.
+      - name: Lock/manifest agreement
+        shell: bash
+        run: sh scripts/lock-agreement.sh
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -138,6 +151,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Lock/manifest agreement
+        shell: bash
+        run: sh scripts/lock-agreement.sh
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo publish --dry-run --locked

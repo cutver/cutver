@@ -56,7 +56,7 @@ fn git_stdout(repo: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-fn git(repo: &PathBuf, args: &[&str]) {
+fn git(repo: &Path, args: &[&str]) {
     assert!(
         Command::new("git")
             .current_dir(repo)
@@ -65,6 +65,12 @@ fn git(repo: &PathBuf, args: &[&str]) {
             .unwrap()
             .success()
     );
+}
+
+/// Commits the working tree as `author`, the shape `list_authors_since` resolves an identity from.
+fn commit_as(dir: &Path, message: &str, author: &str) {
+    let author_arg = format!("--author={author}");
+    git(dir, &["commit", "-am", message, &author_arg, "-q"]);
 }
 
 #[test]
@@ -271,14 +277,7 @@ fn push_executes_to_remote_without_publishing_local_tags() {
     let remote = std::env::temp_dir().join(tmp_id("cutver-git-remote"));
     let _ = fs::remove_dir_all(&remote);
     fs::create_dir_all(&remote).unwrap();
-    assert!(
-        Command::new("git")
-            .current_dir(&remote)
-            .args(["init", "--bare", "-q"])
-            .status()
-            .unwrap()
-            .success()
-    );
+    git_stdout(&remote, &["init", "--bare", "-q"]);
     git(&dir, &["remote", "add", "origin", remote.to_str().unwrap()]);
     git(&dir, &["tag", "v1.0.0"]);
 
@@ -295,6 +294,48 @@ fn push_executes_to_remote_without_publishing_local_tags() {
     // The release tag has its own call, and it names exactly one ref.
     assert_eq!(push_tag(&dir, "v1.0.0", false).unwrap(), None);
     assert_eq!(git_stdout(&remote, &["tag", "-l", "v1.0.0"]).trim(), "v1.0.0");
+
+    let _ = fs::remove_dir_all(&remote);
+}
+
+/// S4/S5 (#490): a rejection the remote sends is quoted in the pushed ref's detail, so the server's
+/// own words reach the error, its remedy and the `--json` envelope instead of dying in the stderr
+/// `Command::status()` inherited and never read.
+#[test]
+fn push_quotes_the_remote_rejection_in_the_error_detail() {
+    let dir = tmp_repo();
+    let remote = std::env::temp_dir().join(tmp_id("cutver-git-rejecting-remote"));
+    let _ = fs::remove_dir_all(&remote);
+    fs::create_dir_all(&remote).unwrap();
+    // A non-bare remote refuses to move the branch it has checked out, and that refusal is the
+    // remote's receive-pack speaking: real server stderr with no hook to install or mark executable,
+    // so it refuses the same way on every platform.
+    git_stdout(&remote, &["init", "-q"]);
+    git(&dir, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&dir, &["tag", "v1.0.0"]);
+
+    // A push the remote accepts reports no detail: the capture runs (git writes its progress to
+    // stderr either way), and nothing it holds reaches the success path.
+    assert_eq!(push_tag(&dir, "v1.0.0", false).unwrap(), None);
+
+    let err = push(&dir, None, false).unwrap_err();
+
+    let Error::PushRef { detail, .. } = err else {
+        panic!("a refused push reports a push-ref failure, got {err}")
+    };
+    assert!(
+        detail.contains("refusing to update checked out branch"),
+        "the remote's own words must reach the caller, got: {detail}"
+    );
+    assert!(
+        detail.contains("remote rejected"),
+        "the server's verdict stays named, got: {detail}"
+    );
+    assert_eq!(
+        detail.lines().count(),
+        1,
+        "the detail is one line so the remedy under it keeps its shape, got: {detail}"
+    );
 
     let _ = fs::remove_dir_all(&remote);
 }
@@ -390,67 +431,29 @@ fn test_list_authors_since_and_between() {
 
     // New commit by another author
     fs::write(dir.join("x"), "c2").unwrap();
-    Command::new("git")
-        .current_dir(&dir)
-        .args(["commit", "-am", "c2", "--author=Alice <a@e.com>", "-q"])
-        .status()
-        .unwrap();
+    commit_as(&dir, "c2", "Alice <a@e.com>");
 
     let authors_new = list_authors_since(&dir, Some("v1.0.0")).unwrap();
     assert_eq!(authors_new, vec!["Alice".to_string()]);
 
     // Commit with GitHub noreply email (with ID+)
     fs::write(dir.join("x"), "c3").unwrap();
-    Command::new("git")
-        .current_dir(&dir)
-        .args([
-            "commit",
-            "-am",
-            "c3",
-            "--author=Full Name <167712855+Row0902@users.noreply.github.com>",
-            "-q",
-        ])
-        .status()
-        .unwrap();
+    commit_as(&dir, "c3", "Full Name <167712855+Row0902@users.noreply.github.com>");
 
     // Commit with GitHub noreply email (without ID+)
     fs::write(dir.join("x"), "c4").unwrap();
-    Command::new("git")
-        .current_dir(&dir)
-        .args([
-            "commit",
-            "-am",
-            "c4",
-            "--author=Octo Cat <octocat@users.noreply.github.com>",
-            "-q",
-        ])
-        .status()
-        .unwrap();
+    commit_as(&dir, "c4", "Octo Cat <octocat@users.noreply.github.com>");
 
     // Commit with normal email to be mapped by .mailmap
     fs::write(dir.join("x"), "c5").unwrap();
-    Command::new("git")
-        .current_dir(&dir)
-        .args(["commit", "-am", "c5", "--author=Old Name <mapped@e.com>", "-q"])
-        .status()
-        .unwrap();
+    commit_as(&dir, "c5", "Old Name <mapped@e.com>");
 
     // Add .mailmap mapping Old Name to New Name
     fs::write(dir.join(".mailmap"), "New Name <mapped@e.com>\n").unwrap();
 
     // Another commit by Row0902 to test deduplication
     fs::write(dir.join("x"), "c6").unwrap();
-    Command::new("git")
-        .current_dir(&dir)
-        .args([
-            "commit",
-            "-am",
-            "c6",
-            "--author=Row0902 <167712855+Row0902@users.noreply.github.com>",
-            "-q",
-        ])
-        .status()
-        .unwrap();
+    commit_as(&dir, "c6", "Row0902 <167712855+Row0902@users.noreply.github.com>");
 
     let authors_after = list_authors_since(&dir, Some("v1.0.0")).unwrap();
     assert_eq!(
@@ -634,14 +637,7 @@ fn test_remote_tag_exists_handles_missing_remote_and_tags() {
     let remote = std::env::temp_dir().join(tmp_id("cutver-git-remote-tag"));
     let _ = fs::remove_dir_all(&remote);
     fs::create_dir_all(&remote).unwrap();
-    assert!(
-        Command::new("git")
-            .current_dir(&remote)
-            .args(["init", "--bare", "-q"])
-            .status()
-            .unwrap()
-            .success()
-    );
+    git_stdout(&remote, &["init", "--bare", "-q"]);
     git(&dir, &["remote", "add", "origin", remote.to_str().unwrap()]);
 
     // Tag does not exist yet

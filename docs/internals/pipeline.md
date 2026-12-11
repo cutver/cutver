@@ -154,6 +154,11 @@ remote state after an abort is predictable:
 | Release tag | the branch moved; the floating tag did not move; no publish command ran |
 | Floating major tag | branch and release tag published; no publish command ran |
 
+The detail it carries is git's own stderr for that push, folded onto one line (each line trimmed,
+blank lines dropped, the rest joined with ` | `) and bounded to 1200 characters, so a server-side
+verdict such as `! [remote rejected] v1 -> v1 (failed)` reaches the human error, its remedy and the
+`--json` envelope instead of dying in a stream cutver inherited and discarded (issue #490).
+
 > [!NOTE]
 > A detached HEAD cannot name a branch. The push then aborts with
 > `git::Error::PushBranchUnresolved` before anything is sent; set `[git] require_branch` to name the

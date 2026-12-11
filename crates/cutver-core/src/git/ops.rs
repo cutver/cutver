@@ -2,7 +2,7 @@ use super::status::{current_branch, rev_parse};
 use super::tags::tag_exists;
 use super::types::{Error, TagName, TagPrefix};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 pub fn stage(repo: impl AsRef<Path>, paths: &[String], dry_run: bool) -> Result<Option<String>, Error> {
     if paths.is_empty() {
@@ -186,6 +186,12 @@ pub(crate) fn tag_force_push_args(tag_name: &str) -> Vec<String> {
 }
 
 /// Runs one push. A dry run reports the command without sending anything.
+///
+/// A live push captures both streams instead of inheriting them the way `status()` does, because
+/// the refusal that matters is the remote's: a rejected receive-pack writes
+/// `! [remote rejected] v1 -> v1 (failed)` on stderr, and discarding it left the detail saying only
+/// that the command exited (#490). This is the capture `remote_tag_exists` already uses for
+/// `ls-remote`, so the server's own words reach the error, its remedy and the `--json` envelope.
 fn run_push(
     repo: &Path,
     argv: &[String],
@@ -198,26 +204,63 @@ fn run_push(
     if dry_run {
         return Ok(Some(command));
     }
-    let status = Command::new("git")
+    let output = Command::new("git")
         .current_dir(repo)
         .args(argv)
-        .status()
+        .output()
         .map_err(|source| Error::PushRef {
             refspec: refspec.to_string(),
             detail: format!("the git process could not be started: {source}"),
             where_: where_.to_string(),
             fix: fix.to_string(),
         })?;
-    if status.success() {
-        Ok(None)
-    } else {
-        Err(Error::PushRef {
-            refspec: refspec.to_string(),
-            detail: format!("`{command}` exited with {status}"),
-            where_: where_.to_string(),
-            fix: fix.to_string(),
-        })
+    if output.status.success() {
+        // An accepted push reports no detail: the capture ran, and nothing it holds reaches the
+        // success path.
+        return Ok(None);
     }
+    Err(Error::PushRef {
+        refspec: refspec.to_string(),
+        detail: push_refusal_detail(&command, &output),
+        where_: where_.to_string(),
+        fix: fix.to_string(),
+    })
+}
+
+/// The longest stderr excerpt a refusal quotes, in characters. A receive-pack refusal measured at
+/// 1.1 KB (the branch a non-bare remote has checked out, with git's whole explanation of it), so the
+/// cap keeps a real refusal whole and only bounds a transport that repeats itself. An excerpt that
+/// reaches it ends in `…`, so a truncated quote never reads as the whole answer.
+const STDERR_QUOTE_LIMIT: usize = 1200;
+
+/// The detail one refused push reports: the command, its status, and git's own stderr.
+///
+/// stderr is folded onto **one** line — each line trimmed, blank lines dropped, the rest joined
+/// with ` | ` — because the detail is one field of a message that already carries `Where:` and
+/// `Fix:` lines, and a multi-line server answer would push the remedy out of shape.
+fn push_refusal_detail(command: &str, output: &Output) -> String {
+    let quoted = quoted_stderr(&output.stderr);
+    if quoted.is_empty() {
+        format!("`{command}` exited with {}", output.status)
+    } else {
+        format!("`{command}` exited with {}: {quoted}", output.status)
+    }
+}
+
+/// One bounded line of git's stderr, or an empty string when it said nothing.
+fn quoted_stderr(stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let folded = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ");
+    if folded.chars().count() <= STDERR_QUOTE_LIMIT {
+        return folded;
+    }
+    let kept: String = folded.chars().take(STDERR_QUOTE_LIMIT).collect();
+    format!("{kept}…")
 }
 
 pub fn update_floating_tag(

@@ -412,6 +412,41 @@ fn a_refused_publish_prints_the_envelope_on_stderr_and_leaves_stdout_empty() {
     );
 }
 
+/// S4 (#490): the refusal a remote sends reaches the machine channel, so a consumer reads why the
+/// closing phase stopped instead of only that it did. The stderr is folded onto one line, which is
+/// what keeps this envelope one line however many lines the remote wrote.
+#[test]
+fn a_rejected_push_carries_the_remote_stderr_into_the_failure_envelope() {
+    let (guard, remote) = released_workspace("publish-json-rejected-push", true);
+    let fixture = guard.fixture();
+    let hook = remote.dir.join("hooks").join("pre-receive");
+    std::fs::create_dir_all(hook.parent().expect("the hook lives in hooks/")).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho 'tag ruleset: v0 is immutable' >&2\nexit 1\n").unwrap();
+    make_executable(&hook);
+
+    let out = publish(&fixture.dir, &["--tag", "v1.3.0", "--json"]);
+
+    assert_eq!(out.status.code(), Some(1), "stderr:\n{}", stderr_of(&out));
+    assert!(
+        out.stdout.is_empty(),
+        "a refused push prints nothing on stdout: {:?}",
+        stdout_of(&out)
+    );
+    let stderr = stderr_of(&out);
+    assert_eq!(
+        stderr.lines().count(),
+        1,
+        "the envelope is one line whatever the remote wrote: {stderr:?}"
+    );
+    let envelope = object(&stderr, "the failure envelope");
+    assert_eq!(envelope["error"]["code"], "publish", "{stderr}");
+    let message = envelope["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("tag ruleset: v0 is immutable") && message.contains("remote rejected"),
+        "the remote's own words must reach the machine channel, got: {message}"
+    );
+}
+
 /// S6: without the flag the closing phase prints exactly the tree it always printed, so `--json` is
 /// the only difference between the two channels.
 #[test]

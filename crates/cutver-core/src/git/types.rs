@@ -340,6 +340,11 @@ pub enum Error {
     Output { source: std::io::Error },
     #[error("invalid commit sha '{sha}': {reason}")]
     InvalidSha { sha: String, reason: String },
+    /// A push the remote refused, named by the refspec it was sending.
+    ///
+    /// `detail` is git's own stderr for the failed push, folded onto one line: that is where the
+    /// remote's verdict (`! [remote rejected] …`) reaches the user and the `--json` envelope, since
+    /// git wrote it to a stream cutver used to inherit and discard (#490).
     #[error("push of '{refspec}' failed: {detail}\n  Where: {where_}\n  Fix: {fix}")]
     PushRef {
         refspec: String,

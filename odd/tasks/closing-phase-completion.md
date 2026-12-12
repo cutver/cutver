@@ -122,3 +122,31 @@ about the product's shape rather than repairs to the contract this task lands.
   records (a `post-release-<plugin>` gate, read as a prefix the way `publish-<n>` is) would close it.
   Until then the limit is documented in `docs/internals/release-resume.md`, and the repair is to attest
   the dispatch by hand (`cutver gate attest post-release --commit <sha> --conclusion success`).
+
+- **L5** (verification, round one) — an independent read-only verifier confirmed S2-S7 by probe, not
+  by reading my summary: the attestation names the release commit and a failing entry leaves none, an
+  attested entry is never re-run, a hole in the prefix refuses with nothing written, a dispatch happens
+  only when the channel attests no `post-release`, and a damaged or foreign-commit attestation reads as
+  unattested. It also found four things. **D1 (blocker)**: the inline `release bump` path wrote the
+  record and its clean-tree guard did not declare the directory, so the next release refused on
+  `?? .cutver/` — fixed by giving the bump path the same `gates::declared_input` the publish path uses,
+  not a second spelling of the path. **D2**: `publish_commands_run` counted the declaration, not what
+  ran. **D3**: `--resume --dry-run` did not name the entry the real resume would run. **D4**:
+  `--resume` without `--commit` panicked in a debug build, so the test that pinned that refusal was
+  passing on a panic.
+- **L6** (verification, round two, and a defect it took two passes to kill) — the fixes for D1, D3 and
+  D4 held and were confirmed by probe; D2 did not. The first fix derived the count from
+  `resume_from.map_or(0, |from| from - 1)`, and `resume_from` is `None` both when this was not a resume
+  and when a resume found every entry attested — so a resume that ran nothing reported the whole
+  declaration. My own read of that diff found it before the worker's tests did, the second verifier
+  reproduced it, and the fix moved the tally to the only place that knows it: the step that spawns the
+  child (`Ran.executed` → `PublishSummary.commands_ran`). Arithmetic across module boundaries produced
+  this bug twice; a value the code already holds cannot drift again.
+- **L7** (slice record) — 1,715 authored changed lines over two commits (`baab580` the spec,
+  `7ec3336` the work), past the 400-line target. One unit because the contract does not split: the
+  writer, the reader, the resume decision and the docs describe one behaviour, and any subset leaves a
+  release flow that either writes evidence nothing reads or reads evidence nothing writes. It ships as
+  one pull request against `main`; the seams are `publish/resume.rs` (writer, prefix reader, gap
+  refusal), `publish/commands.rs` + `post_release.rs` (the two decision points), `src/cli/runner` +
+  `src/cli/ci` (what a human and a machine read) and `tests/release_deferred_publish.rs` (the proofs,
+  51 tests).

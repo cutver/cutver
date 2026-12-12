@@ -184,6 +184,8 @@ fn the_publish_fields_report_what_the_closing_phase_did() {
         publish_push_command: Some("git push origin refs/tags/v1.3.0".to_string()),
         publish_commands: vec!["cargo publish".to_string()],
         publish_command_results: Vec::new(),
+        resume_from: None,
+        commands_ran: 1,
         post_release_left_alone: Vec::new(),
         post_release_dispatched: Vec::new(),
         tag_skipped: false,

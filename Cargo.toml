@@ -19,7 +19,7 @@ members = ["crates/cutver-pdk", "crates/cutver-core"]
 # The engine, published on its own schedule (ADR-0007). `version` is declared beside `path` on
 # purpose: `cargo publish` strips the path and resolves this version from the registry, so a
 # path-only declaration would compile here and fail at release time, after the tag exists.
-cutver-core = { version = "0.5.0", path = "crates/cutver-core" }
+cutver-core = { version = "0.6.0", path = "crates/cutver-core" }
 clap = { version = "4", features = ["derive"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

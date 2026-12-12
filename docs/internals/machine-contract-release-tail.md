@@ -39,18 +39,25 @@ The shape is `PublishJson` (`src/cli/runner/publish.rs:204`); the keys, in order
   fact, and it appears in `pushed_refs` only when `[publish] push` is on.
 - `publish_commands` — one entry per declared `[publish] commands`, in declaration order: `position`
   (1-based in the declaration, and the `publish-<n>` gate name a resume looks for), `command` (the
-  template after interpolation) and `exit_code` (the code the child exited with — `null` for a command
-  that did not run, which is a `--dry-run`, and for a child a signal ended, which has no code,
-  `crates/cutver-core/src/bump/exec/command.rs:71`). A consumer reads each code here instead of scraping the logs.
+  template after interpolation) and `exit_code` (the code the child exited with). `exit_code` is
+  `null` for a command that did not run: a `--dry-run`, a child a signal ended, which has no code
+  (`crates/cutver-core/src/bump/exec/command.rs:71`), and an entry a real `--resume` left alone because
+  the gate channel already attests it (`publish-<n>` for the release commit). The entry is still listed
+  in all three cases, so a consumer reads the declaration and the outcome together; a caller that has
+  to tell "did not run" from "ran" reads `null` as "not by this invocation".
 - `post_release` — the `on_post_release` outcome, as `dispatched` and `left_alone`. `dispatched` names
   the plugins the phase dispatched, and a `--dry-run` dispatches them with `dry_run: true` in the
   payload, so the list is what a real run names; the manager holds them in a map, so a consumer sorts
   the list rather than reading it as declaration order. `left_alone` is the sorted plugins a `--resume`
-  refused to repeat — a plugin is arbitrary code that may already have run in the attempt the resume
-  continues — and it is empty on a plain run.
+  left alone because the `post-release` record attests that dispatch — a plugin is arbitrary code that
+  may already have run in the attempt the resume continues — and it is empty on a plain run. One
+  record covers every plugin, so a resume re-dispatches all of them when that record is absent, which
+  is the limit [Resuming a Closing Phase](release-resume.md) states.
 
 `--dry-run` changes values and never keys: `pushed_refs` is `[]`, `floating_tag_moved` is `false`, every
 `exit_code` is `null`, and the rest reads the same, so an adapter parses one schema for both runs. A
+`null` `exit_code` has more than one cause — a rehearsal, and an entry a real resume did not run — and
+`dry_run` is what tells them apart. A
 failed publish writes no object at all — the envelope is the whole stderr line, and stdout stays empty.
 
 ## `cutver gate attest --json`

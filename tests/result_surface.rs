@@ -60,7 +60,7 @@ const SUMMARY_KEYS: [&str; 21] = [
 ];
 
 /// The keys `PublishSummary` reports, in declaration order.
-const PUBLISH_KEYS: [&str; 11] = [
+const PUBLISH_KEYS: [&str; 13] = [
     "tag",
     "commit",
     "push_refs",
@@ -68,6 +68,8 @@ const PUBLISH_KEYS: [&str; 11] = [
     "publish_push_command",
     "publish_commands",
     "publish_command_results",
+    "resume_from",
+    "commands_ran",
     "post_release_left_alone",
     "post_release_dispatched",
     "tag_skipped",
@@ -267,6 +269,8 @@ fn a_publish_result_serializes_with_every_field_a_consumer_reads() {
         publish_push_command: Some("git push origin refs/tags/v1.3.0".to_string()),
         publish_commands: vec!["cargo publish".to_string()],
         publish_command_results: Vec::new(),
+        resume_from: None,
+        commands_ran: 0,
         post_release_left_alone: vec!["deploy".to_string()],
         post_release_dispatched: vec!["notify".to_string()],
         tag_skipped: false,

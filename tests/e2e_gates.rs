@@ -438,7 +438,9 @@ fn a_legacy_attestation_without_the_version_key_still_satisfies_the_gate() {
     assert_eq!(fixture.read("published.txt").trim(), "published 1.3.0");
 }
 
-/// PRESERVE: a project that requires no gate publishes exactly as it did before the gate channel.
+/// PRESERVE: a project that requires no gate publishes exactly as it did before the gate channel, and
+/// requires none: nothing is checked against a gate and none is fabricated. The only record on disk is
+/// the one the run writes for itself — the `[publish] commands` entry it ran (#326 S2).
 #[test]
 fn a_release_that_requires_no_gate_is_unchanged() {
     let (guard, remote) = prepared_repo("gates-none", "");
@@ -450,10 +452,15 @@ fn a_release_that_requires_no_gate_is_unchanged() {
     assert!(out.status.success(), "stderr:\n{}", stderr_of(&out));
     assert_eq!(rev(&remote.dir, "refs/tags/v1.3.0^{commit}"), head);
     assert_eq!(fixture.read("published.txt").trim(), "published 1.3.0");
-    assert!(
-        !fixture.dir.join(".cutver").exists(),
-        "no attestation directory is created by a release that reads no gate"
-    );
+    let recorded: Value = serde_json::from_str(&fixture.read(".cutver/attestations/publish-1.json"))
+        .expect("the run records the one command it ran, as one JSON object");
+    assert_eq!(recorded["gate"], "publish-1");
+    assert_eq!(recorded["commit"], head, "the record names the release commit");
+    assert_eq!(recorded["conclusion"], "success");
+    for gate in ["ci", "smoke"] {
+        let path = fixture.dir.join(format!(".cutver/attestations/{gate}.json"));
+        assert!(!path.exists(), "no '{gate}' record may be fabricated");
+    }
 }
 
 /// L13/S9: a damaged attestation is "no attestation" — named as unreadable, never an error, and the

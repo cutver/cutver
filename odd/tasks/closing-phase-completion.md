@@ -150,3 +150,15 @@ about the product's shape rather than repairs to the contract this task lands.
   refusal), `publish/commands.rs` + `post_release.rs` (the two decision points), `src/cli/runner` +
   `src/cli/ci` (what a human and a machine read) and `tests/release_deferred_publish.rs` (the proofs,
   51 tests).
+
+- **L8** (CI, 2026-12-12, and the engine version this costs) — the pull request went red on all seven
+  test legs and on `Publish dry-run`, one cause with two faces. The branch was cut from `main` before
+  #493 landed, so it carried no snapshot and the public surface moved freely while the version stood
+  still; rebased onto `main`, the gate said exactly that, naming `bump::types => pub enum Error`. And
+  `Publish dry-run` packages the CLI and resolves `cutver-core` from the registry, where 0.5.0 has
+  neither the new error variants nor the new summary fields. Both are the architecture working: the
+  engine is published separately (ADR-0007), so an engine surface change has to publish before the CLI
+  can. `cutver-core` therefore moves **0.5.0 → 0.6.0** here — a minor on a 0.x crate, which is where the
+  enum rename belongs — the snapshot is refreshed at the new version, and the root declaration follows.
+  The precedent is the same one that made 0.4.0 and 0.5.0 land within an hour, and it is the cost S1
+  exists to make visible at the commit instead of at the release.

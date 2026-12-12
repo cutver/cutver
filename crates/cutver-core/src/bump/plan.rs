@@ -29,6 +29,7 @@ use crate::bump::exec::{
 use crate::bump::types::{BumpLevel, Change};
 use crate::changelog::{self, InterpolationContext};
 use crate::config::Config;
+use crate::config::gates;
 use crate::config::needs::Need;
 use crate::conventional;
 use crate::git;
@@ -212,7 +213,13 @@ impl ReleasePlan {
         let read_only = request.mode.read_only();
         let mut blockers = Vec::new();
 
-        match git::require_clean_tree(repo, config.git.require_clean_tree) {
+        // The attestation directory is an input, not a change in the tree (#326 S10, S2).
+        // `gates::declared_input` is the one authority for which directory that is, and the closing
+        // phase declares it through the same function: a release writes
+        // `.cutver/attestations/publish-1.json`, and the next release in the same checkout must not
+        // read it as an uncommitted change.
+        let declared = gates::declared_input(config);
+        match git::status::require_clean_tree_except(repo, config.git.require_clean_tree, declared.as_slice()) {
             Ok(()) => {}
             Err(err) if read_only => blockers.push(dirty_tree_blocker(&err)),
             Err(err) => return Err(err.into()),

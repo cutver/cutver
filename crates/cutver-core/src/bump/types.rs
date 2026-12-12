@@ -98,14 +98,23 @@ pub enum Error {
         actual: String,
     },
     #[error(
-        "`cutver release publish --resume` will not repeat `[publish] commands` entry {index} ('{command}'): the gate channel holds no '{gate}' attestation with conclusion 'success' for release commit {commit} (looked for '{path}')\n  Where: `cutver release publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: a `[publish] commands` entry is an arbitrary command, so a resume repeats it only when the gate channel already records it as done for this commit, and '{gate}' names the entry's 1-based position in the declaration. Once that step really succeeded, record the verdict (`cutver gate attest {gate} --commit {commit} --conclusion success`) and re-run the resume. Nothing was written, pushed or executed."
+        "`cutver release publish --resume` cannot read the `[publish] commands` attestations for commit {commit} as a contiguous prefix: entry {missing} ('{command}') is not attested while entry {attested} is (looked for '{attested_path}')\n  Where: `cutver release publish --resume` preconditions, before the tag, the pushes and the publish commands\n  Fix: only this program writes a `publish-<n>` record, and it writes them in declaration order, so a hole here is cutver's own bookkeeping and not a state a release is resumed from: the records and the run disagree about what happened, and executing the rest would guess at a command nobody can say ran. Compare the channel with `[publish] commands` and either delete the record for entry {attested} ('{attested_path}') so the resume starts from entry {missing}, or, if entry {missing} really finished outside this run, record it (`cutver gate attest publish-{missing} --commit {commit} --conclusion success`) and re-run the resume. Nothing was written, pushed or executed."
     )]
-    ResumePublishCommandUnattested {
-        index: usize,
+    ResumeAttestationGap {
+        commit: String,
+        missing: usize,
+        attested: usize,
         command: String,
+        attested_path: String,
+    },
+    #[error(
+        "the run could not record its '{gate}' attestation for release commit {commit}: {reason}\n  Where: `cutver release publish`, immediately after the step the gate names completed and before the next one starts\n  Fix: the step really ran, so the release is further along than the gate channel says. Make '{dir}' writable, or move the channel with `[gates] dir`, and record the verdict this run could not (`cutver gate attest {gate} --commit {commit} --conclusion success`) before re-running: a resume reads that record to decide whether the step may be skipped. Nothing was rolled back, tagged or pushed again."
+    )]
+    PublishAttestation {
         gate: String,
         commit: String,
-        path: String,
+        dir: String,
+        reason: String,
     },
     #[error(
         "declared artifact '{label}' matched {found} file(s), {required} required (glob '{glob}')\n  Where: `cutver release publish` artifact verification, after validation and before the tag, the pushes and the publish commands\n  Fix: build the files the glob names before publishing, or correct the `[[artifact]]` declaration in cutver.toml. Nothing was tagged, pushed or executed."
@@ -295,9 +304,8 @@ pub enum Error {
 
 /// One unmet `[needs.<phase>]` declaration, as the refusal prints it (#326 gap 8).
 ///
-/// Boxed inside [`Error::NeedUnmet`] for the same 128-byte `bump::Error` budget `Tag` and
-/// `TagInClosingPhase` are boxed for: six strings in the variant itself put the enum at 144 bytes, which
-/// `plugin::error::tests::plugin_error_stays_within_the_bump_result_budget` refuses.
+/// Boxed inside [`Error::NeedUnmet`] for the same 128-byte budget `Tag` is boxed for: six strings in the
+/// variant itself put the enum at 144 bytes, which the budget test refuses.
 #[derive(Debug)]
 pub struct UnmetNeed {
     /// The phase the need was declared for: `bump`, `push` or `publish`.
@@ -308,9 +316,8 @@ pub struct UnmetNeed {
     pub name: String,
     /// Why this host does not meet it, in the kind's own terms.
     pub detail: String,
-    /// The `Where:` clause: what had not happened yet.
+    /// The `Where:` clause: what had not happened yet, and the `Fix:` remedy and what it left undone.
     pub site: String,
-    /// The `Fix:` clause: the remedy, and what the refusal left undone.
     pub fix: String,
 }
 

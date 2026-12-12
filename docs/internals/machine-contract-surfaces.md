@@ -10,18 +10,18 @@
 On GitHub Actions — `GITHUB_ACTIONS` reading `true`, trimmed and case-insensitive, **and**
 `GITHUB_OUTPUT` or `GITHUB_STEP_SUMMARY` naming a file — `bump`, `plan` and `publish` fill the
 runner's sinks as well. The contract above does not change: **no CI output is written to stdout**, so
-every `--json` surface is byte-for-byte what it was with CI off. `--ci` and `--no-ci` are global, so
-every subcommand accepts them: `--ci` turns the channel on without `GITHUB_ACTIONS`, the annotation
-included when no sink is named, and `--no-ci` turns it off entirely.
+every `--json` surface is byte-for-byte what it was with CI off. `--ci` and `--no-ci` are global: `--ci`
+turns the channel on without `GITHUB_ACTIONS`, annotation included, and `--no-ci` turns it off.
 
-- `$GITHUB_OUTPUT` receives the payload's field names, one `key=value` per line, appended and
-  never truncated. `bump`: `released`, `deferred`, `version`, `channel`, `tag`, `commit`; `plan`:
+- `$GITHUB_OUTPUT` receives the payload's field names, one `key=value` per line, appended and never
+  truncated. `bump`: `released`, `deferred`, `version`, `channel`, `tag`, `commit`; `plan`:
   `next_version`, `channel`, `tag`, `commit`; `publish`: `tag` and `commit` as `bump` spells them,
-  then `tag_pushed`, `floating_tag_moved` and `publish_commands_run`, the count of `[publish]
-  commands` that ran. A value the run lacks is omitted, so a `--dry-run` bump writes no `commit`;
-  `released` is `false` on a `--dry-run` and on a no-op ([No-op](../reference/cli.md#no-op)). The
-  three `publish` actions are facts about the run, not its plan: a `--dry-run` publish writes
-  `false`, `false` and `0`, because the pushes and the tag move it printed never happened.
+  then `tag_pushed`, `floating_tag_moved` and `publish_commands_run`, the entries of `[publish]
+  commands` that process really executed: `0` when it executed none — a `--dry-run`, or a `--resume`
+  that found every entry attested — and otherwise only the entries it ran, never those the attested
+  record let it skip. A value the run lacks is omitted: a `--dry-run` bump writes no `commit`,
+  `released` is `false` on a `--dry-run` and a no-op ([No-op](../reference/cli.md#no-op)), and the
+  three `publish` actions are facts about the run, not its plan: `--dry-run` writes `false`, `false`, `0`.
 - `$GITHUB_STEP_SUMMARY` receives one bounded markdown block per run: what was released, the plan in
   brief, or what the closing phase published. Every value is condensed to one line and fenced inside
   a code span long enough for the backticks it carries, so a tag or a prefix cannot inject markdown,

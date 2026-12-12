@@ -96,3 +96,29 @@ internals page repeats it, rather than promising a completeness the binary canno
   "preflight only" (cannot cover the release object or the assets, which live in CI).
 - **L4** (map, verified by a read-only explorer) — the six writes, the missing writer, the skipped
   dispatch and the blocked escape hatch, each with `path:line` in "Where the code is" above.
+
+## Follow-ups
+
+Opened by the independent verification of this unit. Neither is in scope here: both are decisions
+about the product's shape rather than repairs to the contract this task lands.
+
+- **F1 — the gates directory is written, not committed, and nothing says so yet.** Two halves:
+  - `cutver init` (and the release documentation) should scaffold a `.gitignore` entry for `[gates]
+    dir`. The clean-tree exemption covers untracked evidence only (`is_untracked(line) &&
+    is_declared(..)`, `crates/cutver-core/src/git/status.rs:82`), so a checkout that commits
+    `.cutver/attestations/` has the next run rewrite a tracked file, and the release after that
+    refuses on ` M`. `cutver init` scaffolds no `.gitignore` at all today (`src/cli/runner/init.rs`),
+    so this is a decision about scaffolding one, including what it means for a project that wants to
+    keep attestations in history — not a line of code under this task. The rule is documented
+    meanwhile in `docs/internals/release-resume.md`.
+  - Whether a declared *evidence* directory may be exempt from modified-but-tracked detection, while a
+    declared *input* like `--notes-file` may not. One rule answers both today and must keep doing so
+    until something says otherwise: an edited notes file is a change in the tree the tag would carry,
+    and an attestation the run itself rewrote is not. Widening `undeclared_changes` is not the fix;
+    deciding the distinction is.
+- **F2 — one `post-release` record covers every `on_post_release` plugin.** The dispatch is attested
+  once, after all of them returned, so with two plugins where the second fails a resume re-dispatches
+  the first — arbitrary code that already ran, which is what the S6 rule exists to prevent. Per-plugin
+  records (a `post-release-<plugin>` gate, read as a prefix the way `publish-<n>` is) would close it.
+  Until then the limit is documented in `docs/internals/release-resume.md`, and the repair is to attest
+  the dispatch by hand (`cutver gate attest post-release --commit <sha> --conclusion success`).

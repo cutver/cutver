@@ -1,25 +1,27 @@
 //! The `on_post_release` half of the closing phase, out of the facade to stay under the source
 //! ceiling.
 //!
-//! A resume repeats only what is harmless to repeat, and an `on_post_release` plugin is arbitrary
-//! code that may already have run against this release (#326 D2). A rehearsal skips it too, so a
-//! `--dry-run` reports the verdict the real run would.
+//! A resume dispatches a plugin only when nothing attests it and every `[publish] commands` entry is
+//! attested (#326 S6, D2): an `on_post_release` plugin is arbitrary code that may already have run
+//! against this release, and the dispatch is the step CI's asset upload depends on, so the decision is
+//! the run's own record rather than the phase alone. A rehearsal decides the same way, because a run
+//! that reports the entries it would run attests them before it reaches here.
 //!
-//! The phase check lives here because it is the same decision as the list of names a resume left
-//! alone: returning them is what keeps the runner from loading a manager to ask again (T4).
+//! The decision and the list of names a resume left alone live here together: returning them is what
+//! keeps the runner from loading a manager to ask again (T4).
 
 use crate::bump::Error;
 use crate::git;
 use crate::plugin::PluginOperation;
 use crate::plugin::dto::PostReleasePayload;
 
-use super::{Phase, PublicationScope};
+use super::{Phase, PublicationScope, resume};
 
 /// What the phase did: the plugins it dispatched, and the ones it left alone.
 ///
 /// A machine reads the dispatch outcome (#404 S1), and both halves are reported because an empty
-/// `dispatched` list means something different from a skipped one — a resume refuses to repeat a
-/// plugin, a plain run that finds no plugin has nothing to repeat.
+/// `dispatched` list means something different from a skipped one — a resume leaves a plugin alone
+/// when the channel attests it, a plain run that finds no plugin has nothing to repeat.
 #[derive(Debug, Default)]
 pub struct Dispatch {
     pub dispatched: Vec<String>,
@@ -28,17 +30,15 @@ pub struct Dispatch {
 
 pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> {
     let event = PluginOperation::OnPostRelease.as_str();
-    if let Phase::Resuming = scope.phase {
-        let mut left_alone: Vec<String> = scope
-            .plugin_manager
-            .plugins_for_event(event)
-            .map(ToString::to_string)
-            .collect();
-        left_alone.sort();
-        return Ok(Dispatch {
-            dispatched: Vec::new(),
-            left_alone,
-        });
+    // S6: the plugin waits until nothing attests it and every publish command is attested. A real run
+    // reaches here only after it ran or read the attestation of every entry, so the second half of
+    // the condition is what a rehearsal stands in for: the entries it reports it would run are the
+    // ones the real run attests before it gets here.
+    if let Phase::Resuming = scope.phase
+        && (resume::post_release_attested(scope.config, scope.commit)
+            || !(scope.dry_run || resume::all_commands_attested(scope.config, scope.commit)))
+    {
+        return Ok(left_alone(scope, event));
     }
     let commit_sha = if scope.dry_run {
         "0000000000000000000000000000000000000000".to_string()
@@ -73,8 +73,27 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
             })?;
         dispatched.push(plugin_name.to_string());
     }
+    // S3: the record the next resume reads. A rehearsal records nothing — it ran no dispatch — and a
+    // workspace that declares no plugin has no dispatch to attest.
+    if !scope.dry_run && !dispatched.is_empty() {
+        resume::record_post_release(scope.config, scope.commit)?;
+    }
     Ok(Dispatch {
         dispatched,
         left_alone: Vec::new(),
     })
+}
+
+/// The plugins this phase deliberately left alone, sorted, so the runner prints the names it skipped.
+fn left_alone(scope: &PublicationScope<'_>, event: &str) -> Dispatch {
+    let mut left_alone: Vec<String> = scope
+        .plugin_manager
+        .plugins_for_event(event)
+        .map(ToString::to_string)
+        .collect();
+    left_alone.sort();
+    Dispatch {
+        dispatched: Vec::new(),
+        left_alone,
+    }
 }

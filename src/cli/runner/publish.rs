@@ -40,16 +40,15 @@ pub fn run_publish(config: &config::Config, request: PublishRequest, json: bool)
                     }
                 }
             } else {
-                // A resume dispatches no `on_post_release` plugin, so the tree names the ones it left
-                // alone instead of letting the omission pass silently (#326 D2).
-                let left_alone = request
-                    .resume
-                    .then(|| left_alone_line(&summary.post_release_left_alone));
+                // A resume reports the prefix it read as steps it must not repeat, the entry it had
+                // to run because nothing attested it, and the `on_post_release` plugins it left
+                // alone (#326 D2, S4).
+                let resume = request.resume.then(|| resume_lines(&summary));
                 // The floating major tag this release deliberately left alone, named where a reader looks for
                 // it. A skip that renders as a missing line is what phase 5's resume line exists to prevent
                 // (#326 D2, T6).
                 let floating_skipped = summary.floating_tag_skipped(config);
-                print_publish_summary(&summary, left_alone.as_deref(), floating_skipped.as_deref());
+                print_publish_summary(&summary, resume.as_deref(), floating_skipped.as_deref());
             }
             crate::cli::ci::on_publish_success(&summary);
             0
@@ -87,7 +86,7 @@ impl NotesInput {
     }
 }
 
-fn plan_header(summary: &PublishSummary, theme: &Theme, resume: Option<&str>) -> String {
+fn plan_header(summary: &PublishSummary, theme: &Theme, resume: Option<&[String]>) -> String {
     let resumed = resume.is_some();
     let (icon, title) = if summary.dry_run {
         let title = if resumed { "Resume Plan" } else { "Publish Plan" };
@@ -104,15 +103,65 @@ fn plan_header(summary: &PublishSummary, theme: &Theme, resume: Option<&str>) ->
     format!("{icon} {title}: {tag} at {commit}")
 }
 
-/// One entry per thing the closing phase did, in the order `publish::finalize` ran them.
+/// The lines a resume adds to its own section: the two steps its evidence cannot show it repeated,
+/// which `[publish] commands` entry it had to run because nothing attested it, and which
+/// `on_post_release` plugins it left alone (#326 D2, S4).
+fn resume_lines(summary: &PublishSummary) -> Vec<String> {
+    let mut lines = vec![
+        "repeated only the steps that are harmless to repeat: the release tag, its push, the floating major tag and the gates".to_string(),
+        "a tag, a push or a floating major tag already in place was left as it was".to_string(),
+        commands_line(summary),
+    ];
+    // A plugin the channel attests is one this resume left alone; one nothing attests is dispatched,
+    // and a dispatch that happened must not read as an omission (#326 S3, S6).
+    lines.push(if summary.post_release_dispatched.is_empty() {
+        left_alone_line(&summary.post_release_left_alone)
+    } else {
+        dispatched_line(&summary.post_release_dispatched)
+    });
+    lines
+}
+
+/// The line naming the `on_post_release` plugins this resume dispatched, and why it was its step to
+/// take (#326 S6).
+fn dispatched_line(dispatched: &[String]) -> String {
+    let mut names = dispatched.to_vec();
+    names.sort();
+    let named: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    format!(
+        "`on_post_release` dispatched: {}, because the gate channel holds no 'post-release' success record for this commit",
+        named.join(", ")
+    )
+}
+
+/// The line S4 asks for: the command this resume runs, named, and the fact that nothing attested it.
 ///
-/// A resume adds the one section its evidence cannot show: which steps were repeated because
-/// repeating them is harmless, what that means for a tag, a push or a floating major tag that was
-/// already in place, and which `on_post_release` plugins it left alone (#326 D2).
+/// The phase answers where the attested prefix ended (``resume_from``), so the same line serves the
+/// real run and the rehearsal: a `--dry-run` runs none of those entries but must still name the one
+/// the real resume takes, because that is the plan it reports.
+fn commands_line(summary: &PublishSummary) -> String {
+    let Some(position) = summary.resume_from else {
+        return format!(
+            "every `[publish] commands` entry is attested for {}, so this resume runs none of them",
+            summary.commit
+        );
+    };
+    let command = summary
+        .publish_commands
+        .get(position - 1)
+        .map(String::as_str)
+        .unwrap_or_default();
+    format!(
+        "`[publish] commands` entry {position} ('{command}') was not attested for {}, so this resume runs it and every entry after it",
+        summary.commit
+    )
+}
+
+/// The section one resume adds, in the order `publish::finalize` reached each step.
 fn publish_sections(
     summary: &PublishSummary,
     theme: &Theme,
-    resume: Option<&str>,
+    resume: Option<&[String]>,
     floating_skipped: Option<&str>,
 ) -> Vec<(&'static str, Vec<String>)> {
     let mut sections = vec![("Tag", vec![theme.accent(&summary.tag)])];
@@ -132,15 +181,8 @@ fn publish_sections(
     if !summary.publish_commands.is_empty() {
         sections.push(("Commands", summary.publish_commands.clone()));
     }
-    if let Some(left_alone) = resume {
-        sections.push((
-            "Resume",
-            vec![
-                "repeated only the steps that are harmless to repeat: the release tag, its push, the floating major tag and the gates".to_string(),
-                "a tag, a push or a floating major tag already in place was left as it was, and no `[publish] commands` entry ran without its `publish-<n>` attestation".to_string(),
-                left_alone.to_string(),
-            ],
-        ));
+    if let Some(lines) = resume {
+        sections.push(("Resume", lines.to_vec()));
     }
     sections
 }
@@ -167,7 +209,7 @@ fn left_alone_line(left_alone: &[String]) -> String {
 pub fn render_publish_plan(
     summary: &PublishSummary,
     theme: &Theme,
-    resume: Option<&str>,
+    resume: Option<&[String]>,
     floating_skipped: Option<&str>,
 ) -> String {
     let mut out = plan_header(summary, theme, resume);
@@ -182,7 +224,7 @@ pub fn render_publish_plan(
     out
 }
 
-pub fn print_publish_summary(summary: &PublishSummary, resume: Option<&str>, floating_skipped: Option<&str>) {
+pub fn print_publish_summary(summary: &PublishSummary, resume: Option<&[String]>, floating_skipped: Option<&str>) {
     let theme = Theme::stdout();
     if summary.dry_run {
         println!("{}\n", tree::render_simulation_banner(&theme));
@@ -214,7 +256,8 @@ struct PublishJson<'a> {
 }
 
 /// One `[publish] commands` result: its 1-based position, the command as it was rendered, and the
-/// code its child exited with. `exit_code` is `null` for a dry run, which ran none.
+/// code its child exited with. `exit_code` is `null` for a dry run, which ran none, and for an entry a
+/// resume left alone because the gate channel attests it (#326 S4).
 #[derive(serde::Serialize)]
 struct CommandJson<'a> {
     position: usize,

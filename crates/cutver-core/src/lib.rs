@@ -6,6 +6,12 @@
 //!
 //! Published on its own schedule (see `docs/adr/0007-publish-the-engine-as-cutver-core.md`): the
 //! binary's version says nothing about this crate's API, so this version moves by hand.
+//!
+//! Because it moves by hand, this crate's surface is pinned. `api-signatures.txt` records every public
+//! declaration as it was declared, and `tests/api_signatures.rs` fails when the surface and the version
+//! disagree: a changed signature at an unmoved version is a red, and the snapshot refuses to refresh
+//! until the version moves first. Before changing anything a consumer imports, read
+//! `docs/internals/engine-api-snapshot.md`.
 
 pub mod atomic;
 pub mod bump;

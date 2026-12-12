@@ -60,7 +60,12 @@ const PLAN_KEYS: [&str; 17] = [
 /// Source of truth: `docs/reference/cli.md` under `cutver bump` (the field order is spelled out
 /// there), owned by `SummaryJson` (`src/cli/runner/bump.rs`). The list is the same for a real and a
 /// `--dry-run` run: only the values differ, so a dry run pins the keys without cutting a release.
-const BUMP_KEYS: [&str; 8] = [
+///
+/// The last three are the record `#324` T1 added of what the run applied. They are not the
+/// authorization source — that is `release plan --json`, whose `notes` carries the rendered entry
+/// (S4a) — so they name the same things the plan does (S4b): `manifests[]` as `{path, from, to}`,
+/// `changelog_path` for the plan's `changelog.path`, and `commit_message`.
+const BUMP_KEYS: [&str; 11] = [
     "released",
     "deferred",
     "version",
@@ -69,6 +74,9 @@ const BUMP_KEYS: [&str; 8] = [
     "floating_tag",
     "publish_push_command",
     "publish_commands",
+    "manifests",
+    "changelog_path",
+    "commit_message",
 ];
 
 /// The keys `cutver publish --json` must carry, and the same keys a `--dry-run` reports.
@@ -318,6 +326,44 @@ fn assert_surface(surface: &str, document: &str, baseline: &[&str], prefix: &str
     assert_keeps_every_key(surface, &emitted, baseline);
 }
 
+/// The keys a surface emits, **exactly**, in the order its bytes carry them.
+///
+/// [`assert_surface`] states the additive rule (every pinned key is still there); this states the
+/// whole set, which is what a plan a human authorizes needs: a key silently renamed or moved while
+/// an unpinned one appeared would still satisfy the superset rule and still be a different document.
+fn assert_exact_keys(surface: &str, document: &str, pinned: &[&str]) {
+    let parsed: Value = serde_json::from_str(document.trim())
+        .unwrap_or_else(|err| panic!("{surface} must be one JSON object, got {document:?}: {err}"));
+    let emitted = keys_of(&parsed, surface, document);
+    let expected: BTreeSet<String> = pinned.iter().map(|key| (*key).to_string()).collect();
+    assert_eq!(
+        emitted, expected,
+        "{surface} must emit exactly {pinned:?}, in that order: a key that appeared unannounced, or \
+         one that was renamed or dropped, changes the document a consumer already parses. Got: \
+         {document}"
+    );
+
+    // `serde` emits a struct in declaration order, so the order is readable from the bytes and its
+    // position is part of the contract (`docs/internals/machine-contract.md`).
+    let mut cursor = 0;
+    for key in pinned {
+        let needle = format!("\"{key}\":");
+        match document[cursor..].find(&needle) {
+            Some(index) => cursor += index,
+            None => panic!("{surface} must carry `{key}` after every key before it, got: {document}"),
+        }
+    }
+}
+
+/// The exact key set of the release result's *document*: the envelope's `schemaVersion` first, then
+/// every key [`BUMP_KEYS`] pins. The plan tests compare against this rather than the payload alone, so
+/// a key that appeared anywhere in the bytes fails the set.
+fn bump_document_keys() -> Vec<&'static str> {
+    let mut keys = vec!["schemaVersion"];
+    keys.extend(BUMP_KEYS);
+    keys
+}
+
 /// The keys of a parsed JSON object, failing with the document under test when it is not one.
 fn keys_of(parsed: &Value, surface: &str, document: &str) -> BTreeSet<String> {
     parsed
@@ -394,6 +440,143 @@ fn bump_dry_run_keeps_every_documented_key_in_schema_version_one() {
         result["released"], false,
         "a dry run must keep reporting `released: false`, so a CI job reading it never claims a \
          release it did not cut. Got: {document}"
+    );
+}
+
+/// The record the release carries, asserted through the CLI a consumer drives: the manifests with the
+/// versions the run read and the one it would write, the changelog it prepends to, and the commit
+/// message it would use (#324 T1, P1). `--report` is checked in the same run, because the flag is
+/// documented to write *that same object* and the record is part of it.
+#[test]
+fn a_bump_dry_run_carries_the_record_it_would_apply() {
+    let guard = workspace("schema-bump-plan");
+    let fixture = guard.fixture();
+    let report = fixture.dir.join("release.json");
+
+    let document = stdout_of_success(
+        fixture,
+        &[
+            "release",
+            "bump",
+            "--json",
+            "--dry-run",
+            "--report",
+            report.to_str().expect("a UTF-8 report path"),
+        ],
+        "cutver bump --json --dry-run",
+    );
+
+    assert_surface("`cutver bump --json --dry-run`", &document, &BUMP_KEYS, COMPACT_PREFIX);
+    assert_exact_keys("`cutver bump --json --dry-run`", &document, &bump_document_keys());
+
+    let result: Value = serde_json::from_str(document.trim()).expect("the release result is one JSON object");
+    assert_eq!(
+        result["manifests"],
+        serde_json::json!([
+            {"path": "package.json", "from": "1.2.3", "to": "1.3.0"},
+            {"path": "Cargo.toml", "from": "1.2.3", "to": "1.3.0"},
+        ]),
+        "the record names every manifest the run would rewrite, with the version it read and the one \
+         it would write, under the names `plan --json` uses. Got: {document}"
+    );
+    assert_eq!(
+        result["changelog_path"], "CHANGELOG.md",
+        "the record names the changelog the run prepends to, relative to the workspace root, never an \
+         absolute path a consumer outside the checkout cannot resolve. Got: {document}"
+    );
+    assert_eq!(
+        result["commit_message"], "chore(release): v1.3.0",
+        "the record carries the commit message the release commit would use. Got: {document}"
+    );
+
+    // The report file is the same document, record included: `--report` is documented as such and a
+    // consumer reading the file instead of stdout must not get a smaller object.
+    let written = std::fs::read_to_string(&report).expect("`--report` wrote the object");
+    assert_eq!(
+        written.trim_end(),
+        document.trim(),
+        "`--report` must write the object `--json` prints, plan and all"
+    );
+}
+
+/// A real run reports the same keys with the values it applied, so an adapter parses one shape
+/// whether the release it just performed was a rehearsal or not (#324 T1).
+#[test]
+fn a_real_bump_carries_the_same_record_keys() {
+    let guard = workspace("schema-bump-plan-real");
+    let fixture = guard.fixture();
+
+    // The result is the *last* line of stdout, not the only one: the release commit's own git output
+    // prints above it, exactly as the module contract says.
+    let stdout = stdout_of_success(fixture, &["release", "bump", "--json"], "cutver bump --json");
+    let document = stdout
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .expect("`cutver bump --json` writes the object as its last line")
+        .to_string();
+
+    assert_surface("`cutver bump --json`", &document, &BUMP_KEYS, COMPACT_PREFIX);
+    assert_exact_keys("`cutver bump --json`", &document, &bump_document_keys());
+
+    let result: Value = serde_json::from_str(document.trim()).expect("the release result is one JSON object");
+    assert_eq!(
+        result["released"], true,
+        "this fixture cuts a release, so the object reports one: {document}"
+    );
+    assert_eq!(
+        result["manifests"],
+        serde_json::json!([
+            {"path": "package.json", "from": "1.2.3", "to": "1.3.0"},
+            {"path": "Cargo.toml", "from": "1.2.3", "to": "1.3.0"},
+        ]),
+        "the plan a real run reports is the plan it applied, not a second reading of the tree: \
+         {document}"
+    );
+    assert_eq!(result["changelog_path"], "CHANGELOG.md", "{document}");
+    assert_eq!(result["commit_message"], "chore(release): v1.3.0", "{document}");
+}
+
+/// S4b: the two documents name the same things the same way, so a consumer diffs `plan --json` against
+/// `bump --json` without a mapping table.
+///
+/// The authorization source stays the plan (S4a): this states that the shapes agree, not that `bump`
+/// carries enough to authorize a release, which it deliberately does not — the rendered entry lives in
+/// the plan's `notes` alone.
+#[test]
+fn the_release_record_names_the_plan_s_entries_the_same_way() {
+    let guard = workspace("schema-bump-plan-parity");
+    let fixture = guard.fixture();
+
+    let plan_document = stdout_of_success(fixture, &["release", "plan", "--json"], "cutver release plan --json");
+    let plan: Value = serde_json::from_str(plan_document.trim()).expect("the plan is one JSON object");
+    let record_document = stdout_of_success(
+        fixture,
+        &["release", "bump", "--json", "--dry-run"],
+        "cutver bump --json --dry-run",
+    );
+    let record: Value = serde_json::from_str(record_document.trim()).expect("the release result is one JSON object");
+
+    assert_eq!(
+        plan["read_only"], true,
+        "the document a human authorizes is the plan, and it declares itself read-only: {plan_document}"
+    );
+    assert_eq!(
+        record["manifests"], plan["manifests"],
+        "the record and the plan must describe the same manifests under the same names, or a consumer \
+         comparing them needs a mapping table. Plan: {plan_document}. Record: {record_document}"
+    );
+    assert_eq!(
+        record["changelog_path"], plan["changelog"]["path"],
+        "`changelog_path` is the plan's `changelog.path` and nothing else: {plan_document}"
+    );
+    assert_eq!(
+        record["commit_message"], plan["commit_message"],
+        "a dry run reports the commit message the plan says it would use: {plan_document}"
+    );
+    assert_eq!(
+        record["version"], plan["next_version"],
+        "the version the record reports is the one the plan promised: {plan_document}"
     );
 }
 

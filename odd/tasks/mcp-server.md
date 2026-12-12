@@ -12,11 +12,20 @@ this document is the work plan and the place a worker is sent.
   structurally — not as a flag the model can set on itself."
 - **S3** — (issue #324, verbatim) "It costs the lean build nothing, and therefore ships in *both*
   variants."
-- **S4** — Authorization is the type-state `Planned -> Authorized -> Applied` (CONTRACT.md Pillar V.5).
-  The only transition into `Authorized` is a nonce minted from a human's answer to an
+- **S4** — Authorization is the type-state `Planned -> Authorized -> Applied` (CONTRACT.md Pillar V.5). The o
+  transition into `Authorized` is a nonce minted from a human's answer to an
   `elicitation/create` request that rendered the plan. It is bound to the tool, the plan digest, the
   canonical root and an expiry, and it is single-use. Mutating tools take no token parameter: there is
   nothing for a model to fill in.
+- **S4a** — The plan a human authorizes is `release plan --json`, which is where the rendered changelog
+  entry lives (`notes`, always present) and which declares itself `read_only: true`. `bump --json`'s
+  plan keys are the record of what an apply wrote, and a consumer reads them to compare plan against
+  result; they are not the authorization source, because the entry's text exists only in the plan.
+  Verified: `machine-contract-surfaces.md:99-118` and `crates/cutver-core/src/bump/plan/document.rs`.
+- **S4b** — The two documents name the same things the same way. `bump --json` carries `manifests[]`
+  with `{path, from, to}`, `changelog_path` and `commit_message`, matching `plan --json`'s
+  `manifests[]` and its `changelog.path`; a key that holds a path is not called `changelog`, because
+  in the sibling document `notes` is the entry and `changelog` is an object.
 - **S5** — A client without elicitation gets a typed refusal for every mutating tool, naming the missing
   capability. No fallback to a flag, an environment variable, or a token in the arguments.
 - **S6** — The server never changes directory. Every call names a root, canonicalized once; one lock per
@@ -44,8 +53,10 @@ this document is the work plan and the place a worker is sent.
 The issue's list was written against an earlier `main`. Checked against the tree as it is:
 
 - **P1 — open.** `bump --dry-run --json` carries eight fields and no plan (`src/cli/runner/bump.rs:83-92`),
-  so there is nothing for a human to authorize. It needs `touched[]` with old and new versions, the
-  changelog entry, and the commit message — all of which the human tree already renders.
+  so there is nothing for a human to authorize. It needs `manifests[]` with `{path, from, to}`,
+  `changelog_path` and `commit_message` (S4b: the same names `plan --json` uses, so a consumer can
+  compare the record against the plan without a mapping table) — all of which the human tree already
+  renders. **Landed**: the record ships; the authorization source stays `release plan --json` (S4a).
 - **P2 — open.** Children inherit all three descriptors (`src/cli/runner/external.rs:74-76`), which S7
   forbids.
 - **P3 — open.** `tests/engine_surface.rs:77-79` defines the CLI layer as exactly `src/main.rs` or
@@ -62,8 +73,10 @@ The issue's list was written against an earlier `main`. Checked against the tree
 
 ## Tasks
 
-- **T1** — P1: the plan in `bump --dry-run --json`, with the surface tests and the docs
-  (`docs/internals/machine-contract-surfaces.md`). No server code.
+- **T1** — P1: the plan in `bump --dry-run --json` as `manifests[]` (`{path, from, to}`), `changelog_path`
+  and `commit_message`, additive keys only, with the surface tests and the docs
+  (`docs/internals/machine-contract.md`, `docs/reference/cli.md`). No server code. The authorization
+  source stays `release plan --json` per S4a.
 - **T2** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
   terminal the invocation owns. Tests for a chatty hook and a chatty `[publish]` command.
 - **T3** — P3: the engine-surface predicate names the MCP layer; the test's message stays true.

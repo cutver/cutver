@@ -28,7 +28,7 @@ bytes and `schemaVersion` stays `1`. The number itself is owned by the
 
 | Command | Shape | Versioned since |
 | :--- | :--- | :--- |
-| `cutver release bump --json` | One compact object on the last stdout line. | `1` |
+| `cutver release bump --json` | One compact object on the last stdout line: the outcome, then the record of what the run applied (`manifests`, `changelog_path`, `commit_message`). | `1` |
 | `cutver release bump --report <PATH>` | The same object, in that file, atomically, plus one trailing newline. | `1` |
 | `cutver release plan --json` | The release plan: tag, commit, notes, phases and blockers, all as data. | `1` |
 | `cutver changelog latest --json` | The release context, pretty-printed. | `1` |
@@ -54,6 +54,32 @@ runner, and `doctor --json`, `plan --json` and `changelog --json` are specified 
 [command surfaces page](machine-contract-surfaces.md); the object `publish --json`, `attest --json` and
 `init --json` print is on the [release tail page](machine-contract-release-tail.md). This table stays
 the index to both.
+
+### The release result
+
+`cutver release bump --json` and `--report` report the outcome first and then the record of what the
+run applied, so a rehearsal describes the same thing a real run does (#324 T1). **A consumer
+authorizes `cutver release plan --json` and compares that plan against this record** (#324 S4a, S4b):
+the plan is `read_only: true` and carries the rendered entry as `notes`, which the result cannot — so
+the record is not a second authorization source, it is the evidence of what the authorized plan
+produced.
+
+- `manifests` is always an array, one `{path, from, to}` per manifest the run rewrote — `from` the
+  version it read, `to` the one it wrote. A `--dry-run` reports the manifest it *would* rewrite with
+  the same two versions, so the plan and the result are one shape, and the entries are exactly the
+  `manifests[]` of `cutver release plan --json`.
+- `changelog_path` is the changelog file the run prepends the entry to, or `null` when the project
+  declares none — the plan's `changelog.path`. It holds a path, so it is not called `changelog`: in
+  the plan that word is an object, and the entry itself is the plan's `notes`.
+- `commit_message` is the message the release commit carries, and the one a `--dry-run` would use.
+
+`manifests` and `changelog_path` are always present — `[]` and `null`, never omitted — because a
+consumer must not have to branch on absence to read a record. Every path in the object is relative to
+the workspace root with forward slashes, as `crates/cutver-core/src/bump/plan/document.rs` names a
+plan's `manifests[].path`: a consumer runs inside the checkout, and a CI path like
+`/home/runner/work/…` is not part of the release. The three keys are additive inside version `1` —
+every key that was there keeps its position — and the richer plan (`notes`, `phases`, `artifacts`,
+`gates`, `blockers`) stays `cutver release plan --json`.
 
 ## Exit Codes
 

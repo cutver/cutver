@@ -11,6 +11,7 @@ use crate::atomic;
 use crate::bump::{self, Summary};
 use crate::cli::args::BumpLevel;
 use crate::cli::args::Channel;
+use crate::cli::path::relativize_path;
 use crate::config;
 
 use super::dispatch::print_error;
@@ -79,6 +80,19 @@ pub fn run_bump(
 }
 
 /// The machine-readable result of a release run.
+///
+/// The keys and their order are the contract of `--json` and of `--report`, which writes this same
+/// object: the outcome first (`released`, `deferred`, the version, the tag, the commit, what it would
+/// push and which `[publish] commands` it planned), then the record of what the run applied — the
+/// manifests with the versions it read and wrote, the changelog it prepends to and the commit message
+/// it uses. `#324` T1 added that record on the end, and every key before it keeps its position
+/// (`CONTRACT.md` IV.2: additive within a schema version).
+///
+/// The last three keys are not the authorization source: a human authorizes `cutver release plan
+/// --json`, which is `read_only` and carries the rendered entry as `notes` (`#324` S4a). These are the
+/// record a consumer compares that plan against, so they name the same things the same way the plan
+/// does — `manifests[]` as `{path, from, to}`, equal to the plan's `manifests[]`, and
+/// `changelog_path`, the plan's `changelog.path` (S4b).
 #[derive(serde::Serialize)]
 struct SummaryJson<'a> {
     released: bool,
@@ -89,6 +103,23 @@ struct SummaryJson<'a> {
     floating_tag: Option<&'a str>,
     publish_push_command: Option<&'a str>,
     publish_commands: &'a [String],
+    /// Always present, `[]` when nothing was rewritten: a consumer must not branch on absence.
+    manifests: Vec<ManifestJson<'a>>,
+    /// Always present, `null` when the project declares no changelog. Named for what it holds — a path
+    /// — because in `plan --json` `changelog` is an object and `notes` is the entry (S4b).
+    changelog_path: Option<String>,
+    commit_message: &'a str,
+}
+
+/// One manifest the run rewrote, named as `plan --json`'s `manifests[]` names it: `from` is the
+/// version it read, `to` the one it wrote, and the path relative to the workspace root with forward
+/// slashes, because a consumer runs inside the checkout and a CI path like `/home/runner/work/…` is not
+/// part of the plan (`crates/cutver-core/src/bump/plan/document.rs` relativizes it the same way).
+#[derive(serde::Serialize)]
+struct ManifestJson<'a> {
+    path: String,
+    from: &'a str,
+    to: &'a str,
 }
 
 /// Why the machine-readable release result could not be produced or written.
@@ -116,6 +147,17 @@ pub enum ReportError {
 /// a struct rather than a map; `src/cli/json.rs` owns the `schemaVersion` this object opens with.
 pub fn render_summary_json(summary: &Summary) -> Result<String, ReportError> {
     let version = summary.next.to_string();
+    let root_dir = summary.root_dir.as_deref();
+    let manifests: Vec<ManifestJson> = summary
+        .touched
+        .iter()
+        .map(|touched| ManifestJson {
+            path: relativize_path(&touched.path, root_dir),
+            from: &touched.old,
+            to: &touched.new,
+        })
+        .collect();
+    let changelog_path = summary.changelog.as_deref().map(|path| relativize_path(path, root_dir));
     let fields = SummaryJson {
         released: summary.released(),
         deferred: summary.deferred,
@@ -125,6 +167,9 @@ pub fn render_summary_json(summary: &Summary) -> Result<String, ReportError> {
         floating_tag: summary.floating_tag.as_deref(),
         publish_push_command: summary.publish_push_command.as_deref(),
         publish_commands: &summary.publish_commands,
+        manifests,
+        changelog_path,
+        commit_message: &summary.commit_message,
     };
     serde_json::to_string(&crate::contract::Versioned::new(&fields)).map_err(|source| ReportError::Serialize { source })
 }

@@ -162,3 +162,14 @@ about the product's shape rather than repairs to the contract this task lands.
   enum rename belongs — the snapshot is refreshed at the new version, and the root declaration follows.
   The precedent is the same one that made 0.4.0 and 0.5.0 land within an hour, and it is the cost S1
   exists to make visible at the commit instead of at the release.
+
+- **L9** (an intermittent gate failure, named as one) — one `scripts/check.sh` run stopped at `test
+  (plugins feature)`; the same suite passed on its own (`cargo test --locked --workspace --features
+  plugins`, no failure lines) and the gate passed on the rerun of the same tree (`PASS, 10 passed, 0
+  failed, 1 not run here`). The failing run's log did not survive, because I piped the gate through
+  `tail -25` and threw away the test output before reading it — a method error worth recording next to
+  the result. The difference between that run and the standalone suite is the environment `check.sh`
+  injects (`GITHUB_ACTIONS=true`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY`, `CARGO_PROFILE_DEV_DEBUG=0`),
+  and this repository already knows a failure of that shape (`odd/tasks/env-grant-test-race.md`: a
+  suite that fails one run in N teaches re-running instead of reading). Not closed here, and not
+  called transient: the next run that fails keeps its full log, and the test gets named.

@@ -1,0 +1,122 @@
+# cutver-mcp
+
+Issue #324. The design is `docs/adr/0010-expose-cutver-through-a-sibling-mcp-binary.md` (proposed);
+this document is the work plan and the place a worker is sent.
+
+## Specs
+
+- **S1** — (issue #324, verbatim) "It is an adapter, never a plugin and never a subcommand. `cutver-mcp`
+  drives the installed `cutver` binary through the existing machine contract (`--json` / `--report`). It
+  links nothing and reimplements nothing."
+- **S2** — (issue #324, verbatim) "Every mutating tool requires explicit human authorization,
+  structurally — not as a flag the model can set on itself."
+- **S3** — (issue #324, verbatim) "It costs the lean build nothing, and therefore ships in *both*
+  variants."
+- **S4** — Authorization is the type-state `Planned -> Authorized -> Applied` (CONTRACT.md Pillar V.5).
+  The only transition into `Authorized` is a nonce minted from a human's answer to an
+  `elicitation/create` request that rendered the plan. It is bound to the tool, the plan digest, the
+  canonical root and an expiry, and it is single-use. Mutating tools take no token parameter: there is
+  nothing for a model to fill in.
+- **S5** — A client without elicitation gets a typed refusal for every mutating tool, naming the missing
+  capability. No fallback to a flag, an environment variable, or a token in the arguments.
+- **S6** — The server never changes directory. Every call names a root, canonicalized once; one lock per
+  root means a second mutating call on the same repository answers *busy* (Pillar I.3) instead of
+  queueing, while two repositories run in parallel.
+- **S7** — In a `--json` invocation no child inherits the CLI's stdout. A hook or a `[publish]` command
+  that writes to the inherited stdout would corrupt the protocol stream, so its output is captured or
+  sent to stderr. The same applies to `--notes-file -`, which cannot be allowed to read a server's stdin.
+- **S8** — The tool surface is the command tree, one command to one tool, with read-only and mutating
+  separated and no `cutver-<name>` external subcommand exposed (it escapes the contract). `repo open`
+  is exposed only as the URL it would open.
+- **S9** — Zero ambient authority: no environment forwarded beyond the server's own, no credential read,
+  no secret in a tool result or an error (Pillar VI.2). Every refusal is the CLI's own typed error,
+  passed through unchanged.
+- **S10** — Version skew is reported, not guessed: `initialize` names the server version and the
+  `cutver --version` it drives, and a contract it cannot parse is a typed failure.
+- **S11** — Protocol conformance is written down and tested: the module comment lists what is
+  implemented and what is not (HTTP transport, prompts, sampling, logging, batching), and a test asserts
+  an unsupported method answers the protocol's own error code rather than ignoring it.
+- **S12** — Each prerequisite below is its own commit and pull request (`CONTRACT.md` IV.4), tests and
+  docs alongside, and the server does not merge before them.
+
+## Prerequisites, re-verified at `d518732` (not copied from the issue)
+
+The issue's list was written against an earlier `main`. Checked against the tree as it is:
+
+- **P1 — open.** `bump --dry-run --json` carries eight fields and no plan (`src/cli/runner/bump.rs:83-92`),
+  so there is nothing for a human to authorize. It needs `touched[]` with old and new versions, the
+  changelog entry, and the commit message — all of which the human tree already renders.
+- **P2 — open.** Children inherit all three descriptors (`src/cli/runner/external.rs:74-76`), which S7
+  forbids.
+- **P3 — open.** `tests/engine_surface.rs:77-79` defines the CLI layer as exactly `src/main.rs` or
+  `src/cli/`; the new binary is a third layer and that predicate must name it (its own failure message
+  anticipates the binary, `:108-109`).
+- **P4 — open.** `release.yml` packages one binary per archive (`:341-366`) and `Containerfile:80-99`
+  copies one; both gain a second copy. `cutver/setup` resolves the archive and changes nothing.
+- **P5 — closed.** `doctor --json` exists (`src/cli/args/commands.rs:105`), and the failure envelope,
+  `schemaVersion` and the exit-code table are pinned (`tests/schema_compat.rs`,
+  `machine_error_contract.rs`). Do not re-do them.
+- **P6 — verify, do not assume.** `doctor` instantiates `PluginManager::from_config`, so a nominally
+  read-only tool can execute a child (VI.2). Either it gains a no-plugin mode or the server's `doctor`
+  tool declares that it may dispatch plugins. Decide before exposing it.
+
+## Tasks
+
+- **T1** — P1: the plan in `bump --dry-run --json`, with the surface tests and the docs
+  (`docs/internals/machine-contract-surfaces.md`). No server code.
+- **T2** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
+  terminal the invocation owns. Tests for a chatty hook and a chatty `[publish]` command.
+- **T3** — P3: the engine-surface predicate names the MCP layer; the test's message stays true.
+- **T4** — The server: new binary target, JSON-RPC framing over stdio, `initialize`, `tools/list`,
+  `tools/call`, `resources/list|read`, error mapping to the contract's `{code, exitCode, message}`, and
+  the conformance comment S11 requires. Read-only tools only: `release_plan`, `doctor`,
+  `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`, `repo_url`.
+- **T5** — S4/S5: the authorization type-state, `elicitation/create`, the nonce, and the mutating tools
+  (`release_bump`, `release_publish`, `config_init`, `gate_attest`, `gate_add`, `gate_remove`,
+  `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`).
+- **T6** — S6: per-root locking and the *busy* answer, with a test that two roots run in parallel and
+  the same root does not queue.
+- **T7** — P4: the second binary in both archives, the OCI image, and `SHA256SUMS`; the lean dependency
+  shape test still passes unchanged.
+- **T8** — Documentation: a page under `docs/integrations/`, the tool reference with one row per tool,
+  and the ADR moving from *proposed* to *accepted* once the shape ships.
+- **T9** — End-to-end proof: a fixture repository whose release is cut through the server, with a human
+  answer to the elicitation, asserting the tag, the changelog entry, the attestations and the JSON the
+  host received.
+
+## Tool surface
+
+Read-only: `release_plan`, `doctor`, `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`,
+`plugin_info`, `plugin_search`, `repo_url`.
+
+Mutating (authorized per S4): `release_bump`, `release_publish`, `config_init`, `gate_attest`,
+`gate_add`, `gate_remove`, `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`.
+
+Not exposed, with the reason recorded in the tool reference: `repo open` and `changelog open` (they
+launch a browser; only the URL is a tool), and every `cutver-<name>` external subcommand.
+
+## Open decisions for the owner
+
+- **D1** — Protocol implementation: in-house and dependency-free (S11, recommendation) or `rmcp` plus an
+  async runtime, which needs its own ADR under Pillar IV.3.
+- **D2** — Authorization: elicitation-only and fail closed without it (S5, recommendation), or an
+  additional out-of-band token minted by a human-run command — weaker, because a model with a shell can
+  run that command too.
+- **D3** — First delivery: read-only tools first (T1-T4, a usable server in one unit) with mutating tools
+  after P1, or the whole surface at once.
+
+## Log
+
+- **L1** (owner, verbatim) — "deja todo preparado para trabajar el mcp y de como lo vamos a diseñar"
+- **L2** (prior sequencing, verbatim from the tree) — `odd/tasks/ecosystem-gates.md:109-110`: "`#324` is
+  sequenced after S1 on purpose: an MCP is an adapter over the CLI contract, and this cycle showed what
+  happens when a consumer is built on an API that moves without a gate." S1 landed as #493, S7 as #495,
+  so this document starts where that sequence ends.
+- **L3** (the design) — `docs/adr/0010-expose-cutver-through-a-sibling-mcp-binary.md`, proposed: an
+  adapter over the machine contract, a second binary, no protocol SDK, authorization as a type-state fed
+  only by a human's elicitation answer, one lock per root.
+- **L4** (measurement, correcting the issue) — the issue's prerequisite list is stale in two directions:
+  `doctor --json`, the failure envelope, `schemaVersion` and the exit-code table already exist and are
+  pinned (P5, closed), while three it does not spell out are open and blocking (P1 the plan in
+  `--json`, P2 the inherited stdout, P3 the engine-surface predicate). Recorded here so the next reader
+  does not re-derive them from the issue text.

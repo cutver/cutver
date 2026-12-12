@@ -37,3 +37,13 @@ plugins = ["dep:extism", "dep:ureq", "dep:sha2"]
 # Unit tests inside the engine build temporary repositories and manifests. `tempfile` is already in
 # Cargo.lock as a transitive dependency, so declaring it here adds no crate to the graph.
 tempfile = "3"
+
+# S1 of `odd/tasks/ecosystem-gates.md` re-derives this crate's public surface from `src/` and pins it
+# in `api-signatures.txt`. `syn`, `quote` and `proc-macro2` are already in Cargo.lock as transitive
+# dependencies of the derives this crate uses, so the pinning test adds no crate to the graph — and it
+# needs no nightly toolchain, which rustdoc JSON (`-Z unstable-options`) and `cargo public-api` would.
+# `toml` reads `[package] version`, because hand-parsing a manifest is how the lock gate first went
+# silently green (`tests/lock_agreement_gate.rs`).
+syn = { version = "2", features = ["full"] }
+quote = "1"
+toml = "0.9"

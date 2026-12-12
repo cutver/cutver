@@ -30,7 +30,9 @@ fixture against a config table the host had removed. Fixing the defects did not 
 ## Tasks
 
 - **T1** — S1. Route: writer. Where: a test under `crates/cutver-core/tests/` that compares a committed
-  signature snapshot against the package version, plus the snapshot itself.
+  signature snapshot against the package version, plus the snapshot itself. **Landed**: see
+  `odd/tasks/engine-api-snapshot.md` for the design it settled on (a `syn`-derived snapshot, no nightly
+  toolchain, no reachability resolver) and its proofs.
 - **T2** — S2. Route: writer. Where: `tests/` or a `scripts/check.sh` step; must fail on a lock older than
   the manifests without touching the network.
 - **T3** — S3. Route: needs a decision in `cutver/plugins` (a `schedule`, or a `workflow_dispatch` that

@@ -148,7 +148,7 @@ walks the first release from there.
 
 **CI** — [GitHub Actions](docs/integrations/github-actions.md) · [Production Release Workflow](docs/integrations/production-release-workflow.md) · [Migrating from the release action](docs/integrations/migrating-from-the-release-action.md) · [Containers](docs/integrations/containers.md) · [AI Coding Skills](docs/integrations/agent-skills.md)
 
-**Internals** — [Architecture & Design Decisions](docs/internals/design.md) · [Pipeline Execution & Atomic Guarantees](docs/internals/pipeline.md) · [The Local Gate & Source Line Budget](docs/internals/local-gate.md)
+**Internals** — [Architecture & Design Decisions](docs/internals/design.md) · [Pipeline Execution & Atomic Guarantees](docs/internals/pipeline.md) · [The Local Gate & Source Line Budget](docs/internals/local-gate.md) · [The Engine API Snapshot](docs/internals/engine-api-snapshot.md)
 
 **Contributing** — [Contributing to cutver](CONTRIBUTING.md) · [Official Insignia](docs/reference/insignia.md)
 

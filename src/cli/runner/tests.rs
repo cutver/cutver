@@ -830,10 +830,9 @@ fn bump_json_renders_one_line_with_the_release_shape() {
     assert_eq!(
         json,
         concat!(
-            r#"{"schemaVersion":1,"released":true,"deferred":false,"version":"0.19.0","tag":"v0.19.0","#,
-            r#""commit":"abc1234","floating_tag":"v0","#,
-            r#""publish_push_command":"git push origin refs/heads/main","#,
-            r#""publish_commands":["cargo publish"]}"#
+            r#"{"schemaVersion":1,"released":true,"deferred":false,"version":"0.19.0","tag":"v0.19.0","commit":"abc1234","floating_tag":"v0","#,
+            r#""publish_push_command":"git push origin refs/heads/main","publish_commands":["cargo publish"],"#,
+            r#""manifests":[],"changelog_path":null,"commit_message":"chore(release): v0.19.0"}"#
         )
     );
     assert!(!json.contains('\n'), "the object must be a single line: {json}");

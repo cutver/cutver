@@ -47,9 +47,13 @@ pub fn plan(release: &ReleasePlan) -> Vec<Field> {
 /// produces still describes the plan it printed: `publish_push_command` and `floating_tag` are filled
 /// from the pushes and the tag move it planned, and `publish_commands` lists commands that did not
 /// run. A dry run published nothing, so all three say exactly that.
+///
+/// `publish_commands_run` is the engine's own tally of the entries it executed, which is what the name
+/// and every consumer reads: a `--resume` counts only the entries it ran, and a rehearsal counts none.
+/// It is never derived from the declaration, because "nothing was left to run" has no entry to point at.
 pub fn publish(finished: &PublishSummary) -> Vec<Field> {
     let published = !finished.dry_run;
-    let ran = if published { finished.publish_commands.len() } else { 0 };
+    let ran = if published { finished.commands_ran } else { 0 };
     vec![
         ("tag", Some(finished.tag.clone())),
         ("commit", Some(finished.commit.clone())),

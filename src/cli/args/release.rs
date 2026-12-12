@@ -79,7 +79,7 @@ pub enum ReleaseCommands {
         /// Validate and print the plan without creating a tag, pushing anything or running a command
         #[arg(long)]
         dry_run: bool,
-        /// Continue a release an earlier `cutver release publish` left unfinished, driven by repository evidence instead of a run record: steps that are harmless to repeat are repeated, and anything the evidence contradicts is refused. Requires `--commit`, and a `[publish] commands` entry runs only when `publish-<i>` (its 1-based position) is attested with conclusion `success` for that commit
+        /// Continue a release an earlier `cutver release publish` left unfinished, driven by the repository instead of a run record: the steps that are harmless to repeat are repeated, and anything the evidence contradicts is refused. Requires `--commit`. It runs from the first `[publish] commands` entry nothing attests — the entries already attested as `publish-<i>` (1-based position) are never repeated — and dispatches `on_post_release` when every entry is attested and `post-release` is not
         #[arg(long)]
         resume: bool,
         /// Print the closing phase as one JSON object on stdout instead of the plan tree: the tag published, the commit, the refs pushed, whether the floating major tag moved, each `[publish] commands` result with its exit code, and which `on_post_release` plugins ran. A `--dry-run` reports the same keys with the values of a run that published nothing

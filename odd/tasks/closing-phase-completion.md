@@ -1,0 +1,98 @@
+# Closing phase completion
+
+S7/T7 of `odd/tasks/ecosystem-gates.md`, and the second of the two things the owner sequenced before
+`cutver-mcp` (#324). Issue #490: a release that dies inside its closing phase cannot be finished.
+
+## Specs
+
+- **S1** — (verbatim, `ecosystem-gates.md`) "The closing phase (release tag, floating tag, `[publish]`
+  commands, release object, assets, promotion) completes as one unit or not at all. A failure inside it
+  leaves a state that can be finished, not one that must be published in pieces."
+- **S2** — Every `[publish] commands` entry that exits `0` is attested by the closing phase itself, as
+  gate `publish-{index}` for the release commit, written **before** the next command starts. The writer
+  is the run, not a human: today nothing in the product writes one, which is why `--resume` demands an
+  attestation no run can produce (`crates/cutver-core/src/bump/exec/publish/resume.rs:122-160`).
+- **S3** — A successful `on_post_release` dispatch is attested as `post-release` for the release commit.
+  That is the only release-object evidence the binary can produce: the draft object is created by the
+  plugin, and nothing can query it from here.
+- **S4** — `--resume` runs from the first unattested publish command, and says so: the line names the
+  command it is about to run and that it was not attested. It reads the attested prefix as steps it
+  must not repeat, never as an authorization to skip the rest.
+- **S5** — Resume refuses a non-contiguous prefix. `publish-1` and `publish-3` without `publish-2` is
+  this program's own bookkeeping defect, not a state a release is resumed from, and it is named as
+  such rather than executed.
+- **S6** — `--resume` dispatches `on_post_release` when `post-release` is unattested and every publish
+  command is attested (`crates/cutver-core/src/bump/exec/publish/post_release.rs:29-41` skips it today,
+  so CI's asset upload finds no draft release: `.github/workflows/release.yml:644`).
+- **S7** — Nothing that already refuses may start allowing: `--resume` without `--commit`, a release
+  tag that points somewhere other than the commit, and a plain `cutver release publish` on a tag
+  collision all keep refusing exactly as they do today.
+- **S8** — `docs/internals/release-resume.md` states the contract this lands: an attestation records
+  that a step completed and is the repair handle for the one that did not; the manual path the page
+  promises today is the one `publish/validate.rs:76-80` blocks.
+- **S9** — Test-first, one RED test per numbered behaviour in S2-S6, each asserting the observable
+  effect (the attestation file's presence or absence, the command actually re-run, the dispatch line in
+  the output), through the public interface. Plus one test per existing behaviour S7 names, asserting
+  it still refuses.
+
+## Where the code is (map, verified with `path:line`)
+
+- `crates/cutver-core/src/bump/exec/publish.rs:248` `finalize()` sequences the six writes:
+  `create_tag` (:262), `push_branch` (:263-265, `Phase::Inline` only), `push_release_tag` (:266),
+  `handle_floating_tag` (:267), `commands::run` (:268), `post_release::dispatch` (:269). No rollback
+  between them.
+- `crates/cutver-core/src/bump/exec/publish/commands.rs:13` is the only place a command runs, and the
+  only honest place to attest one.
+- `crates/cutver-core/src/config/gates/store.rs:149` `record()` is the one writer of attestations;
+  `src/cli/runner/gate/attest.rs:49` is its only caller today.
+- `crates/cutver-core/src/bump/exec/publish/resume.rs:59-62` `require_evidence` =
+  `require_release_tag` (:66-84) + `require_publish_commands` (:122-160, `command_gate` :162-167).
+- `crates/cutver-core/src/bump/exec/publish/validate.rs:76-80` branches resume vs `check_tag_collisions`.
+- `crates/cutver-core/src/bump/exec/publish/post_release.rs:29-41` skips the dispatch on
+  `Phase::Resuming` and reports `left_alone`.
+- Existing coverage: `tests/release_deferred_publish.rs` (:1275 resume contract, :1292 `attest_step`
+  helper, :1584 refuses unattested command, :1652 the crate-publish residual, :1832/:1898 resume
+  dispatches no `on_post_release`). **Two of those pin the behaviour S4 and S6 change**: they are
+  rewritten to the new contract, and the rewrite has to keep the property they were protecting — a
+  publish step is never repeated silently.
+
+## Design notes
+
+**Why resume runs the first unattested command instead of refusing.** Today's refusal is a dead end:
+a command that genuinely failed can never be attested honestly, and plain `cutver release publish`
+cannot be used because the release tag exists (`validate.rs:79`). The owner's rule is that nothing is
+published unless everything is correct, so the safe direction is: resume names the step, runs it, and
+stops at the first failure — an explicit human invocation, never a silent skip, never an automatic
+retry of an earlier step. `cargo publish` fails loudly if the crate is already on the registry, so the
+worst case of re-running a succeeded-but-unattested command is a refusal to continue, not a duplicate.
+
+**Why the attestation is the repair handle.** `cutver gate attest publish-2 --commit <sha>` already
+exists for a human who verified a step landed outside the run. With S2, the same gate name becomes the
+record the run writes itself, so the two meanings cannot diverge.
+
+**CI's asset upload and package promotion stay outside this unit.** `.github/workflows/release.yml`
+(`:644` upload, `:704` promote) cannot be resumed by the binary; this document says so and the
+internals page repeats it, rather than promising a completeness the binary cannot deliver.
+
+## Tasks
+
+- **T1** — S9's RED tests first: the failing-command case leaves `publish-1` and no `publish-2`; resume
+  completes from the gap; `post-release` dispatch on resume; the non-contiguous prefix; and the three
+  refusals of S7 that must survive.
+- **T2** — S2/S3: the writer, in `commands.rs` and after `post_release::dispatch`.
+- **T3** — S4/S5/S6: the resume path and the dispatch decision.
+- **T4** — S8: `docs/internals/release-resume.md`, and `docs/internals/pipeline.md` if it repeats the
+  old contract.
+- **T5** — Verification: `scripts/check.sh`, plus independent verification — this changes release
+  semantics, so `Risk: item 5` applies.
+
+## Log
+
+- **L1** (owner, verbatim) — "tenemos 2 cosas pendiente antes de ir a el mcp"
+- **L2** (owner, decision) — "S1 primero (gate de firmas), luego S7". S1 is landed (#493).
+- **L3** (owner, decision) — on what "completes as one unit" should mean: **"Dime como conviene más"**,
+  i.e. the shape is delegated. Chosen: attest-as-you-go (S2-S7), rejected alternatives were
+  "withdraw `--resume`" (leaves the `v1.0.1` half-cut state unfinishable, contradicting S1) and
+  "preflight only" (cannot cover the release object or the assets, which live in CI).
+- **L4** (map, verified by a read-only explorer) — the six writes, the missing writer, the skipped
+  dispatch and the blocked escape hatch, each with `path:line` in "Where the code is" above.

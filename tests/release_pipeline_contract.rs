@@ -2534,3 +2534,19 @@ fn the_submit_counts_open_pull_requests_before_touching_the_branch() {
          is zero and a second pull request opens for a version that already had one: {script}"
     );
 }
+
+/// `build-plugins` used to schedule both `x86_64-apple-darwin` and `aarch64-apple-darwin` on
+/// `macos-latest` (arm64), competing for two runners in the same capacity-constrained pool while
+/// `smoke-plugins` already ran `macos-x86_64` on `macos-15-intel`. Pin the Intel runner on the
+/// build leg too so each release needs only one `macos-latest` runner per phase.
+#[test]
+fn macos_x86_64_builds_on_intel_to_avoid_dual_arm64_queue() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let build = job(&workflow, "build-plugins");
+    let expected = "- os: macos-15-intel\n            target: x86_64-apple-darwin";
+    assert!(
+        build.contains(expected),
+        "build-plugins must run `x86_64-apple-darwin` on `macos-15-intel` (matching smoke-plugins) \
+         so a release does not contend for two `macos-latest` arm64 runners at once"
+    );
+}

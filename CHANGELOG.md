@@ -3,6 +3,25 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v2.1.0 — 2026-12-16
+
+### ✨ Features
+- **cli**: let a machine read the release record it would apply in [#497](https://github.com/cutver/cutver/pull/497) ([4d737dc](https://github.com/cutver/cutver/commit/4d737dc8b3078d3453a673a9c5552680f9b58abf)) by @Row0902
+- **engine**: pin cutver-core's public surface in a committed snapshot in [#493](https://github.com/cutver/cutver/pull/493) ([8cef9c2](https://github.com/cutver/cutver/commit/8cef9c2fc26630307f60c4800068e28825c70260)) by @Row0902
+- **ci**: name the stale lock before any --locked command in [#491](https://github.com/cutver/cutver/pull/491) ([3a3c207](https://github.com/cutver/cutver/commit/3a3c207bde975b1bed11b8e76e996c1750a4d62b)) by @Row0902
+
+### 🐛 Fixes
+- **release**: finish a closing phase instead of stranding it in [#495](https://github.com/cutver/cutver/pull/495) ([d518732](https://github.com/cutver/cutver/commit/d518732f44d83deebab3e307861df65da149e0d1)) by @Row0902
+- **git**: quote the remote's own words when a push is refused in [#492](https://github.com/cutver/cutver/pull/492) ([43bbb8e](https://github.com/cutver/cutver/commit/43bbb8eb04cb3e3439babe1533ace7d93f316c60)) by @Row0902
+
+### 📚 Documentation
+- **release**: write the 2.1.0 release notes in [#502](https://github.com/cutver/cutver/pull/502) ([f40555d](https://github.com/cutver/cutver/commit/f40555ddb6ecb26be355e3a5f61084bbbbf6513d)) by @Row0902
+- **mcp**: design the sibling server and plan the work in [#496](https://github.com/cutver/cutver/pull/496) ([347c058](https://github.com/cutver/cutver/commit/347c058cd0101c8f53d5b2b1a0e546ad7cfb51c1)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v2.0.0...v2.1.0](https://github.com/cutver/cutver/compare/v2.0.0...v2.1.0)
 ## v2.0.0 — 2026-12-09
 
 > [!WARNING]

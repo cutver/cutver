@@ -1,6 +1,6 @@
 # ADR-0011: Drive Release PRs through a forge adapter (`cutver-pr`) over the two-phase contract
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-16
 **Owner**: repository maintainer
 **Review date**: 2027-06-16
@@ -45,26 +45,29 @@ through its `schemaVersion: 1` machine contract and two-phase release lifecycle.
    concept, and no GitHub dependency.
 2. **Phase A (PR preparation on push to `main`).** The adapter runs `cutver release plan --json`. When a
    releasable bump exists, it runs `cutver release bump auto --defer-publish --no-push --json` on `main`,
-   pushes the resulting commit to a dedicated release branch (`cutver/release-<tag>` or configured
-   branch), and opens or updates one Release PR whose body renders the plan's `manifests[]`, `notes`,
-   `needs`, and `blockers`.
+   pushes the resulting commit to one rolling branch per target track (`cutver/release-<base>`, or
+   `cutver/release-<base>-<channel>` for prereleases), and opens or updates one Release PR whose body
+   renders the plan's `manifests[]`, `notes`, `needs`, and `blockers`.
 3. **Human review and optional note editing live inside the PR.** Reviewers may edit `.github/releases/<tag>.md`
    or commit a `NO-BREAKING-CHANGE:` declaration directly on the release branch before merging. When
    `[release_notes]` is enabled, the adapter seeds or preserves `.github/releases/<tag>.md` inside the PR
    so the notes gate passes without a separate pre-release PR.
 4. **Phase B (closing phase on PR merge).** When the Release PR merges into `main`, the adapter detects
    the merged release commit, waits for required `[gates]` (e.g. build + smoke attestations), and runs
-   `cutver release publish --tag <TAG> --commit <MERGE_SHA> --notes-file -`. Every existing guarantee —
-   `[needs.publish]`, `[gates]`, closing-phase attestations, and `--resume` (#495) — applies unchanged.
-5. **Channel separation.** The GitHub implementation lives as a thin GitHub Action / workflow adapter
-   (in `cutver/release` or a dedicated `cutver/release-pr` action repository), consuming the binary
-   installed by `cutver/setup`. Future GitLab or Forgejo MR adapters consume the exact same CLI contract.
+   `cutver release publish --tag <TAG> --commit <MERGE_SHA> --notes-file <PATH> --json` (passing a file
+   path rather than `-`, since `--json` mode forbids stdin notes to protect protocol stdio). Every
+   existing guarantee — `[needs.publish]`, `[gates]`, closing-phase attestations, and `--resume` (#495) —
+   applies unchanged.
+5. **Channel separation.** The GitHub implementation lives as a thin GitHub Action adapter in the
+   dedicated `cutver/release-pr` repository (the legacy `cutver/release` action remains deprecated),
+   consuming the binary installed by `cutver/setup`. Future GitLab or Forgejo MR adapters consume the
+   exact same CLI contract.
 
 ## Consequences
 
 - `cutver` core stays small and forge-independent; only one additive flag (`--no-push` on
-  `release bump`) and its `BumpRequest` field (`cutver-core` version move gated by `api-signatures.txt`)
-  enter this repository.
+  `release bump`, handled in the CLI dispatch layer by overriding `config.publish.push = false` for that
+  invocation, leaving `cutver-core`'s public API and `cutver.toml` untouched) enters this repository.
 - Both `cutver-mcp` (#324) and `cutver-pr` (#505) sit on the same `schemaVersion: 1` JSON contract and
   non-inheriting `--json` stdio guarantee (`odd/tasks/mcp-server.md` T2), so sequencing `cutver-pr`
   directly after `cutver-mcp` avoids duplicating contract work.

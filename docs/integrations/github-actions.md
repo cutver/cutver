@@ -120,6 +120,7 @@ so the check is red before the drift reaches `main`.
 
 ## Related Documentation
 
+- [Release PR Workflow](release-pr-workflow.md): rolling Release PRs driven by `cutver/release-pr` over the two-phase contract.
 - [Migrating from the `cutver/release` Action](migrating-from-the-release-action.md): what the deprecated action does, and the command that replaces each of its inputs.
 - [Production Release Workflow](production-release-workflow.md): the bot-token workflow for `workflow_dispatch` releases.
 - [Container Integration Guide](containers.md): Running cutver with Docker, Podman, and container actions.

@@ -75,4 +75,18 @@ printf 'release-plugins-smoke: plugin list --json =>\n%s\n' "$PLUGIN_OUTPUT"
 printf '%s\n' "$PLUGIN_OUTPUT" | grep -q '"plugins": \[\]' || \
   fail "plugin list --json did not report an empty plugin list (unexpected configured plugins): $PLUGIN_OUTPUT"
 
+# 3) The sibling `cutver-mcp` binary must ship beside `cutver` and answer `initialize` (#324 T7).
+MCP_BINARY="$BINARY_DIR/cutver-mcp"
+if [ ! -f "$MCP_BINARY" ] && [ -f "$MCP_BINARY.exe" ]; then
+  MCP_BINARY="$MCP_BINARY.exe"
+fi
+[ -f "$MCP_BINARY" ] || fail "sibling cutver-mcp binary not found beside '$BINARY_PATH'"
+MCP_INIT="$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n' | "$MCP_BINARY" --cutver "$BINARY_PATH" 2>&1)" || \
+  fail "cutver-mcp initialize handshake failed: $MCP_INIT"
+printf 'release-plugins-smoke: cutver-mcp initialize =>\n%s\n' "$MCP_INIT"
+printf '%s\n' "$MCP_INIT" | grep -q '"name":"cutver-mcp"' || \
+  fail "cutver-mcp initialize did not identify cutver-mcp: $MCP_INIT"
+printf '%s\n' "$MCP_INIT" | grep -q "\"cutverVersion\":\"cutver $EXPECTED_VERSION\"" || \
+  fail "cutver-mcp initialize did not report expected cutver version $EXPECTED_VERSION: $MCP_INIT"
+
 printf 'release-plugins-smoke: OK %s\n' "$EXPECTED_VERSION"

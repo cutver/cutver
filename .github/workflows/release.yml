@@ -332,11 +332,15 @@ jobs:
 
       - name: Build (cross)
         if: matrix.use_cross == true
-        run: cross build --locked --release --features plugins --target ${{ matrix.target }}
+        run: |
+          cross build --locked --release --features plugins --target ${{ matrix.target }}
+          cross build --locked --release -p cutver-mcp --target ${{ matrix.target }}
 
       - name: Build
         if: matrix.use_cross != true
-        run: cargo build --locked --release --features plugins --target ${{ matrix.target }}
+        run: |
+          cargo build --locked --release --features plugins --target ${{ matrix.target }}
+          cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'aarch64-linux-gnu-gcc' || '' }}
 
@@ -348,6 +352,7 @@ jobs:
           OUT="cutver-plugins-${VERSION}-${{ matrix.slug }}"
           mkdir "$OUT"
           cp target/${{ matrix.target }}/release/cutver "$OUT/"
+          cp target/${{ matrix.target }}/release/cutver-mcp "$OUT/"
           tar -czf "${OUT}.tar.gz" "$OUT"
           mkdir -p dist
           mv "${OUT}.tar.gz" dist/
@@ -361,6 +366,7 @@ jobs:
           $out = "cutver-plugins-$version-${{ matrix.slug }}"
           New-Item -ItemType Directory -Path $out | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/cutver.exe" "$out/"
+          Copy-Item "target/${{ matrix.target }}/release/cutver-mcp.exe" "$out/"
           Compress-Archive -Path $out -DestinationPath "$out.zip"
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Move-Item "$out.zip" dist/
@@ -842,6 +848,7 @@ jobs:
 
             def install
               bin.install "cutver"
+              bin.install "cutver-mcp"
             end
 
             test do
@@ -894,6 +901,7 @@ jobs:
               data = json.load(f)
 
           data['version'] = '${VERSION}'
+          data['bin'] = ['cutver.exe', 'cutver-mcp.exe']
           data['architecture'] = {
               '64bit': {
                   'url': 'https://github.com/cutver/cutver/releases/download/${TAG}/cutver-plugins-${VERSION}-windows-x86_64.zip',

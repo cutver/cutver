@@ -64,7 +64,8 @@ COPY crates/cutver-mcp/src ./crates/cutver-mcp/src
 COPY crates/cutver-core/templates ./crates/cutver-core/templates
 RUN touch src/main.rs src/lib.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs crates/cutver-mcp/src/*.rs && \
     cargo build --release --locked $CUTVER_FEATURES && \
-    strip target/release/cutver
+    cargo build --release --locked -p cutver-mcp && \
+    strip target/release/cutver target/release/cutver-mcp
 
 # ==============================================================================
 # Stage 2: Minimal runtime image with Git
@@ -78,8 +79,9 @@ RUN apk add --no-cache \
     openssh-client && \
     git config --system --add safe.directory '*'
 
-# Copy static cutver binary
+# Copy static cutver and sibling cutver-mcp binaries
 COPY --from=builder /app/target/release/cutver /usr/local/bin/cutver
+COPY --from=builder /app/target/release/cutver-mcp /usr/local/bin/cutver-mcp
 
 # Set default workspace directory
 WORKDIR /workspace

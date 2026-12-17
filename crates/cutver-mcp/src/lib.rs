@@ -11,13 +11,15 @@
 //! **Implemented (stdio, newline-delimited JSON-RPC 2.0):**
 //! - `initialize` (reports `cutver-mcp` version and driven `cutver --version`, S10; captures client
 //!   `capabilities.elicitation` for fail-closed authorization, S5)
-//! - `notifications/initialized` (notification; no response emitted)
+//! - `notifications/initialized` and `notifications/cancelled` (notifications; no response emitted)
 //! - `ping`
-//! - `tools/list` and `tools/call` for all 9 read-only tools (`release_plan`, `doctor`,
-//!   `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`, `plugin_info`,
+//! - `tools/list` and concurrent `tools/call` dispatch for all 9 read-only tools (`release_plan`,
+//!   `doctor`, `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`, `plugin_info`,
 //!   `plugin_search`, `repo_url`) and all 10 mutating tools (`release_bump`, `release_publish`,
 //!   `config_init`, `gate_attest`, `gate_add`, `gate_remove`, `plugin_add`, `plugin_update`,
 //!   `plugin_remove`, `plugin_restore`)
+//! - Per-root non-blocking mutation locking (`S6`): distinct canonical roots run in parallel while
+//!   a second mutating call on the same repository answers `busy` immediately without queueing
 //! - Server-to-client `elicitation/create` enforcing `Planned -> Authorized -> Applied` with a
 //!   bound, single-use, expiring nonce (S2, S4, S4a, S5)
 //! - `resources/list` and `resources/read` (`cutver://server/info`)
@@ -30,6 +32,7 @@
 
 pub mod args;
 pub mod auth;
+pub mod locks;
 pub mod mutating;
 pub mod protocol;
 pub mod runner;
@@ -37,13 +40,18 @@ pub mod tools;
 
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use serde_json::{Map, Value, json};
 
-use crate::auth::{AuthRefusal, NonceLedger};
+use crate::args::require_str;
+use crate::auth::{AuthRefusal, NonceLedger, parse_elicitation_response};
+use crate::locks::RootLocks;
 use crate::protocol::{
-    JSONRPC_VERSION, RpcRequest, RpcResponse, SERVER_INFO_URI, error_code, send_elicitation, write_json_line,
+    ElicitationHub, IncomingFrame, RpcResponse, SERVER_INFO_URI, error_code, parse_incoming_line, request_elicitation,
+    write_json_line_locked,
 };
 use crate::runner::{CutverRunner, RunOutcome, outcome_to_tool_result};
 
@@ -51,19 +59,25 @@ use crate::runner::{CutverRunner, RunOutcome, outcome_to_tool_result};
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Stateful stdio MCP server holding the configured `cutver` runner, probed CLI version, client
-/// elicitation capability, and single-use authorization nonce ledger.
+/// elicitation capability, single-use authorization nonce ledger, and per-root lock table.
 pub struct Server {
     runner: CutverRunner,
     cli_version: Option<String>,
     cli_probe_error: Option<String>,
-    client_supports_elicitation: bool,
-    next_server_req_id: u64,
+    client_supports_elicitation: AtomicBool,
+    next_server_req_id: AtomicU64,
     ledger: NonceLedger,
+    locks: RootLocks,
 }
 
 impl Server {
     /// Constructs a server driving `cutver_binary` (or `"cutver"` from `PATH` when `None`).
     pub fn new(cutver_binary: Option<PathBuf>) -> Self {
+        Self::with_locks(cutver_binary, RootLocks::default())
+    }
+
+    /// Constructs a server sharing an explicit [`RootLocks`] table (useful across sessions or tests).
+    pub fn with_locks(cutver_binary: Option<PathBuf>, locks: RootLocks) -> Self {
         let runner = CutverRunner::new(cutver_binary);
         let (cli_version, cli_probe_error) = match runner.probe_version() {
             Ok(version) => (Some(version), None),
@@ -73,104 +87,103 @@ impl Server {
             runner,
             cli_version,
             cli_probe_error,
-            client_supports_elicitation: false,
-            next_server_req_id: 0,
+            client_supports_elicitation: AtomicBool::new(false),
+            next_server_req_id: AtomicU64::new(0),
             ledger: NonceLedger::default(),
+            locks,
         }
     }
 
-    /// Runs the bidirectional newline-delimited JSON-RPC loop over `reader` and `writer` until EOF.
-    pub fn run_loop<R: BufRead, W: Write>(&mut self, mut reader: R, mut writer: W) -> io::Result<()> {
-        let mut line = String::new();
-        loop {
-            line.clear();
-            if reader.read_line(&mut line)? == 0 {
-                break;
-            }
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if let Some(response) = self.handle_line_with_io(trimmed, &mut reader, &mut writer) {
-                write_json_line(&mut writer, &response)?;
-            }
-        }
-        Ok(())
+    /// Returns a handle to the server's per-root lock table.
+    pub fn locks(&self) -> &RootLocks {
+        &self.locks
     }
 
-    /// Parses and dispatches one JSON-RPC line without bidirectional I/O (suitable for unit tests
-    /// exercising non-eliciting requests).
+    /// Runs the concurrent bidirectional newline-delimited JSON-RPC loop over `reader` and
+    /// `writer` until EOF. `tools/call` requests run on scoped worker threads so distinct
+    /// repositories execute in parallel while same-root mutations answer `busy` immediately (S6).
+    pub fn run_loop<R: BufRead, W: Write + Send>(&mut self, mut reader: R, mut writer: W) -> io::Result<()> {
+        let writer = Mutex::new(&mut writer);
+        let hub = ElicitationHub::default();
+        let this: &Server = self;
+
+        std::thread::scope(|scope| {
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => {
+                        hub.close_all();
+                        return Ok(());
+                    }
+                    Ok(_) => {}
+                    Err(err) => {
+                        hub.close_all();
+                        return Err(err);
+                    }
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                match parse_incoming_line(trimmed) {
+                    IncomingFrame::Error(resp) => write_json_line_locked(&writer, &resp)?,
+                    IncomingFrame::ClientResponse(val) => {
+                        if let Some(req_id) = val.get("id").and_then(Value::as_str) {
+                            hub.resolve(req_id, parse_elicitation_response(&val));
+                        }
+                    }
+                    IncomingFrame::Notification { method, params } => {
+                        if method == "notifications/cancelled" {
+                            let target = params.as_ref().and_then(|p| p.get("requestId")).and_then(Value::as_str);
+                            hub.cancel(target);
+                        }
+                    }
+                    IncomingFrame::Request { id, method, params } => {
+                        if method == "tools/call" {
+                            let writer_ref = &writer;
+                            let hub_ref = &hub;
+                            scope.spawn(move || {
+                                let response = this.handle_tool_call(id, params.as_ref(), hub_ref, writer_ref);
+                                let _ = write_json_line_locked(writer_ref, &response);
+                            });
+                        } else {
+                            let response = this.dispatch_sync(id, &method, params.as_ref());
+                            write_json_line_locked(&writer, &response)?;
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    /// Parses and dispatches one JSON-RPC line synchronously without bidirectional I/O.
     pub fn handle_raw_line(&mut self, line: &str) -> Option<RpcResponse> {
-        let mut empty = io::empty();
-        let mut sink = io::sink();
-        self.handle_line_with_io(line, &mut empty, &mut sink)
+        match parse_incoming_line(line) {
+            IncomingFrame::Error(resp) => Some(resp),
+            IncomingFrame::ClientResponse(_) | IncomingFrame::Notification { .. } => None,
+            IncomingFrame::Request { id, method, params } => {
+                if method == "tools/call" {
+                    let hub = ElicitationHub::default();
+                    hub.close_all();
+                    let mut sink = io::sink();
+                    let writer = Mutex::new(&mut sink);
+                    Some(self.handle_tool_call(id, params.as_ref(), &hub, &writer))
+                } else {
+                    Some(self.dispatch_sync(id, &method, params.as_ref()))
+                }
+            }
+        }
     }
 
-    fn handle_line_with_io<R: BufRead, W: Write>(
-        &mut self,
-        line: &str,
-        reader: &mut R,
-        writer: &mut W,
-    ) -> Option<RpcResponse> {
-        let raw_value: Value = match serde_json::from_str(line) {
-            Ok(value) => value,
-            Err(err) => {
-                return Some(RpcResponse::err(
-                    Value::Null,
-                    error_code::PARSE_ERROR,
-                    format!("invalid JSON: {err}"),
-                    None,
-                ));
-            }
-        };
-        if raw_value.is_array() {
-            return Some(RpcResponse::err(
-                Value::Null,
-                error_code::INVALID_REQUEST,
-                "JSON-RPC batching is not supported by cutver-mcp",
-                None,
-            ));
-        }
-        let req: RpcRequest = match serde_json::from_value(raw_value) {
-            Ok(req) => req,
-            Err(err) => {
-                return Some(RpcResponse::err(
-                    Value::Null,
-                    error_code::INVALID_REQUEST,
-                    format!("invalid JSON-RPC request: {err}"),
-                    None,
-                ));
-            }
-        };
-        if req.jsonrpc != JSONRPC_VERSION {
-            return req.id.map(|id| {
-                RpcResponse::err(
-                    id,
-                    error_code::INVALID_REQUEST,
-                    format!("unsupported jsonrpc version '{}'", req.jsonrpc),
-                    None,
-                )
-            });
-        }
-        // JSON-RPC 2.0 notifications carry no `id` and must never receive a response.
-        let id = req.id?;
-        Some(self.dispatch(id, &req.method, req.params.as_ref(), reader, writer))
-    }
-
-    fn dispatch<R: BufRead, W: Write>(
-        &mut self,
-        id: Value,
-        method: &str,
-        params: Option<&Value>,
-        reader: &mut R,
-        writer: &mut W,
-    ) -> RpcResponse {
+    fn dispatch_sync(&self, id: Value, method: &str, params: Option<&Value>) -> RpcResponse {
         match method {
             "initialize" => {
-                self.client_supports_elicitation = params
+                let supports = params
                     .and_then(|p| p.get("capabilities"))
                     .and_then(|c| c.get("elicitation"))
                     .is_some_and(|v| matches!(v, Value::Object(_) | Value::Bool(true)));
+                self.client_supports_elicitation.store(supports, Ordering::Release);
                 RpcResponse::ok(
                     id,
                     protocol::initialize_result(
@@ -182,7 +195,6 @@ impl Server {
             }
             "ping" => RpcResponse::ok(id, json!({})),
             "tools/list" => RpcResponse::ok(id, tools::tools_list_result()),
-            "tools/call" => self.handle_tool_call(id, params, reader, writer),
             "resources/list" => RpcResponse::ok(id, protocol::resources_list_result()),
             "resources/read" => self.handle_resource_read(id, params),
             other => RpcResponse::err(
@@ -194,12 +206,12 @@ impl Server {
         }
     }
 
-    fn handle_tool_call<R: BufRead, W: Write>(
-        &mut self,
+    fn handle_tool_call<W: Write>(
+        &self,
         id: Value,
         params: Option<&Value>,
-        reader: &mut R,
-        writer: &mut W,
+        hub: &ElicitationHub,
+        writer: &Mutex<&mut W>,
     ) -> RpcResponse {
         let Some(obj) = params.and_then(Value::as_object) else {
             return RpcResponse::err(
@@ -238,28 +250,43 @@ impl Server {
             };
         }
         if mutating::is_mutating_tool(name) {
-            return self.handle_mutating_tool_call(id, name, arguments, reader, writer);
+            return self.handle_mutating_tool_call(id, name, arguments, hub, writer);
         }
         RpcResponse::err(id, error_code::INVALID_PARAMS, format!("unknown tool '{name}'"), None)
     }
 
-    fn handle_mutating_tool_call<R: BufRead, W: Write>(
-        &mut self,
+    fn handle_mutating_tool_call<W: Write>(
+        &self,
         id: Value,
         name: &str,
         arguments: &Map<String, Value>,
-        reader: &mut R,
-        writer: &mut W,
+        hub: &ElicitationHub,
+        writer: &Mutex<&mut W>,
     ) -> RpcResponse {
         // S2: reject unknown keys (e.g. forged `approved` or `token`) before touching any state.
         if let Err((code, message)) = mutating::validate_keys(name, arguments) {
             return RpcResponse::err(id, code, message, None);
         }
         // S5: fail closed before spawning any subprocess when the client lacks elicitation.
-        if !self.client_supports_elicitation {
+        let supports = self.client_supports_elicitation.load(Ordering::Acquire);
+        if !supports {
             let err = AuthRefusal::ElicitationUnsupported { tool: name.to_string() }.into_contract_error();
             return RpcResponse::ok(id, outcome_to_tool_result(RunOutcome::Failure(err)));
         }
+        // S6: canonicalize `root` once and take a non-blocking per-root lock before planning,
+        // elicitation, or apply so same-root calls answer `busy` instead of queueing.
+        let raw_root = match require_str(arguments, "root") {
+            Ok(root) => root,
+            Err((code, message)) => return RpcResponse::err(id, code, message, None),
+        };
+        let canonical_root = match CutverRunner::canonicalize_root(raw_root) {
+            Ok(path) => path,
+            Err(err) => return RpcResponse::ok(id, outcome_to_tool_result(RunOutcome::Failure(err))),
+        };
+        let _root_guard = match self.locks.try_acquire(canonical_root, name) {
+            Ok(guard) => guard,
+            Err(busy) => return RpcResponse::ok(id, outcome_to_tool_result(RunOutcome::Failure(busy))),
+        };
 
         let planned = match mutating::build_plan(&self.runner, name, arguments) {
             Ok(Ok(plan)) => plan,
@@ -267,11 +294,10 @@ impl Server {
             Err((code, message)) => return RpcResponse::err(id, code, message, None),
         };
 
-        let supports = self.client_supports_elicitation;
-        let authorized = match planned.authorize(supports, &mut self.ledger, Instant::now(), |elicit_params| {
-            self.next_server_req_id = self.next_server_req_id.wrapping_add(1);
-            let req_id = Value::String(format!("cutver-elicit-{}", self.next_server_req_id));
-            send_elicitation(req_id, elicit_params, reader, writer)
+        let authorized = match planned.authorize(supports, &self.ledger, Instant::now(), |elicit_params| {
+            let seq = self.next_server_req_id.fetch_add(1, Ordering::Relaxed) + 1;
+            let req_id = format!("cutver-elicit-{seq}");
+            request_elicitation(hub, writer, req_id, elicit_params)
         }) {
             Ok(auth) => auth,
             Err(refusal) => {
@@ -282,7 +308,7 @@ impl Server {
             }
         };
 
-        match authorized.apply(&self.runner, &mut self.ledger, Instant::now()) {
+        match authorized.apply(&self.runner, &self.ledger, Instant::now()) {
             Ok(applied) => RpcResponse::ok(id, outcome_to_tool_result(applied.outcome)),
             Err(refusal) => RpcResponse::ok(
                 id,
@@ -328,6 +354,5 @@ impl Server {
 pub fn run_stdio(cutver_binary: Option<PathBuf>) -> io::Result<()> {
     let mut server = Server::new(cutver_binary);
     let stdin = io::stdin();
-    let stdout = io::stdout();
-    server.run_loop(stdin.lock(), stdout.lock())
+    server.run_loop(stdin.lock(), io::stdout())
 }

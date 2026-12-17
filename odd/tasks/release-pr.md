@@ -41,27 +41,30 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
   `cutver-core`'s public API (`api-signatures.txt`) and `cutver.toml` untouched.
 - **P2 — closed (`61de783`, #507).** Non-inheriting stdout in `--json` mode (`odd/tasks/mcp-server.md`
   P2/S7): chatty hooks or preflight steps route stdout to stderr and cannot corrupt `--json`.
-- **P3 — verify before Phase A implementation.** `[release_notes]` preflight inside `cutver release bump`:
-  confirm how `bump --defer-publish --no-push` behaves when `.github/releases/<tag>.md` does not exist yet
-  during PR creation vs after the reviewer commits it on the PR branch.
+- **P3 — closed.** Verified (`crates/cutver-core/src/bump/exec/pipeline.rs:130`, `tests/release_bump_no_push.rs`):
+  when `[release_notes]` is declared, `bump --defer-publish --no-push` enforces `notes::check_pending`
+  before preflights and commits (zero CLI bypass). Under D2, Phase A seeds `.github/releases/<tag>.md`
+  from `release plan --json`'s `notes` and commits it before running `bump --defer-publish --no-push`,
+  preserving any human edits already present on the rolling release branch. Minor/major compatibility
+  declarations (`NO-BREAKING-CHANGE:` / `BREAKING CHANGE:`) remain strictly enforced.
 - **P4 — closed.** `run_publish` (`crates/cutver-core/src/bump/exec/publish.rs:162-198`) already validates
   manifests at `HEAD`, `--tag`, `--commit`, `[gates]`, and `[needs]` without assuming `bump` pushed the
   branch directly. Do not re-implement closing validation in the adapter.
 
 ## Tasks
 
-- **T1 — done** — P1 (`cutver/cutver`): `--no-push` added to `cutver release bump` (allowed only with
+- **T1 — done (`9776379`, #514)** — P1 (`cutver/cutver`): `--no-push` added to `cutver release bump` (allowed only with
   `--defer-publish`, refused closed otherwise), skipping `push_branch` and `[needs.push]` for the local
   cut while preserving `[git] require_branch`, `[preflight]`, `[hooks]`, `--json`, `--report`, and
   `cutver.toml`'s `[publish] push` for Phase B `release publish`. Verified by
   `tests/release_bump_no_push.rs` and documented in `docs/reference/cli.md`,
   `docs/reference/cli-groups.md`, and `docs/internals/machine-contract.md`.
-- **T2 — next** — P3 (`cutver/cutver`): verify and document the `[release_notes]` + `NO-BREAKING-CHANGE` contract
-  for PR-drafted releases; add any minimal opt-in or seeding rule decided under D2 with focused tests.
-- **T3** — Adapter Phase A (`cutver-pr` Action / driver): `release plan --json` -> `release bump auto
-  --defer-publish --no-push --json` -> push release branch -> open/update Release PR with structured body
-  (version delta, `manifests[]`, `notes`, `needs`, `blockers`) while preserving human edits to
-  `.github/releases/<tag>.md`.
+- **T2 — done** — P3 (`cutver/cutver`): verified and pinned the `[release_notes]` seeding flow (D2) and
+  `NO-BREAKING-CHANGE` enforcement under `bump --defer-publish --no-push` in
+  `tests/release_bump_no_push.rs` (5/5 tests, zero CLI bypass flags added).
+- **T3 — next** — Adapter Phase A (`cutver/release-pr`): `release plan --json` -> seed/preserve
+  `.github/releases/<tag>.md` -> `release bump auto --defer-publish --no-push --json` -> push rolling
+  branch (`cutver/release-<base>`) -> open/update Release PR with structured body.
 - **T4** — Adapter Phase B (`cutver-pr` Action / driver): detect merged Release PR on `main`, resolve
   `<TAG>` and `<MERGE_SHA>`, wait for/verify `[gates]` if configured, and invoke `cutver release publish
   --tag <TAG> --commit <MERGE_SHA> --notes-file -`.
@@ -72,17 +75,11 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
   and comparison against the direct `workflow_dispatch` workflow), link from `README.md`, and move
   ADR-0011 from *proposed* to *accepted*.
 
-## Open decisions for the owner
+## Decisions (resolved by owner)
 
-- **D1** — Adapter home: host the GitHub Action in the existing `cutver/release` repository (v2 mode or
-  sibling entrypoint) or in a dedicated `cutver/release-pr` repository.
-- **D2** — `[release_notes]` on first PR open: should Phase A seed `.github/releases/<tag>.md` from
-  `plan.notes` before running `bump --defer-publish --no-push`, or should `bump` accept a flag/mode that
-  defers the notes check until `release publish`?
-- **D3** — Branch strategy: single rolling branch (`cutver/release-main`, updated in place like
-  `release-please`) or versioned branch (`cutver/release-v2.2.0`, renamed when level escalates from patch
-  to minor). Recommendation: single rolling branch per target branch so open PR URL and review comments
-  survive version-level escalations.
+- **D1 — decided (`cutver/release-pr`):** Dedicated repository `cutver/release-pr` consuming `cutver/setup` + `--json` (the legacy `cutver/release` action is deprecated).
+- **D2 — decided (Phase A seeding, zero CLI bypass):** When `[release_notes]` is configured, Phase A seeds `.github/releases/<tag>.md` from `plan.notes` (preserving existing human edits on the rolling branch) and commits it before `bump --defer-publish --no-push`.
+- **D3 — decided (single rolling branch):** One rolling branch per target track (`cutver/release-<base>`, or `cutver/release-<base>-<channel>` for prereleases) so the open PR URL and review discussion survive patch -> minor/major escalations.
 
 ## Log
 

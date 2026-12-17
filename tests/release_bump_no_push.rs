@@ -276,3 +276,125 @@ fn defer_publish_no_push_still_enforces_require_branch() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), head_before);
 }
+
+#[test]
+fn defer_publish_no_push_enforces_release_notes_and_passes_when_phase_a_seeds_notes() {
+    let repo = TempRepo::new("notes-seed");
+    let mut cfg = repo.read("cutver.toml");
+    cfg.push_str("\n[release_notes]\nsince = \"v1.2.3\"\n");
+    repo.write("cutver.toml", &cfg);
+    repo.write(".github/releases/v1.2.3.md", "## v1.2.3\n\nInitial release.\n");
+    repo.git(&["add", "cutver.toml", ".github/releases/v1.2.3.md"]);
+    repo.git(&["commit", "-q", "-m", "chore: enable release_notes gate"]);
+    repo.git(&["push", "-q", "origin", "main"]);
+
+    let remote_head_before = repo.git_in(&repo.remote, &["rev-parse", "refs/heads/main"]);
+
+    // 1. Without `.github/releases/v1.3.0.md`, `--defer-publish --no-push` fails closed (P3 / D2).
+    let blocked = repo.cutver(
+        &["release", "bump", "minor", "--defer-publish", "--no-push", "--json"],
+        &[],
+    );
+    assert_eq!(blocked.status.code(), Some(1));
+    let err_env: Value =
+        serde_json::from_str(String::from_utf8_lossy(&blocked.stderr).trim()).expect("valid JSON error");
+    assert_eq!(err_env["error"]["code"], "bump");
+    assert!(
+        err_env["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains(".github/releases/v1.3.0.md")
+    );
+
+    // 2. Phase A runs `release plan --json`, seeds `.github/releases/<tag>.md` from `plan.notes`,
+    //    commits the draft notes so the tree stays clean, and re-runs `bump --defer-publish --no-push`.
+    let plan_out = repo.cutver(&["release", "plan", "minor", "--json"], &[]);
+    assert_eq!(plan_out.status.code(), Some(0));
+    let plan: Value = serde_json::from_str(String::from_utf8_lossy(&plan_out.stdout).trim()).expect("plan JSON");
+    let tag = plan["tag"].as_str().expect("tag");
+    let notes = plan["notes"].as_str().expect("notes");
+    assert_eq!(tag, "v1.3.0");
+    assert!(!notes.trim().is_empty());
+
+    let notes_rel = format!(".github/releases/{tag}.md");
+    repo.write(&notes_rel, &format!("{notes}\n"));
+    repo.git(&["add", &notes_rel]);
+    repo.git(&["commit", "-q", "-m", &format!("chore(release): draft notes for {tag}")]);
+
+    let bump_out = repo.cutver(
+        &["release", "bump", "minor", "--defer-publish", "--no-push", "--json"],
+        &[],
+    );
+    assert_eq!(
+        bump_out.status.code(),
+        Some(0),
+        "seeded notes must pass bump --defer-publish --no-push: stderr={}",
+        String::from_utf8_lossy(&bump_out.stderr)
+    );
+    let bump_json: Value = serde_json::from_str(String::from_utf8_lossy(&bump_out.stdout).trim()).expect("bump JSON");
+    assert_eq!(bump_json["released"], true);
+    assert_eq!(bump_json["deferred"], true);
+    assert_eq!(bump_json["tag"], "v1.3.0");
+    assert_eq!(
+        repo.git_in(&repo.remote, &["rev-parse", "refs/heads/main"]),
+        remote_head_before,
+        "origin/main must remain untouched before PR merge"
+    );
+
+    // 3. Simulate PR merge + Phase B `release publish` + `doctor --check-changelog --check-notes`.
+    repo.git(&["push", "-q", "origin", "main"]);
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let notes_abs = repo.dir.join(&notes_rel).to_string_lossy().to_string();
+    let pub_out = repo.cutver(
+        &[
+            "release",
+            "publish",
+            "--tag",
+            "v1.3.0",
+            "--commit",
+            &head,
+            "--notes-file",
+            &notes_abs,
+            "--json",
+        ],
+        &[("CUTVER_TEST_PUSH_TOKEN", "present")],
+    );
+    assert_eq!(
+        pub_out.status.code(),
+        Some(0),
+        "Phase B publish failed: stderr={}",
+        String::from_utf8_lossy(&pub_out.stderr)
+    );
+    let doc_out = repo.cutver(&["doctor", "--check-changelog", "--check-notes", "--json"], &[]);
+    assert_eq!(
+        doc_out.status.code(),
+        Some(0),
+        "doctor after Phase B must be clean: stdout={} stderr={}",
+        String::from_utf8_lossy(&doc_out.stdout),
+        String::from_utf8_lossy(&doc_out.stderr)
+    );
+}
+
+#[test]
+fn defer_publish_no_push_still_enforces_minor_compatibility_declaration() {
+    let repo = TempRepo::new("compat-guard");
+    // Reset to v1.2.3 and add a `feat:` commit WITHOUT a `NO-BREAKING-CHANGE:` trailer.
+    repo.git(&["reset", "--hard", "v1.2.3"]);
+    repo.write("EXTRA.md", "new feature\n");
+    repo.git(&["add", "EXTRA.md"]);
+    repo.git(&["commit", "-q", "-m", "feat(core): undeclared compatibility"]);
+
+    let out = repo.cutver(
+        &["release", "bump", "minor", "--defer-publish", "--no-push", "--json"],
+        &[],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let err_env: Value = serde_json::from_str(String::from_utf8_lossy(&out.stderr).trim()).expect("valid JSON error");
+    assert_eq!(err_env["error"]["code"], "bump");
+    assert!(
+        err_env["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("NO-BREAKING-CHANGE")
+    );
+}

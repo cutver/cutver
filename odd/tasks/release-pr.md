@@ -68,10 +68,11 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
 - **T4 — done (`cutver/release-pr@085a46b`)** — Adapter Phase B (`cutver/release-pr`): detect merged Release PR on `main`, resolve
   `<TAG>` and `<MERGE_SHA>`, pass notes via committed file or temp file outside repo (`--json` forbids
   `--notes-file -`), and invoke `cutver release publish --tag <TAG> --commit <MERGE_SHA> --notes-file <PATH> --json`.
-- **T5 — pending (after `v2.2.0`)** — End-to-end proof in `cutver/sandbox`: automated canary workflow demonstrating push -> Release PR
-  opened -> second commit updates PR without overwriting edited notes -> merge -> `vX.Y.Z` tag and release
-  published cleanly against the real published `cutver v2.2.0` binary via `cutver/setup@v1` and `cutver/release-pr@v1`.
-- **T6 — done** — Documentation: added `docs/integrations/release-pr-workflow.md` (with `bash`-verified
+- **T5 — done (`cutver/sandbox#1`, `v1.2.0`)** — End-to-end proof in `cutver/sandbox`: automated canary workflow demonstrating push -> Release PR
+  opened (`v1.1.1`, run `50044188077`) -> human note edit preserved across second commit escalating the
+  same PR to `v1.2.0` (run `50046416483`) -> merge -> `v1.2.0` tag and GitHub Release published cleanly
+  via `cutver/setup@v1` (`v2.2.0`) and `cutver/release-pr@v1` (`v1.0.1`, run `50047034363`). Closed #505.
+- **T6 — done (`cac7ad7`, #516)** — Documentation: added `docs/integrations/release-pr-workflow.md` (with `bash`-verified
   transcripts and comparison against the direct `workflow_dispatch` workflow), linked from `README.md` and
   `docs/integrations/github-actions.md`, and moved ADR-0011 from *proposed* to *accepted*.
 
@@ -94,7 +95,7 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
   because `--no-push` touches `BumpRequest` in `cutver-core`.
 - **L4** (progress, 2026-12-17) — T1 (`9776379`, #514) and T2 (`50e0b5f`, #515) landed in `cutver/cutver`
   without moving `cutver-core`'s API; T3+T4 shipped in `cutver/release-pr@085a46b` (Node 24 zero-dependency
-  Action, locally E2E-tested against `cutver` binary); T6 docs + ADR-0011 acceptance prepared on
-  `docs/release-pr-t6`. T5 (`cutver/sandbox` canary) is sequenced right after `cutver v2.2.0` publishes so
-  `cutver/setup@v1` installs the real published binary carrying `--no-push` and `cutver/release-pr` CI turns
-  green before tagging `v1`.
+  Action, locally E2E-tested against `cutver` binary); T6 docs + ADR-0011 acceptance landed in #516
+  (`cac7ad7`); `cutver-mcp` `no_push` parity landed in #517 (`465bd10`) and shipped in `cutver v2.2.0`
+  (`2331e33`). T5 passed live in `cutver/sandbox` (`cutver/sandbox#1` -> `v1.2.0`) against `cutver/release-pr@v1`
+  (`v1.0.1`, then `v1.0.2` adding `changelog latest` markdown rendering and auto-`--resume`). Issue #505 closed.

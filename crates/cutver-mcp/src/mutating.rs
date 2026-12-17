@@ -39,6 +39,7 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "level",
             "channel",
             "defer_publish",
+            "no_push",
             "first_release",
             "skip_preflight",
             "dry_run",
@@ -133,9 +134,29 @@ fn plan_release_bump(
         }
     }
     let defer_publish = optional_bool(args, "defer_publish")?;
+    let no_push = optional_bool(args, "no_push")?;
     let dry_run = optional_bool(args, "dry_run")?;
+    if no_push && !defer_publish {
+        let probe = [
+            "release".to_string(),
+            "bump".to_string(),
+            "--no-push".to_string(),
+            "--dry-run".to_string(),
+            "--json".to_string(),
+        ];
+        return match runner.run_json(root, &probe, false) {
+            RunOutcome::Failure(err) => Ok(Err(err)),
+            _ => Err((
+                error_code::INVALID_PARAMS,
+                "no_push requires defer_publish: true".to_string(),
+            )),
+        };
+    }
     if defer_publish {
         apply_argv.push("--defer-publish".to_string());
+    }
+    if no_push {
+        apply_argv.push("--no-push".to_string());
     }
     if dry_run {
         apply_argv.push("--dry-run".to_string());
@@ -147,7 +168,8 @@ fn plan_release_bump(
     match runner.run_json(root, &plan_argv, false) {
         RunOutcome::Json { payload, .. } => {
             let body = serde_json::to_string_pretty(&payload).unwrap_or_else(|_| payload.to_string());
-            let summary = format!("Options: defer_publish={defer_publish}, dry_run={dry_run}\n{body}");
+            let summary =
+                format!("Options: defer_publish={defer_publish}, no_push={no_push}, dry_run={dry_run}\n{body}");
             Ok(Ok(Planned::new(
                 "release_bump",
                 root.to_path_buf(),

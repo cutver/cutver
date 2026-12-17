@@ -623,3 +623,86 @@ fn approved_gate_and_config_mutations_and_two_phase_release_succeed() {
     assert_eq!(init_resp["result"]["isError"], false, "config_init: {init_resp}");
     assert!(fresh.dir.join("cutver.toml").is_file());
 }
+
+#[test]
+fn release_bump_no_push_creates_local_deferred_commit_and_refuses_without_defer_publish() {
+    let repo = TempRepo::new("no-push");
+    repo.init_cutver_repo();
+    let remote_head_before = repo.git_in(&repo.remote, &["rev-parse", "refs/heads/main"]);
+    let local_head_before = repo.git(&["rev-parse", "HEAD"]);
+
+    let mut mcp = McpHarness::spawn();
+    mcp.initialize(true);
+
+    // 1. Passing `no_push: true` without `defer_publish: true` fails closed BEFORE elicitation
+    // with the CLI's own typed bump error (S9).
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+            "name": "release_bump",
+            "arguments": { "root": repo.root_str(), "level": "minor", "no_push": true }
+        }
+    }));
+    let refused = mcp.recv();
+    assert_eq!(
+        refused["id"], 10,
+        "must fail before sending elicitation/create: {refused}"
+    );
+    assert_eq!(refused["result"]["isError"], true, "must report tool error: {refused}");
+    assert_eq!(
+        refused["result"]["structuredContent"]["error"]["code"], "bump",
+        "expected CLI bump refusal: {refused}"
+    );
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), local_head_before);
+
+    // 2. Passing `defer_publish: true` + `no_push: true` surfaces `no_push=true` in elicitation,
+    // commits locally on approval, and leaves origin/main and tags untouched.
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 20,
+        "method": "tools/call",
+        "params": {
+            "name": "release_bump",
+            "arguments": {
+                "root": repo.root_str(),
+                "level": "minor",
+                "defer_publish": true,
+                "no_push": true
+            }
+        }
+    }));
+    let elicit = mcp.recv();
+    assert_eq!(elicit["method"], "elicitation/create", "expected elicitation: {elicit}");
+    let message = elicit["params"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("defer_publish=true"), "options visible: {message}");
+    assert!(
+        message.contains("no_push=true"),
+        "no_push visible in elicitation: {message}"
+    );
+
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": elicit["id"],
+        "result": { "action": "accept", "content": { "approved": true } }
+    }));
+    let bump_resp = mcp.recv();
+    assert_eq!(bump_resp["id"], 20);
+    assert_eq!(bump_resp["result"]["isError"], false, "release_bump: {bump_resp}");
+    assert_eq!(bump_resp["result"]["structuredContent"]["data"]["deferred"], true);
+    assert_eq!(bump_resp["result"]["structuredContent"]["data"]["tag"], "v1.3.0");
+
+    assert_ne!(
+        repo.git(&["rev-parse", "HEAD"]),
+        local_head_before,
+        "local release commit must exist"
+    );
+    assert_eq!(
+        repo.git_in(&repo.remote, &["rev-parse", "refs/heads/main"]),
+        remote_head_before,
+        "origin/main must remain untouched under no_push"
+    );
+    assert_eq!(repo.git(&["tag", "--list", "v1.3.0"]), "");
+    assert_eq!(repo.git_in(&repo.remote, &["tag", "--list", "v1.3.0"]), "");
+}

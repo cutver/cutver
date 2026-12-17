@@ -22,6 +22,7 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                     "level": { "type": "string", "enum": ["auto", "patch", "minor", "major"] },
                     "channel": { "type": "string", "enum": ["alpha", "beta", "rc", "stable"] },
                     "defer_publish": { "type": "boolean" },
+                    "no_push": { "type": "boolean" },
                     "first_release": { "type": "boolean" },
                     "skip_preflight": { "type": "array", "items": { "type": "string" } },
                     "dry_run": { "type": "boolean" }

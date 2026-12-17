@@ -52,11 +52,9 @@ this document is the work plan and the place a worker is sent.
 
 The issue's list was written against an earlier `main`. Checked against the tree as it is:
 
-- **P1 — open.** `bump --dry-run --json` carries eight fields and no plan (`src/cli/runner/bump.rs:83-92`),
-  so there is nothing for a human to authorize. It needs `manifests[]` with `{path, from, to}`,
-  `changelog_path` and `commit_message` (S4b: the same names `plan --json` uses, so a consumer can
-  compare the record against the plan without a mapping table) — all of which the human tree already
-  renders. **Landed**: the record ships; the authorization source stays `release plan --json` (S4a).
+- **P1 — closed (`4d737dc`, #497).** `bump --dry-run --json` now carries `manifests[]` with
+  `{path, from, to}`, `changelog_path` and `commit_message` (S4b: matching `plan --json`). The
+  authorization source stays `release plan --json` (S4a).
 - **P2 — open.** Children inherit all three descriptors (`src/cli/runner/external.rs:74-76`), which S7
   forbids.
 - **P3 — open.** `tests/engine_surface.rs:77-79` defines the CLI layer as exactly `src/main.rs` or
@@ -73,11 +71,11 @@ The issue's list was written against an earlier `main`. Checked against the tree
 
 ## Tasks
 
-- **T1** — P1: the plan in `bump --dry-run --json` as `manifests[]` (`{path, from, to}`), `changelog_path`
-  and `commit_message`, additive keys only, with the surface tests and the docs
-  (`docs/internals/machine-contract.md`, `docs/reference/cli.md`). No server code. The authorization
-  source stays `release plan --json` per S4a.
-- **T2** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
+- **T1 — done (`4d737dc`, #497)** — P1: the plan in `bump --dry-run --json` as `manifests[]`
+  (`{path, from, to}`), `changelog_path` and `commit_message`, additive keys only, with the surface tests
+  and the docs (`docs/internals/machine-contract.md`, `docs/reference/cli.md`). No server code. The
+  authorization source stays `release plan --json` per S4a.
+- **T2 — next** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
   terminal the invocation owns. Tests for a chatty hook and a chatty `[publish]` command.
 - **T3** — P3: the engine-surface predicate names the MCP layer; the test's message stays true.
 - **T4** — The server: new binary target, JSON-RPC framing over stdio, `initialize`, `tools/list`,
@@ -133,3 +131,7 @@ launch a browser; only the URL is a tool), and every `cutver-<name>` external su
   pinned (P5, closed), while three it does not spell out are open and blocking (P1 the plan in
   `--json`, P2 the inherited stdout, P3 the engine-surface predicate). Recorded here so the next reader
   does not re-derive them from the issue text.
+- **L5** (sequencing, 2026-12-16) — T1 landed in #497 (`4d737dc`, shipped in `v2.1.0`). Next active unit
+  is **T2** (`P2/S7`). Confirmed consecutive roadmap with `cutver-pr` (`odd/tasks/release-pr.md`, #505,
+  ADR-0011): `cutver-mcp` T2-T9 runs first, and its T2 non-inheriting `--json` stdio guarantee also
+  satisfies `cutver-pr` P2 directly.

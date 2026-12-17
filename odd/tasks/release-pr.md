@@ -1,7 +1,7 @@
 # cutver-pr
 
 Issue #505. The design is `docs/adr/0011-drive-release-prs-through-an-adapter-over-the-two-phase-contract.md`
-(proposed); this document is the work plan and the place a worker is sent.
+(accepted); this document is the work plan and the place a worker is sent.
 
 Sequenced immediately after `cutver-mcp` (`odd/tasks/mcp-server.md`, #324) so both adapters build on the
 same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` stdio guarantee.
@@ -59,21 +59,21 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
   `cutver.toml`'s `[publish] push` for Phase B `release publish`. Verified by
   `tests/release_bump_no_push.rs` and documented in `docs/reference/cli.md`,
   `docs/reference/cli-groups.md`, and `docs/internals/machine-contract.md`.
-- **T2 — done** — P3 (`cutver/cutver`): verified and pinned the `[release_notes]` seeding flow (D2) and
+- **T2 — done (`50e0b5f`, #515)** — P3 (`cutver/cutver`): verified and pinned the `[release_notes]` seeding flow (D2) and
   `NO-BREAKING-CHANGE` enforcement under `bump --defer-publish --no-push` in
   `tests/release_bump_no_push.rs` (5/5 tests, zero CLI bypass flags added).
-- **T3 — next** — Adapter Phase A (`cutver/release-pr`): `release plan --json` -> seed/preserve
+- **T3 — done (`cutver/release-pr@085a46b`)** — Adapter Phase A (`cutver/release-pr`): `release plan --json` -> seed/preserve
   `.github/releases/<tag>.md` -> `release bump auto --defer-publish --no-push --json` -> push rolling
   branch (`cutver/release-<base>`) -> open/update Release PR with structured body.
-- **T4** — Adapter Phase B (`cutver-pr` Action / driver): detect merged Release PR on `main`, resolve
-  `<TAG>` and `<MERGE_SHA>`, wait for/verify `[gates]` if configured, and invoke `cutver release publish
-  --tag <TAG> --commit <MERGE_SHA> --notes-file -`.
-- **T5** — End-to-end proof in `cutver/sandbox`: automated canary workflow demonstrating push -> Release PR
+- **T4 — done (`cutver/release-pr@085a46b`)** — Adapter Phase B (`cutver/release-pr`): detect merged Release PR on `main`, resolve
+  `<TAG>` and `<MERGE_SHA>`, pass notes via committed file or temp file outside repo (`--json` forbids
+  `--notes-file -`), and invoke `cutver release publish --tag <TAG> --commit <MERGE_SHA> --notes-file <PATH> --json`.
+- **T5 — pending (after `v2.2.0`)** — End-to-end proof in `cutver/sandbox`: automated canary workflow demonstrating push -> Release PR
   opened -> second commit updates PR without overwriting edited notes -> merge -> `vX.Y.Z` tag and release
-  published cleanly.
-- **T6** — Documentation: add `docs/integrations/release-pr-workflow.md` (with `bash`-verified transcripts
-  and comparison against the direct `workflow_dispatch` workflow), link from `README.md`, and move
-  ADR-0011 from *proposed* to *accepted*.
+  published cleanly against the real published `cutver v2.2.0` binary via `cutver/setup@v1` and `cutver/release-pr@v1`.
+- **T6 — done** — Documentation: added `docs/integrations/release-pr-workflow.md` (with `bash`-verified
+  transcripts and comparison against the direct `workflow_dispatch` workflow), linked from `README.md` and
+  `docs/integrations/github-actions.md`, and moved ADR-0011 from *proposed* to *accepted*.
 
 ## Decisions (resolved by owner)
 
@@ -92,3 +92,9 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
 - **L3** (issue & design) — opened #505 and recorded `docs/adr/0011-drive-release-prs-through-an-adapter-over-the-two-phase-contract.md`
   (proposed). Note #501 (`Publish dry-run` vs `cutver-core` snapshot gate) will be hit on T1 if still open,
   because `--no-push` touches `BumpRequest` in `cutver-core`.
+- **L4** (progress, 2026-12-17) — T1 (`9776379`, #514) and T2 (`50e0b5f`, #515) landed in `cutver/cutver`
+  without moving `cutver-core`'s API; T3+T4 shipped in `cutver/release-pr@085a46b` (Node 24 zero-dependency
+  Action, locally E2E-tested against `cutver` binary); T6 docs + ADR-0011 acceptance prepared on
+  `docs/release-pr-t6`. T5 (`cutver/sandbox` canary) is sequenced right after `cutver v2.2.0` publishes so
+  `cutver/setup@v1` installs the real published binary carrying `--no-push` and `cutver/release-pr` CI turns
+  green before tagging `v1`.

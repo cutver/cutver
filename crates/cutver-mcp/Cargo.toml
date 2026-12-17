@@ -1,0 +1,16 @@
+[package]
+name = "cutver-mcp"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.0"
+authors = ["Row0902"]
+description = "Model Context Protocol stdio adapter driving the cutver CLI machine contract."
+license = "MIT"
+repository = "https://github.com/cutver/cutver"
+publish = false
+
+# Intentionally links neither `cutver-core` nor `clap` nor an async runtime (ADR-0010, #324 S1/S3).
+# Both dependencies below are already present in the workspace `Cargo.lock`.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -13,7 +13,7 @@ exclude = ["odd/"]
 
 [workspace]
 resolver = "2"
-members = ["crates/cutver-pdk", "crates/cutver-core"]
+members = ["crates/cutver-pdk", "crates/cutver-core", "crates/cutver-mcp"]
 
 [dependencies]
 # The engine, published on its own schedule (ADR-0007). `version` is declared beside `path` on

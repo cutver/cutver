@@ -24,7 +24,7 @@ pub fn run_publish(config: &config::Config, request: PublishRequest, json: bool)
     // tree, because an input is not a change in the tree, and only the request can say whether the
     // path was meant to be notes. A directory can never be.
     if let Some(path) = request.notes_file.as_deref()
-        && let Err(rejected) = NotesInput::parse(path)
+        && let Err(rejected) = NotesInput::parse(path, json)
     {
         print_error(FailureCode::Publish, rejected);
         return 1;
@@ -72,11 +72,19 @@ enum NotesInput {
         "`--notes-file` names a directory, not a notes file: '{path}'\n  Where: `cutver release publish`, before the clean-tree check and before the tag, the pushes and the publish commands\n  Fix: pass the release-notes file itself (`--notes-file RELEASE_NOTES.md`), or `--notes-file -` to read the notes from standard input. A directory is exempt from the clean-tree check as an input, so accepting it would hide the work inside it. Nothing was tagged, pushed or executed."
     )]
     Directory { path: String },
+    #[error(
+        "`--notes-file -` cannot be combined with `--json`\n  Where: `cutver release publish --json`, before reading standard input and before the tag, the pushes and the publish commands\n  Fix: pass a release-notes file path (`--notes-file RELEASE_NOTES.md`) instead of `-`. In `--json` mode cutver never reads standard input so a machine caller (such as an MCP server over stdio) cannot have its protocol stream consumed. Nothing was tagged, pushed or executed."
+    )]
+    StreamInMachineMode,
 }
 
 impl NotesInput {
-    /// Accepts the path the caller declared, unless it names a directory that exists right now.
-    fn parse(path: &Path) -> Result<(), Self> {
+    /// Accepts the path the caller declared, unless it names a directory or asks to read stdin in
+    /// `--json` mode (`#324` S7).
+    fn parse(path: &Path, json: bool) -> Result<(), Self> {
+        if json && path == Path::new("-") {
+            return Err(Self::StreamInMachineMode);
+        }
         if path.is_dir() {
             return Err(Self::Directory {
                 path: path.display().to_string(),

@@ -1,9 +1,9 @@
 //! `cutver release bump`: runs the release and reports it — as a tree, as JSON on stdout, or into a file.
 //!
-//! `--json` prints the release result as one compact JSON object on stdout. It is the last line
-//! cutver writes there, but it is not necessarily the only one: `[preflight]` steps and the git
-//! subprocesses inherit stdout and print above it. `--report <PATH>` is the flag for a machine that
-//! needs the object alone: it writes the same JSON to that file and nothing else, atomically.
+//! `--json` prints the release result as one compact JSON object on stdout. Child processes
+//! (`[preflight]` steps, `[hooks]`, `[publish]` commands and `git`) route their stdout to stderr and
+//! detach stdin (`#324` S7), so stdout carries only that object. `--report <PATH>` writes the same
+//! JSON to that file atomically, independent of `--json`.
 
 use std::path::{Path, PathBuf};
 

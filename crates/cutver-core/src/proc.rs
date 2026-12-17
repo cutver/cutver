@@ -33,9 +33,85 @@
 //! host that refused a job is back on the `taskkill` walk.
 
 use std::io;
-use std::process::{Child, Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// Where child processes spawned by the engine send their stdout (`#324` S7).
+///
+/// Human invocations keep [`ChildStdout::Inherit`] so preflight tests, hooks, publish commands and
+/// `git commit` stream directly to the terminal. Machine invocations (`--json`) select
+/// [`ChildStdout::Stderr`] so stdout carries strictly cutver's own JSON object while child
+/// diagnostics remain visible on stderr and child stdin is detached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChildStdout {
+    /// Inherit the parent's stdout descriptor (default for human invocations).
+    #[default]
+    Inherit,
+    /// Redirect child stdout to stderr (falling back to null) and detach child stdin.
+    Stderr,
+}
+
+const CHILD_STDOUT_INHERIT: u8 = 0;
+const CHILD_STDOUT_STDERR: u8 = 1;
+
+static CHILD_STDOUT: AtomicU8 = AtomicU8::new(CHILD_STDOUT_INHERIT);
+
+/// Sets how child processes spawned by the engine configure stdout.
+pub fn set_child_stdout(mode: ChildStdout) {
+    let raw = match mode {
+        ChildStdout::Inherit => CHILD_STDOUT_INHERIT,
+        ChildStdout::Stderr => CHILD_STDOUT_STDERR,
+    };
+    CHILD_STDOUT.store(raw, Ordering::Relaxed);
+}
+
+/// Returns the active stdout policy for child processes spawned by the engine.
+pub fn child_stdout() -> ChildStdout {
+    match CHILD_STDOUT.load(Ordering::Relaxed) {
+        CHILD_STDOUT_STDERR => ChildStdout::Stderr,
+        _ => ChildStdout::Inherit,
+    }
+}
+
+/// Applies the active child stdio policy to `cmd`.
+///
+/// Under [`ChildStdout::Inherit`] this leaves `cmd` untouched. Under [`ChildStdout::Stderr`] it
+/// detaches stdin (`Stdio::null`) and duplicates the process's stderr handle onto the child's
+/// stdout so no child output can interleave with a `--json` payload on stdout.
+pub fn apply_child_stdio(cmd: &mut Command) {
+    if child_stdout() == ChildStdout::Stderr {
+        cmd.stdin(Stdio::null()).stdout(stderr_as_stdio());
+    }
+}
+
+/// Duplicates the current process's stderr descriptor into a [`Stdio`] handle for a child's stdout,
+/// falling back to [`Stdio::null`] if the handle cannot be cloned.
+pub(crate) fn stderr_as_stdio() -> Stdio {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsFd;
+        io::stderr()
+            .as_fd()
+            .try_clone_to_owned()
+            .map(Stdio::from)
+            .unwrap_or_else(|_| Stdio::null())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsHandle;
+        io::stderr()
+            .as_handle()
+            .try_clone_to_owned()
+            .map(Stdio::from)
+            .unwrap_or_else(|_| Stdio::null())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        Stdio::null()
+    }
+}
 
 /// How long a supervised wait sleeps between two `try_wait` calls.
 const POLL: Duration = Duration::from_millis(50);

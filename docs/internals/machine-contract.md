@@ -28,7 +28,7 @@ bytes and `schemaVersion` stays `1`. The number itself is owned by the
 
 | Command | Shape | Versioned since |
 | :--- | :--- | :--- |
-| `cutver release bump --json` | One compact object on the last stdout line: the outcome, then the record of what the run applied (`manifests`, `changelog_path`, `commit_message`). | `1` |
+| `cutver release bump --json` | One compact object on stdout (children route stdout to stderr): the outcome, then the record of what the run applied (`manifests`, `changelog_path`, `commit_message`). | `1` |
 | `cutver release bump --report <PATH>` | The same object, in that file, atomically, plus one trailing newline. | `1` |
 | `cutver release plan --json` | The release plan: tag, commit, notes, phases and blockers, all as data. | `1` |
 | `cutver changelog latest --json` | The release context, pretty-printed. | `1` |

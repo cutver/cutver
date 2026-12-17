@@ -85,7 +85,7 @@ cutver release bump [LEVEL] [OPTIONS]
 | `-fr`, `--fr` | `--first-release` | Cuts an initial release tag without incrementing the manifest version. |
 | | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
 | | `--defer-publish` | Creates the release commit and pushes the branch, then stops: no tag, no tag push, no floating tag move, no `[publish]` commands, no `on_post_release` dispatch. `cutver release publish` performs those. |
-| | `--json` | Prints the release result as one JSON object on stdout. It is the last line cutver writes there, not the only one: `[preflight]` steps and git print above it. |
+| | `--json` | Prints the release result as one JSON object on stdout; child processes (`[preflight]`, `[hooks]`, `[publish]` and `git`) route their stdout to stderr so stdout carries only that object. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. Use it when a machine must read the object alone. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 

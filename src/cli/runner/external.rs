@@ -74,6 +74,7 @@ fn execute_binary(path: &Path, trailing_args: &[String]) -> i32 {
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit());
+    crate::proc::apply_child_stdio(&mut cmd);
 
     match wait_for_spawn(&mut cmd) {
         Ok(status) => status.code().unwrap_or(1),

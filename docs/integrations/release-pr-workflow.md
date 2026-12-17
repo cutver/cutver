@@ -114,6 +114,9 @@ Outputs exported for downstream steps: `phase` (`prepare`, `publish`, or `noop`)
 - **No stdin notes in `--json` mode:** Because `cutver release publish --json` forbids `--notes-file -`
   to protect protocol stdio, Phase B always passes the committed `.github/releases/<tag>.md` path or a
   temporary file outside the repository.
+- **Omit `[skip ci]` from `[git] commit_message`:** Do not include `[skip ci]` in `cutver.toml`'s
+  `[git] commit_message` when using `cutver/release-pr`. GitHub copies commit subjects into squash-merge
+  bodies, which stops `on: push` from firing Phase B automatically on merge.
 - **Interrupted publishes recover cleanly:** If Phase B fails mid-publish after creating the tag, re-run
   `cutver release publish --resume` as documented in [Release Resume](../internals/release-resume.md).
 

@@ -34,14 +34,13 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
 
 ## Prerequisites, verified at `b0f9002`
 
-- **P1 — open (in `cutver/cutver`).** `cutver release bump --defer-publish` unconditionally calls
-  `push_branch` when `[publish] push = true` (`crates/cutver-core/src/bump/exec/publish.rs:251-252,310`),
-  and `ReleaseCommands::Bump` (`src/cli/args/release.rs:17-42`) has no `--no-push` flag. Adding
-  `--no-push` touches `BumpRequest` in `cutver-core` -> requires `api-signatures.txt` refresh + engine
-  version bump (see #501 for PR dry-run sequencing!).
-- **P2 — shared with `cutver-mcp` T2 (open).** Non-inheriting stdout in `--json` mode
-  (`odd/tasks/mcp-server.md` P2/S7): chatty hooks or preflight steps must not corrupt the JSON document
-  that the PR adapter parses from stdout. Completed once `cutver-mcp` T2 lands.
+- **P1 — closed.** `cutver release bump --defer-publish --no-push` creates the release commit locally
+  without pushing any branch or tag and fails closed when `--no-push` is passed without `--defer-publish`
+  (`src/cli/args/release.rs`, `src/cli/runner/dispatch.rs`, `tests/release_bump_no_push.rs`). Handled in
+  the CLI dispatch layer by overriding `config.publish.push = false` for the invocation only, leaving
+  `cutver-core`'s public API (`api-signatures.txt`) and `cutver.toml` untouched.
+- **P2 — closed (`61de783`, #507).** Non-inheriting stdout in `--json` mode (`odd/tasks/mcp-server.md`
+  P2/S7): chatty hooks or preflight steps route stdout to stderr and cannot corrupt `--json`.
 - **P3 — verify before Phase A implementation.** `[release_notes]` preflight inside `cutver release bump`:
   confirm how `bump --defer-publish --no-push` behaves when `.github/releases/<tag>.md` does not exist yet
   during PR creation vs after the reviewer commits it on the PR branch.
@@ -51,12 +50,13 @@ same hardened `schemaVersion: 1` machine contract and non-inheriting `--json` st
 
 ## Tasks
 
-- **T1** — P1 (`cutver/cutver`): add `--no-push` to `cutver release bump` (allowed only with
-  `--defer-publish`, refused otherwise), thread it through `BumpRequest` and `publish.rs`, refresh
-  `crates/cutver-core/api-signatures.txt` with the engine version move, add integration tests (`--no-push`
-  writes commit locally and pushes zero refs; `--no-push` without `--defer-publish` fails closed), and
-  update `docs/reference/cli.md` and `docs/internals/machine-contract.md`.
-- **T2** — P3 (`cutver/cutver`): verify and document the `[release_notes]` + `NO-BREAKING-CHANGE` contract
+- **T1 — done** — P1 (`cutver/cutver`): `--no-push` added to `cutver release bump` (allowed only with
+  `--defer-publish`, refused closed otherwise), skipping `push_branch` and `[needs.push]` for the local
+  cut while preserving `[git] require_branch`, `[preflight]`, `[hooks]`, `--json`, `--report`, and
+  `cutver.toml`'s `[publish] push` for Phase B `release publish`. Verified by
+  `tests/release_bump_no_push.rs` and documented in `docs/reference/cli.md`,
+  `docs/reference/cli-groups.md`, and `docs/internals/machine-contract.md`.
+- **T2 — next** — P3 (`cutver/cutver`): verify and document the `[release_notes]` + `NO-BREAKING-CHANGE` contract
   for PR-drafted releases; add any minimal opt-in or seeding rule decided under D2 with focused tests.
 - **T3** — Adapter Phase A (`cutver-pr` Action / driver): `release plan --json` -> `release bump auto
   --defer-publish --no-push --json` -> push release branch -> open/update Release PR with structured body

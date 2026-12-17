@@ -29,6 +29,7 @@ cutver release publish --tag <TAG> [OPTIONS]
 | `-fr`, `--fr` | `--first-release` | Cuts an initial release tag without incrementing the manifest version. |
 | | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
 | | `--defer-publish` | Creates the release commit and pushes the branch, then stops: `release publish` does the rest. |
+| | `--no-push` | Requires `--defer-publish`. Stops after the local release commit without pushing the branch. |
 | | `--json` | Prints the release result as one JSON object on stdout. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. |
 

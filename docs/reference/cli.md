@@ -85,6 +85,7 @@ cutver release bump [LEVEL] [OPTIONS]
 | `-fr`, `--fr` | `--first-release` | Cuts an initial release tag without incrementing the manifest version. |
 | | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
 | | `--defer-publish` | Creates the release commit and pushes the branch, then stops: no tag, no tag push, no floating tag move, no `[publish]` commands, no `on_post_release` dispatch. `cutver release publish` performs those. |
+| | `--no-push` | Requires `--defer-publish`. Stops after creating the local release commit without pushing the branch or checking `[needs.push]`, leaving `[publish] push` in `cutver.toml` intact for `cutver release publish`. |
 | | `--json` | Prints the release result as one JSON object on stdout; child processes (`[preflight]`, `[hooks]`, `[publish]` and `git`) route their stdout to stderr so stdout carries only that object. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. Use it when a machine must read the object alone. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
@@ -152,8 +153,7 @@ cutver release publish --tag <TAG> [OPTIONS]
 | | `--json` | Prints what the run published as one compact object on stdout instead of the plan tree: the tag, the commit, the refs pushed, the floating major tag, each `[publish] commands` result with its exit code, and the `on_post_release` outcome. `--dry-run` reports the same keys with the values of a run that published nothing. A refusal prints one object on stderr and nothing on stdout. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 
-The refusals a resume performs, and the evidence each one names, are
-[specified with the closing phase](../internals/release-resume.md).
+The refusals a resume performs, and the evidence each one names, are [specified with the closing phase](../internals/release-resume.md).
 
 ```bash
 cutver release bump minor --defer-publish --report .cutver-release.json

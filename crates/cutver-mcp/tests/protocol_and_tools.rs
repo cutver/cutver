@@ -117,7 +117,7 @@ impl Drop for TempRepo {
     }
 }
 
-fn round_trip(server: &Server, requests: &[Value]) -> Vec<Value> {
+fn round_trip(server: &mut Server, requests: &[Value]) -> Vec<Value> {
     let mut input = String::new();
     for req in requests {
         input.push_str(&serde_json::to_string(req).expect("serialize request"));
@@ -135,9 +135,9 @@ fn round_trip(server: &Server, requests: &[Value]) -> Vec<Value> {
 
 #[test]
 fn initialize_conformance_resources_and_unsupported_methods() {
-    let server = Server::new(Some(cutver_binary()));
+    let mut server = Server::new(Some(cutver_binary()));
     let responses = round_trip(
-        &server,
+        &mut server,
         &[
             json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
             json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
@@ -186,28 +186,60 @@ fn initialize_conformance_resources_and_unsupported_methods() {
 }
 
 #[test]
-fn tools_list_exposes_only_read_only_surface_and_discloses_doctor_plugins() {
-    let server = Server::new(Some(cutver_binary()));
-    let responses = round_trip(&server, &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })]);
+fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
+    let mut server = Server::new(Some(cutver_binary()));
+    let responses = round_trip(
+        &mut server,
+        &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })],
+    );
     let tools = responses[0]["result"]["tools"].as_array().expect("tools array");
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
-    assert_eq!(
-        names,
-        vec![
-            "release_plan",
-            "doctor",
-            "changelog_latest",
-            "changelog_show",
-            "gate_list",
-            "plugin_list",
-            "plugin_info",
-            "plugin_search",
-            "repo_url",
-        ]
-    );
+    let expected_read_only = [
+        "release_plan",
+        "doctor",
+        "changelog_latest",
+        "changelog_show",
+        "gate_list",
+        "plugin_list",
+        "plugin_info",
+        "plugin_search",
+        "repo_url",
+    ];
+    let expected_mutating = [
+        "release_bump",
+        "release_publish",
+        "config_init",
+        "gate_attest",
+        "gate_add",
+        "gate_remove",
+        "plugin_add",
+        "plugin_update",
+        "plugin_remove",
+        "plugin_restore",
+    ];
+    let mut expected_all = Vec::new();
+    expected_all.extend_from_slice(&expected_read_only);
+    expected_all.extend_from_slice(&expected_mutating);
+    assert_eq!(names, expected_all);
+
     for tool in tools {
-        assert_eq!(tool["annotations"]["readOnlyHint"], true);
-        assert_eq!(tool["annotations"]["destructiveHint"], false);
+        let name = tool["name"].as_str().expect("tool name");
+        let schema = &tool["inputSchema"];
+        assert_eq!(
+            schema["additionalProperties"], false,
+            "tool {name} must forbid unknown properties"
+        );
+        let props = schema["properties"].as_object().expect("properties object");
+        assert!(
+            !props.contains_key("approved") && !props.contains_key("token") && !props.contains_key("confirm"),
+            "S2: tool {name} must never accept an approval or token parameter"
+        );
+        if expected_read_only.contains(&name) {
+            assert_eq!(tool["annotations"]["readOnlyHint"], true, "{name}");
+            assert_eq!(tool["annotations"]["destructiveHint"], false, "{name}");
+        } else {
+            assert_eq!(tool["annotations"]["readOnlyHint"], false, "{name}");
+        }
     }
     let doctor = tools.iter().find(|t| t["name"] == "doctor").expect("doctor tool");
     let desc = doctor["description"].as_str().unwrap_or_default();
@@ -223,12 +255,12 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     repo.init_cutver_repo();
     let empty_dir = TempRepo::new("no-config");
 
-    let server = Server::new(Some(cutver_binary()));
+    let mut server = Server::new(Some(cutver_binary()));
     let root = repo.root_str();
     let empty_root = empty_dir.root_str();
 
     let responses = round_trip(
-        &server,
+        &mut server,
         &[
             json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "release_plan", "arguments": { "root": root } } }),
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "doctor", "arguments": { "root": root } } }),
@@ -305,7 +337,7 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     // 8. Induce changelog drift (orphan tag v1.2.4) -> doctor exitCode 2 returned as data, not error.
     repo.git(&["tag", "-a", "v1.2.4", "-m", "Release 1.2.4"]);
     let drift_resp = round_trip(
-        &server,
+        &mut server,
         &[json!({
             "jsonrpc": "2.0",
             "id": 8,

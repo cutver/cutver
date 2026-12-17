@@ -6,136 +6,153 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::args::{optional_bool, optional_enum, optional_str, optional_str_array, require_str, root_prop};
 use crate::runner::{ContractError, CutverRunner, RunOutcome, outcome_to_tool_result};
 
-/// Returns the `tools/list` payload advertising all read-only tools shipped in T4.
+/// Returns the `tools/list` payload advertising the 9 read-only tools and 10 mutating tools.
 pub fn tools_list_result() -> Value {
-    json!({
-        "tools": [
-            tool_def(
-                "release_plan",
-                "Compute the next release plan (version, tag, manifests, changelog notes, gates, needs, blockers) without modifying disk or git.",
-                json!({
-                    "type": "object",
-                    "required": ["root"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "level": { "type": "string", "enum": ["auto", "patch", "minor", "major"] },
-                        "channel": { "type": "string", "enum": ["alpha", "beta", "rc", "stable"] },
-                        "first_release": { "type": "boolean" },
-                        "skip_preflight": { "type": "array", "items": { "type": "string" } }
-                    }
-                }),
-                false
-            ),
-            tool_def(
-                "doctor",
-                "Validate cutver.toml and check manifest, changelog, and release-notes drift (exit 0 clean, exit 2 drift returned as data). Note (P6): may invoke configured manifest plugins to read declared versions.",
-                json!({
-                    "type": "object",
-                    "required": ["root"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "check_changelog": { "type": "boolean" },
-                        "check_notes": { "type": "boolean" }
-                    }
-                }),
-                true
-            ),
-            tool_def(
-                "changelog_latest",
-                "Read the latest release changelog context from the repository as structured JSON.",
-                simple_root_schema(),
-                false
-            ),
-            tool_def(
-                "changelog_show",
-                "Extract the release changelog context for a specific version as structured JSON.",
-                json!({
-                    "type": "object",
-                    "required": ["root", "version"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "version": { "type": "string", "minLength": 1 }
-                    }
-                }),
-                false
-            ),
-            tool_def(
-                "gate_list",
-                "List gates declared in [gates] require and optionally check attestations for a commit SHA.",
-                json!({
-                    "type": "object",
-                    "required": ["root"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "commit": { "type": "string", "minLength": 1 }
-                    }
-                }),
-                false
-            ),
-            tool_def(
-                "plugin_list",
-                "List plugins declared in cutver.toml and their local cache/verification state.",
-                simple_root_schema(),
-                false
-            ),
-            tool_def(
-                "plugin_info",
-                "Fetch registry metadata for a named plugin without installing it.",
-                json!({
-                    "type": "object",
-                    "required": ["root", "name"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "name": { "type": "string", "minLength": 1 },
-                        "registry": { "type": "string", "minLength": 1 }
-                    }
-                }),
-                true
-            ),
-            tool_def(
-                "plugin_search",
-                "Search the plugin registry by optional query string without modifying the workspace.",
-                json!({
-                    "type": "object",
-                    "required": ["root"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "query": { "type": "string" },
-                        "registry": { "type": "string", "minLength": 1 }
-                    }
-                }),
-                true
-            ),
-            tool_def(
-                "repo_url",
-                "Resolve the repository, release tag, or compare URL without launching a browser.",
-                json!({
-                    "type": "object",
-                    "required": ["root"],
-                    "additionalProperties": false,
-                    "properties": {
-                        "root": root_schema(),
-                        "target": { "type": "string", "minLength": 1 }
-                    }
-                }),
-                false
-            )
-        ]
-    })
+    let mut tools = vec![
+        tool_def(
+            "release_plan",
+            "Compute the next release plan (version, tag, manifests, changelog notes, gates, needs, blockers) without modifying disk or git.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "level": { "type": "string", "enum": ["auto", "patch", "minor", "major"] },
+                    "channel": { "type": "string", "enum": ["alpha", "beta", "rc", "stable"] },
+                    "first_release": { "type": "boolean" },
+                    "skip_preflight": { "type": "array", "items": { "type": "string" } }
+                }
+            }),
+            false,
+        ),
+        tool_def(
+            "doctor",
+            "Validate cutver.toml and check manifest, changelog, and release-notes drift (exit 0 clean, exit 2 drift returned as data). Note (P6): may invoke configured manifest plugins to read declared versions.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "check_changelog": { "type": "boolean" },
+                    "check_notes": { "type": "boolean" }
+                }
+            }),
+            true,
+        ),
+        tool_def(
+            "changelog_latest",
+            "Read the latest release changelog context from the repository as structured JSON.",
+            simple_root_schema(),
+            false,
+        ),
+        tool_def(
+            "changelog_show",
+            "Extract the release changelog context for a specific version as structured JSON.",
+            json!({
+                "type": "object",
+                "required": ["root", "version"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "version": { "type": "string", "minLength": 1 }
+                }
+            }),
+            false,
+        ),
+        tool_def(
+            "gate_list",
+            "List gates declared in [gates] require and optionally check attestations for a commit SHA.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "commit": { "type": "string", "minLength": 1 }
+                }
+            }),
+            false,
+        ),
+        tool_def(
+            "plugin_list",
+            "List plugins declared in cutver.toml and their local cache/verification state.",
+            simple_root_schema(),
+            false,
+        ),
+        tool_def(
+            "plugin_info",
+            "Fetch registry metadata for a named plugin without installing it.",
+            json!({
+                "type": "object",
+                "required": ["root", "name"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "name": { "type": "string", "minLength": 1 },
+                    "registry": { "type": "string", "minLength": 1 }
+                }
+            }),
+            true,
+        ),
+        tool_def(
+            "plugin_search",
+            "Search the plugin registry by optional query string without modifying the workspace.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "query": { "type": "string" },
+                    "registry": { "type": "string", "minLength": 1 }
+                }
+            }),
+            true,
+        ),
+        tool_def(
+            "repo_url",
+            "Resolve the repository, release tag, or compare URL without launching a browser.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "target": { "type": "string", "minLength": 1 }
+                }
+            }),
+            false,
+        ),
+    ];
+    tools.extend(crate::mutating::mutating_tool_defs());
+    json!({ "tools": tools })
 }
 
-/// Dispatches one `tools/call` invocation. Returns `Err((code, message))` for unknown tools or
-/// malformed parameters (JSON-RPC protocol error), and `Ok(tool_result)` for CLI outcomes.
+/// Returns `true` when `name` is one of the 9 read-only tools.
+pub fn is_read_only_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "release_plan"
+            | "doctor"
+            | "changelog_latest"
+            | "changelog_show"
+            | "gate_list"
+            | "plugin_list"
+            | "plugin_info"
+            | "plugin_search"
+            | "repo_url"
+    )
+}
+
+/// Dispatches one read-only `tools/call` invocation. Returns `Err((code, message))` for unknown
+/// tools or malformed parameters (JSON-RPC protocol error), and `Ok(tool_result)` for CLI outcomes.
 pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -> Result<Value, (i64, String)> {
-    if !is_known_tool(name) {
+    if !is_read_only_tool(name) {
         return Err((
             crate::protocol::error_code::INVALID_PARAMS,
             format!("unknown tool '{name}'"),
@@ -160,7 +177,7 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
             if optional_bool(args, "first_release")? {
                 argv.push("--first-release".to_string());
             }
-            for step in optional_string_array(args, "skip_preflight")? {
+            for step in optional_str_array(args, "skip_preflight")? {
                 argv.push("--skip-preflight".to_string());
                 argv.push(step);
             }
@@ -232,7 +249,7 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
             if let Some(target) = optional_str(args, "target")? {
                 argv.push(target.to_string());
             }
-            runner.run_text(&root, &argv)
+            runner.run_url(&root, &argv)
         }
         _ => RunOutcome::Failure(ContractError {
             code: "unknown_tool".to_string(),
@@ -242,21 +259,6 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
     };
 
     Ok(outcome_to_tool_result(outcome))
-}
-
-fn is_known_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "release_plan"
-            | "doctor"
-            | "changelog_latest"
-            | "changelog_show"
-            | "gate_list"
-            | "plugin_list"
-            | "plugin_info"
-            | "plugin_search"
-            | "repo_url"
-    )
 }
 
 fn tool_def(name: &str, description: &str, input_schema: Value, open_world: bool) -> Value {
@@ -273,94 +275,13 @@ fn tool_def(name: &str, description: &str, input_schema: Value, open_world: bool
     })
 }
 
-fn root_schema() -> Value {
-    json!({
-        "type": "string",
-        "minLength": 1,
-        "description": "Path to the target git repository root."
-    })
-}
-
 fn simple_root_schema() -> Value {
     json!({
         "type": "object",
         "required": ["root"],
         "additionalProperties": false,
         "properties": {
-            "root": root_schema()
+            "root": root_prop()
         }
     })
-}
-
-fn require_str<'a>(args: &'a Map<String, Value>, key: &str) -> Result<&'a str, (i64, String)> {
-    args.get(key)
-        .and_then(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| {
-            (
-                crate::protocol::error_code::INVALID_PARAMS,
-                format!("missing or empty string parameter '{key}'"),
-            )
-        })
-}
-
-fn optional_str<'a>(args: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>, (i64, String)> {
-    match args.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text.as_str())),
-        Some(_) => Err((
-            crate::protocol::error_code::INVALID_PARAMS,
-            format!("parameter '{key}' must be a string"),
-        )),
-    }
-}
-
-fn optional_enum<'a>(
-    args: &'a Map<String, Value>,
-    key: &str,
-    allowed: &[&str],
-) -> Result<Option<&'a str>, (i64, String)> {
-    let Some(value) = optional_str(args, key)? else {
-        return Ok(None);
-    };
-    if allowed.contains(&value) {
-        Ok(Some(value))
-    } else {
-        Err((
-            crate::protocol::error_code::INVALID_PARAMS,
-            format!("parameter '{key}' must be one of {allowed:?}, got '{value}'"),
-        ))
-    }
-}
-
-fn optional_bool(args: &Map<String, Value>, key: &str) -> Result<bool, (i64, String)> {
-    match args.get(key) {
-        None | Some(Value::Null) => Ok(false),
-        Some(Value::Bool(flag)) => Ok(*flag),
-        Some(_) => Err((
-            crate::protocol::error_code::INVALID_PARAMS,
-            format!("parameter '{key}' must be a boolean"),
-        )),
-    }
-}
-
-fn optional_string_array(args: &Map<String, Value>, key: &str) -> Result<Vec<String>, (i64, String)> {
-    match args.get(key) {
-        None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|item| {
-                item.as_str().map(str::to_string).ok_or_else(|| {
-                    (
-                        crate::protocol::error_code::INVALID_PARAMS,
-                        format!("every entry in '{key}' must be a string"),
-                    )
-                })
-            })
-            .collect(),
-        Some(_) => Err((
-            crate::protocol::error_code::INVALID_PARAMS,
-            format!("parameter '{key}' must be an array of strings"),
-        )),
-    }
 }

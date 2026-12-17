@@ -1,18 +1,16 @@
-//! The engine boundary: what a consumer of this crate may rely on, and what the CLI layer may keep
-//! to itself.
+//! The engine boundary: what a consumer of this crate may rely on, what the CLI layer may keep
+//! to itself, and what the sibling MCP adapter may not link (ADR-0010).
 //!
-//! Two claims were true before this file existed and **nothing enforced them** — the shape of defect
-//! this repository has already paid for once (`permissions.env`, #300: a rule declared and never
-//! executed). They are recorded here so they can only tighten:
+//! Three layers exist in this workspace:
 //!
-//! - the engine never imports `clap`, so a sibling binary can depend on the library without dragging
-//!   the argument parser in;
-//! - the domain layers reach into `crate::cli` only where a low-level writer needs the theme or the
-//!   annotation channel, and that list may only shrink. It is **empty** today: the last entry was the
-//!   deprecation channel, which now renders through a per-invocation sink the CLI builds instead
-//!   (#438, S7).
+//! - **Engine** (`crates/cutver-core/src/**`, `crates/cutver-pdk/src/**`, `src/lib.rs`): never
+//!   imports `clap`, and reaches `crate::cli` only where `CLI_EDGES` records it (empty today, #438).
+//! - **CLI** (`src/main.rs`, `src/cli/**`): owns the argument parser and human/machine rendering.
+//! - **MCP** (`crates/cutver-mcp/src/**`, `src/bin/cutver-mcp.rs`, `src/mcp/**`): drives the
+//!   installed `cutver` binary through `--json` / `--report` and links neither `cutver-core`,
+//!   `crate::cli`, nor `clap` (ADR-0010 Decision #1, #324 S1/P3).
 //!
-//! Covers S4, S5 and S1 (issue #438).
+//! Covers S4, S5, S1 (issue #438) and P3 (issue #324).
 
 use std::path::{Path, PathBuf};
 
@@ -73,9 +71,51 @@ fn collect_sources(dir: &Path, found: &mut Vec<(String, String)>) {
     }
 }
 
-/// The CLI layer is the parsing surface, `main.rs` is its entry point, and neither is engine code.
-fn is_cli_layer(name: &str) -> bool {
-    name == "src/main.rs" || name.starts_with("src/cli/")
+/// The three architectural layers governed by this boundary suite (#438, #324 P3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    /// The CLI parsing surface and its entry point (`src/main.rs`, `src/cli/**`).
+    Cli,
+    /// The sibling MCP adapter (`crates/cutver-mcp/src/**`, `src/bin/cutver-mcp.rs`, `src/mcp/**`).
+    Mcp,
+    /// Engine and PDK crates plus the root library re-export (`crates/cutver-core`, `crates/cutver-pdk`, `src/lib.rs`).
+    Engine,
+}
+
+/// Classifies a repository-relative Rust source path into its architectural layer.
+fn layer_of(name: &str) -> Layer {
+    if name == "src/main.rs" || name.starts_with("src/cli/") {
+        Layer::Cli
+    } else if name == "src/bin/cutver-mcp.rs"
+        || name.starts_with("src/mcp/")
+        || name.starts_with("crates/cutver-mcp/src/")
+    {
+        Layer::Mcp
+    } else {
+        Layer::Engine
+    }
+}
+
+/// Scans an MCP source file's code lines for forbidden imports of the engine, CLI, or parser
+/// (ADR-0010 Decision #1, #324 S1).
+fn find_mcp_coupling_violations(name: &str, text: &str) -> Vec<String> {
+    const FORBIDDEN: [&str; 6] = [
+        "cutver_core",
+        "use cutver::",
+        "crate::cli",
+        "crate::bump",
+        "use clap",
+        "clap::",
+    ];
+    code_lines(text)
+        .enumerate()
+        .filter_map(|(number, line)| {
+            FORBIDDEN
+                .iter()
+                .find(|needle| line.contains(**needle))
+                .map(|needle| format!("{name}:{} forbids `{needle}`: {line}", number + 1))
+        })
+        .collect()
 }
 
 /// Code lines only. A doc comment that *names* the CLI layer is documentation, not a dependency:
@@ -88,13 +128,13 @@ fn code_lines(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// S4: the engine compiles without the argument parser. Today's count is zero, which is why the
-/// allowlist is empty — there is no debt to carry forward.
+/// S4 / #324 P3: neither the release engine nor the sibling MCP layer imports `clap`.
+/// Today's count is zero, so the allowlist is empty — there is no debt to carry forward.
 #[test]
 fn no_module_outside_the_cli_layer_imports_clap() {
     let mut offenders: Vec<String> = Vec::new();
     for (name, text) in source_files() {
-        if is_cli_layer(&name) {
+        if layer_of(&name) == Layer::Cli {
             continue;
         }
         for (number, line) in code_lines(&text).enumerate() {
@@ -105,9 +145,52 @@ fn no_module_outside_the_cli_layer_imports_clap() {
     }
     assert!(
         offenders.is_empty(),
-        "the release engine must not import `clap`: a sibling binary (`cutver-mcp`, a distribution \
-         sink host) depends on this library and would inherit the argument parser for nothing. Move \
-         the parsing to `src/cli/` and pass plain values across the boundary: {offenders:?}"
+        "only the CLI layer (`src/main.rs`, `src/cli/`) may import `clap`: `cutver-core` consumers \
+         must compile without the argument parser, and `cutver-mcp` drives the installed CLI over \
+         `--json` without linking `clap` (ADR-0010). Move parsing to `src/cli/` and pass plain \
+         values across the boundary: {offenders:?}"
+    );
+}
+
+/// #324 S1 / P3 (ADR-0010 Decision #1): the MCP layer is an adapter over the installed `cutver`
+/// binary and links neither `cutver-core`, `crate::cli`, nor `clap`.
+#[test]
+fn the_mcp_layer_links_neither_the_engine_nor_the_cli() {
+    let mut offenders = Vec::new();
+    for (name, text) in source_files() {
+        if layer_of(&name) != Layer::Mcp {
+            continue;
+        }
+        offenders.extend(find_mcp_coupling_violations(&name, &text));
+    }
+    assert!(
+        offenders.is_empty(),
+        "`cutver-mcp` must drive the installed `cutver` binary through `--json` / `--report` and \
+         link nothing of this repository (ADR-0010 Decision #1): {offenders:?}"
+    );
+}
+
+#[test]
+fn layer_predicate_separates_cli_mcp_and_engine_and_catches_mcp_coupling() {
+    assert_eq!(layer_of("src/main.rs"), Layer::Cli);
+    assert_eq!(layer_of("src/cli/args/release.rs"), Layer::Cli);
+    assert_eq!(layer_of("crates/cutver-mcp/src/main.rs"), Layer::Mcp);
+    assert_eq!(layer_of("crates/cutver-mcp/src/protocol.rs"), Layer::Mcp);
+    assert_eq!(layer_of("src/bin/cutver-mcp.rs"), Layer::Mcp);
+    assert_eq!(layer_of("src/mcp/server.rs"), Layer::Mcp);
+    assert_eq!(layer_of("crates/cutver-core/src/bump/exec.rs"), Layer::Engine);
+    assert_eq!(layer_of("crates/cutver-pdk/src/lib.rs"), Layer::Engine);
+    assert_eq!(layer_of("src/lib.rs"), Layer::Engine);
+
+    let clean_mcp = "// Mentions cutver_core and clap only in a comment.\nfn main() {}\n";
+    assert!(find_mcp_coupling_violations("crates/cutver-mcp/src/main.rs", clean_mcp).is_empty());
+
+    let coupled_mcp = "use cutver_core::bump;\nuse clap::Parser;\nuse crate::cli::machine;\n";
+    let violations = find_mcp_coupling_violations("crates/cutver-mcp/src/main.rs", coupled_mcp);
+    assert_eq!(
+        violations.len(),
+        3,
+        "expected all three forbidden imports to fail: {violations:?}"
     );
 }
 
@@ -132,7 +215,7 @@ fn the_domain_layers_reach_into_the_cli_only_where_recorded() {
     let mut crept: Vec<String> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for (name, text) in source_files() {
-        if is_cli_layer(&name) {
+        if layer_of(&name) != Layer::Engine {
             continue;
         }
         let count = code_lines(&text).filter(|line| line.contains("crate::cli")).count();

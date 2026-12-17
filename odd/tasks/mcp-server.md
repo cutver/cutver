@@ -1,6 +1,6 @@
 # cutver-mcp
 
-Issue #324. The design is `docs/adr/0010-expose-cutver-through-a-sibling-mcp-binary.md` (proposed);
+Issue #324. The design is `docs/adr/0010-expose-cutver-through-a-sibling-mcp-binary.md` (accepted);
 this document is the work plan and the place a worker is sent.
 
 ## Specs
@@ -88,15 +88,19 @@ The issue's list was written against an earlier `main`. Checked against the tree
 - **T6 — done (`51b8bdd`, #511)** — S6: per-root non-blocking lock table (`RootLocks` + `RootGuard`) and concurrent scoped
   `tools/call` dispatch over stdio (`ElicitationHub`), answering `busy` immediately on same-root
   contention while distinct roots run in parallel (`crates/cutver-mcp/tests/root_locking.rs`).
-- **T7 — done** — P4: `cutver-mcp` built and packaged beside `cutver` in all platform release archives
+- **T7 — done (`d4cf710`, #512)** — P4: `cutver-mcp` built and packaged beside `cutver` in all platform release archives
   (`SHA256SUMS`), Homebrew formula, and the OCI image (`Containerfile`), smoked by `run-plugins.sh` and
   pinned by `tests/release_pipeline_contract.rs` and `tests/container_build_inputs.rs`; `lean_dependency_graph`
   passes unchanged.
-- **T8 — next** — Documentation: a page under `docs/integrations/`, the tool reference with one row per tool,
-  and the ADR moving from *proposed* to *accepted* once the shape ships.
-- **T9** — End-to-end proof: a fixture repository whose release is cut through the server, with a human
-  answer to the elicitation, asserting the tag, the changelog entry, the attestations and the JSON the
-  host received.
+- **T8 — done** — Documentation: `docs/integrations/mcp.md`, `docs/reference/mcp-tools.md` (with one row
+  per tool pinned by `crates/cutver-mcp/tests/protocol_and_tools.rs` and excluded commands recorded),
+  links from `README.md`, `docs/guides/installation.md`, and `docs/integrations/agent-skills.md`, and
+  ADR-0010 moved from *proposed* to *accepted*.
+- **T9 — done** — End-to-end binary proof (`crates/cutver-mcp/tests/e2e_release_cut.rs`): spawns the real
+  `cutver-mcp` binary over OS stdin/stdout driving `cutver` on a fixture repo with a local bare remote,
+  approves every `elicitation/create` prompt, and asserts the annotated local + remote tag, changelog
+  entry, `.cutver/attestations/smoke.json`, `gate_list`, `doctor --check-changelog`, host JSON envelopes,
+  and clean process exit (`Closes #324`).
 
 ## Tool surface
 

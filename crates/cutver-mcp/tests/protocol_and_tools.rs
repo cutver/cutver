@@ -254,6 +254,23 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
         desc.contains("plugins"),
         "P6: doctor description must declare that it may invoke configured plugins: {desc}"
     );
+
+    // T8 doc-parity: every tool advertised by `tools/list` must have its own row in
+    // `docs/reference/mcp-tools.md` so the reference never drifts from the binary.
+    let mut ref_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    ref_path.pop();
+    ref_path.pop();
+    ref_path.push("docs");
+    ref_path.push("reference");
+    ref_path.push("mcp-tools.md");
+    let ref_doc = std::fs::read_to_string(&ref_path).expect("read docs/reference/mcp-tools.md");
+    for name in &names {
+        let row_marker = format!("| `{name}` |");
+        assert!(
+            ref_doc.contains(&row_marker),
+            "docs/reference/mcp-tools.md is missing a row for tool `{name}`"
+        );
+    }
 }
 
 #[test]

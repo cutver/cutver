@@ -137,7 +137,7 @@ Plugins run as capability-sandboxed WASM modules (`runtime = "wasm"`) or timeout
 | :--- | :--- |
 | **Start here** | [Getting Started](docs/guides/getting-started.md) · [Installation](docs/guides/installation.md) · [Visual Tour](docs/guides/visual-tour.md) · [FAQ](docs/guides/faq.md) |
 | **Configuration & CLI** | [cutver.toml Reference](docs/reference/configuration.md) · [Manifests](docs/reference/manifests.md) · [CLI & Exit Codes](docs/reference/cli.md) · [Machine Contract](docs/internals/machine-contract.md) |
-| **Release safety & CI** | [GitHub Actions](docs/integrations/github-actions.md) · [Production Workflow](docs/integrations/production-release-workflow.md) · [Containers](docs/integrations/containers.md) · [AI Coding Skills](docs/integrations/agent-skills.md) |
+| **Release safety & CI** | [GitHub Actions](docs/integrations/github-actions.md) · [Production Workflow](docs/integrations/production-release-workflow.md) · [Containers](docs/integrations/containers.md) · [MCP Server](docs/integrations/mcp.md) · [AI Coding Skills](docs/integrations/agent-skills.md) |
 | **Monorepos & Plugins** | [Monorepos](docs/guides/monorepos.md) · [Plugin Overview](docs/guides/plugin-overview.md) · [Process Runtime](docs/guides/plugin-process-runtime.md) · [Reference Plugin](docs/guides/plugin-github-publish.md) |
 | **Internals** | [Architecture](docs/internals/design.md) · [Pipeline & Atomicity](docs/internals/pipeline.md) · [Release Resume](docs/internals/release-resume.md) · [Engine API Snapshot](docs/internals/engine-api-snapshot.md) |
 | **Contributing** | [Contributing Guide](CONTRIBUTING.md) · [Local Gate](docs/internals/local-gate.md) · [Insignia](docs/reference/insignia.md) · [Accessibility](docs/accessibility.md) |

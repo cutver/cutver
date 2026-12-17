@@ -57,9 +57,9 @@ The issue's list was written against an earlier `main`. Checked against the tree
   authorization source stays `release plan --json` (S4a).
 - **P2 — open.** Children inherit all three descriptors (`src/cli/runner/external.rs:74-76`), which S7
   forbids.
-- **P3 — open.** `tests/engine_surface.rs:77-79` defines the CLI layer as exactly `src/main.rs` or
-  `src/cli/`; the new binary is a third layer and that predicate must name it (its own failure message
-  anticipates the binary, `:108-109`).
+- **P3 — closed.** `tests/engine_surface.rs` now classifies `Layer::{Cli, Mcp, Engine}`, enforces
+  that `Layer::Mcp` links neither `cutver-core`, `crate::cli`, nor `clap` (ADR-0010 Decision #1),
+  and keeps the `clap` failure message truthful.
 - **P4 — open.** `release.yml` packages one binary per archive (`:341-366`) and `Containerfile:80-99`
   copies one; both gain a second copy. `cutver/setup` resolves the archive and changes nothing.
 - **P5 — closed.** `doctor --json` exists (`src/cli/args/commands.rs:105`), and the failure envelope,
@@ -77,7 +77,9 @@ The issue's list was written against an earlier `main`. Checked against the tree
   authorization source stays `release plan --json` per S4a.
 - **T2 — next** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
   terminal the invocation owns. Tests for a chatty hook and a chatty `[publish]` command.
-- **T3** — P3: the engine-surface predicate names the MCP layer; the test's message stays true.
+- **T3 — done** — P3: the engine-surface predicate names the MCP layer (`Layer::{Cli, Mcp, Engine}`),
+  pins that the MCP layer links neither `cutver-core`, `crate::cli`, nor `clap`, and keeps the test's
+  message true.
 - **T4** — The server: new binary target, JSON-RPC framing over stdio, `initialize`, `tools/list`,
   `tools/call`, `resources/list|read`, error mapping to the contract's `{code, exitCode, message}`, and
   the conformance comment S11 requires. Read-only tools only: `release_plan`, `doctor`,

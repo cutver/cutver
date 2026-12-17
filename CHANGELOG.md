@@ -3,6 +3,32 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v2.2.0 — 2026-12-17
+
+### ✨ Features
+- **mcp**: expose no_push on release_bump and add v2.2.0 release notes in [#517](https://github.com/cutver/cutver/pull/517) ([465bd10](https://github.com/cutver/cutver/commit/465bd10f3150cda4dd7de6384c5cf76c333d0b99)) by @Row0902
+- **cli**: add --no-push to release bump --defer-publish in [#514](https://github.com/cutver/cutver/pull/514) ([9776379](https://github.com/cutver/cutver/commit/9776379e431fef950d0f1fe6140fec8853afd01d)) by @Row0902
+- **release**: package and smoke cutver-mcp alongside cutver across all targets in [#512](https://github.com/cutver/cutver/pull/512) ([d4cf710](https://github.com/cutver/cutver/commit/d4cf7107346e3219672c6415fd2263abab529b4d)) by @Row0902
+- **mcp**: add per-root non-blocking locks and concurrent stdio dispatch in [#511](https://github.com/cutver/cutver/pull/511) ([51b8bdd](https://github.com/cutver/cutver/commit/51b8bdda2a9e5b3b671f78f7f380006ef97f9af6)) by @Row0902
+- **mcp**: add mutating tools gated by elicitation/create authorization in [#510](https://github.com/cutver/cutver/pull/510) ([cc08a03](https://github.com/cutver/cutver/commit/cc08a03e68937107703105cbbc57e906f89fa6bb)) by @Row0902
+- **mcp**: add read-only cutver-mcp stdio adapter in [#509](https://github.com/cutver/cutver/pull/509) ([e163f43](https://github.com/cutver/cutver/commit/e163f43bba94872fe97eac8f76fa580d8b1bae91)) by @Row0902
+- **cli**: isolate child stdout in --json and refuse --notes-file - in publish --json in [#507](https://github.com/cutver/cutver/pull/507) ([61de783](https://github.com/cutver/cutver/commit/61de783e94eb5a62896e29a55d6affe84d173e80)) by @Row0902
+
+### 📚 Documentation
+- **release-pr**: add Release PR workflow guide and accept ADR-0011 in [#516](https://github.com/cutver/cutver/pull/516) ([cac7ad7](https://github.com/cutver/cutver/commit/cac7ad7fcbde8d076815960470e2af17b26225b4)) by @Row0902
+- **mcp**: document cutver-mcp, accept ADR-0010, and add binary E2E release proof in [#513](https://github.com/cutver/cutver/pull/513) ([c1d2928](https://github.com/cutver/cutver/commit/c1d292825629bec65c805c7e59e29677e7861114)) by @Row0902
+- **odd**: design cutver-pr (ADR-0011) and sequence it after cutver-mcp in [#506](https://github.com/cutver/cutver/pull/506) ([e612784](https://github.com/cutver/cutver/commit/e6127849a3f6b180e4be63735e29a8d16b9b04c6)) by @Row0902
+- **readme**: reframe overview around cutver 2.x capabilities in [#503](https://github.com/cutver/cutver/pull/503) ([2bbcc46](https://github.com/cutver/cutver/commit/2bbcc4657306e15ee034696883820e4f618b437e)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: pin release_notes seeding and compatibility checks for --no-push in [#515](https://github.com/cutver/cutver/pull/515) ([50e0b5f](https://github.com/cutver/cutver/commit/50e0b5f511969219d85f622f8a804144fc5c1a7f)) by @Row0902
+- **engine**: classify the MCP layer in engine_surface and forbid engine/CLI coupling in [#508](https://github.com/cutver/cutver/pull/508) ([923ee10](https://github.com/cutver/cutver/commit/923ee102e2f08a3205e3edb09904d8ac85dddf48)) by @Row0902
+- **release**: build macos x86_64 on macos-15-intel to avoid dual arm64 queue in [#504](https://github.com/cutver/cutver/pull/504) ([b0f9002](https://github.com/cutver/cutver/commit/b0f90021b70b90a334bce57bb61b51e70500ac55)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v2.1.0...v2.2.0](https://github.com/cutver/cutver/compare/v2.1.0...v2.2.0)
 ## v2.1.0 — 2026-12-16
 
 ### ✨ Features

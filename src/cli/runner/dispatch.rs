@@ -74,13 +74,26 @@ pub fn run(args: Cli) -> i32 {
                 skip_preflight,
                 first_release,
                 defer_publish,
+                no_push,
                 json,
                 report,
             } => {
-                let config = match load_config(&warnings, root, args.global.config) {
+                if no_push && !defer_publish {
+                    print_error(
+                        FailureCode::Bump,
+                        "`--no-push` requires `--defer-publish`\n  Where: `cutver release bump`, before loading configuration or modifying the workspace\n  Fix: pass `--defer-publish --no-push` to cut the release commit locally without pushing the branch. Creating a local release tag without pushing is a different semantic and is not supported via `--no-push`. Nothing was written, staged, committed or tagged.",
+                    );
+                    return 1;
+                }
+                let mut config = match load_config(&warnings, root, args.global.config) {
                     Ok(c) => c,
                     Err(code) => return code,
                 };
+                if no_push {
+                    // S2 (#505): suppress only this invocation's branch push while keeping
+                    // `cutver.toml` untouched so `cutver release publish` still pushes the tag.
+                    config.publish.push = false;
+                }
                 run_bump(
                     &config,
                     level,

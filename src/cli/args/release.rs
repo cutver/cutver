@@ -33,6 +33,9 @@ pub enum ReleaseCommands {
         /// Create the release commit and push the branch, then stop: the tag, its pushes, `[publish] commands` and the post-release plugins wait for `cutver release publish`
         #[arg(long)]
         defer_publish: bool,
+        /// Stop after creating the local release commit without pushing the branch (requires `--defer-publish`). Leaves `[publish] push` in `cutver.toml` unchanged so `cutver release publish` still pushes the tag once a Release PR merges
+        #[arg(long)]
+        no_push: bool,
         /// Print the release result as a single JSON object on stdout instead of the plan tree. Child processes (`[preflight]`, `[hooks]`, `[publish] commands` and `git`) route their stdout to stderr so stdout carries only the JSON object; `--report` writes the same object to a file atomically
         #[arg(long)]
         json: bool,

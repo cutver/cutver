@@ -72,6 +72,7 @@ produced.
   declares none — the plan's `changelog.path`. It holds a path, so it is not called `changelog`: in
   the plan that word is an object, and the entry itself is the plan's `notes`.
 - `commit_message` is the message the release commit carries, and the one a `--dry-run` would use.
+- With `--defer-publish --no-push`, the release commit lands locally, `deferred` is `true`, `publish_push_command` is `null`, and zero refs are pushed (`--no-push` without `--defer-publish` fails closed with `error.code == "bump"`).
 
 `manifests` and `changelog_path` are always present — `[]` and `null`, never omitted — because a
 consumer must not have to branch on absence to read a record. Every path in the object is relative to

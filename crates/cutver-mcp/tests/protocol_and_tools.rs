@@ -133,6 +133,13 @@ fn round_trip(server: &mut Server, requests: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+fn by_id(responses: &[Value], id: i64) -> &Value {
+    responses
+        .iter()
+        .find(|resp| resp["id"] == id)
+        .unwrap_or_else(|| panic!("missing response for id {id}: {responses:?}"))
+}
+
 #[test]
 fn initialize_conformance_resources_and_unsupported_methods() {
     let mut server = Server::new(Some(cutver_binary()));
@@ -273,62 +280,54 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     );
 
     // 1. release_plan -> 1.2.3 -> 1.3.0
-    assert_eq!(responses[0]["result"]["isError"], false, "plan: {:?}", responses[0]);
-    assert_eq!(
-        responses[0]["result"]["structuredContent"]["data"]["next_version"],
-        "1.3.0"
-    );
-    assert_eq!(responses[0]["result"]["structuredContent"]["data"]["read_only"], true);
+    let r1 = by_id(&responses, 1);
+    assert_eq!(r1["result"]["isError"], false, "plan: {r1:?}");
+    assert_eq!(r1["result"]["structuredContent"]["data"]["next_version"], "1.3.0");
+    assert_eq!(r1["result"]["structuredContent"]["data"]["read_only"], true);
 
     // 2. doctor clean -> exitCode 0
-    assert_eq!(responses[1]["result"]["isError"], false, "doctor: {:?}", responses[1]);
-    assert_eq!(responses[1]["result"]["structuredContent"]["exitCode"], 0);
+    let r2 = by_id(&responses, 2);
+    assert_eq!(r2["result"]["isError"], false, "doctor: {r2:?}");
+    assert_eq!(r2["result"]["structuredContent"]["exitCode"], 0);
 
     // 3. changelog_show 1.2.3
-    assert_eq!(
-        responses[2]["result"]["isError"], false,
-        "changelog_show: {:?}",
-        responses[2]
-    );
-    assert_eq!(responses[2]["result"]["structuredContent"]["data"]["version"], "1.2.3");
+    let r3 = by_id(&responses, 3);
+    assert_eq!(r3["result"]["isError"], false, "changelog_show: {r3:?}");
+    assert_eq!(r3["result"]["structuredContent"]["data"]["version"], "1.2.3");
 
     // 4. gate_list -> ["smoke"]
-    assert_eq!(
-        responses[3]["result"]["isError"], false,
-        "gate_list: {:?}",
-        responses[3]
-    );
-    assert_eq!(
-        responses[3]["result"]["structuredContent"]["data"]["gates"][0]["name"],
-        "smoke"
-    );
+    let r4 = by_id(&responses, 4);
+    assert_eq!(r4["result"]["isError"], false, "gate_list: {r4:?}");
+    assert_eq!(r4["result"]["structuredContent"]["data"]["gates"][0]["name"], "smoke");
 
     // 5. plugin_list -> structured list on plugin-enabled builds, or ADR-0010 Decision #6 typed
     //    `plugin` refusal on lean builds compiled without `--features plugins`.
-    if responses[4]["result"]["isError"] == false {
-        assert_eq!(responses[4]["result"]["structuredContent"]["data"]["schemaVersion"], 1);
+    let r5 = by_id(&responses, 5);
+    if r5["result"]["isError"] == false {
+        assert_eq!(r5["result"]["structuredContent"]["data"]["schemaVersion"], 1);
     } else {
         assert_eq!(
-            responses[4]["result"]["structuredContent"]["error"]["code"], "plugin",
-            "lean build must fail closed with typed `plugin` error: {:?}",
-            responses[4]
+            r5["result"]["structuredContent"]["error"]["code"], "plugin",
+            "lean build must fail closed with typed `plugin` error: {r5:?}"
         );
-        assert_eq!(responses[4]["result"]["structuredContent"]["error"]["exitCode"], 1);
+        assert_eq!(r5["result"]["structuredContent"]["error"]["exitCode"], 1);
     }
 
     // 6. repo_url -> https://github.com/example/demo
-    assert_eq!(responses[5]["result"]["isError"], false, "repo_url: {:?}", responses[5]);
+    let r6 = by_id(&responses, 6);
+    assert_eq!(r6["result"]["isError"], false, "repo_url: {r6:?}");
     assert_eq!(
-        responses[5]["result"]["structuredContent"]["url"],
+        r6["result"]["structuredContent"]["url"],
         "https://github.com/example/demo"
     );
 
     // 7. Missing cutver.toml -> typed contract error `{code: "config", exitCode: 1, message}`
-    assert_eq!(responses[6]["result"]["isError"], true, "no-config: {:?}", responses[6]);
-    assert_eq!(responses[6]["result"]["structuredContent"]["error"]["code"], "config");
-    assert_eq!(responses[6]["result"]["structuredContent"]["error"]["exitCode"], 1);
+    let r7 = by_id(&responses, 7);
+    assert_eq!(r7["result"]["isError"], true, "no-config: {r7:?}");
+    assert_eq!(r7["result"]["structuredContent"]["error"]["code"], "config");
+    assert_eq!(r7["result"]["structuredContent"]["error"]["exitCode"], 1);
     assert!(
-        !responses[6]["result"]["structuredContent"]["error"]["message"]
+        !r7["result"]["structuredContent"]["error"]["message"]
             .as_str()
             .unwrap_or_default()
             .is_empty()

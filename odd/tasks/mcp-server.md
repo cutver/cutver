@@ -80,13 +80,14 @@ The issue's list was written against an earlier `main`. Checked against the tree
 - **T4 — done (`e163f43`, #509)** — The server: `crates/cutver-mcp` binary target, in-house JSON-RPC 2.0 framing
   over stdio (zero new external crates), `initialize`, `tools/list`, `tools/call`, `resources/list|read`,
   error mapping to `{code, exitCode, message}`, S11 conformance comment, and all 9 read-only tools.
-- **T5 — done** — S2/S4/S4a/S5: `Planned -> Authorized -> Applied` authorization type-state, bidirectional
+- **T5 — done (`cc08a03`, #510)** — S2/S4/S4a/S5: `Planned -> Authorized -> Applied` authorization type-state, bidirectional
   `elicitation/create` over stdio, bound single-use expiring nonce ledger, and all 10 mutating tools
   (`release_bump`, `release_publish`, `config_init`, `gate_attest`, `gate_add`, `gate_remove`,
   `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`) with adversarial E2E tests.
-- **T6 — next** — S6: per-root locking and the *busy* answer, with a test that two roots run in parallel and
-  the same root does not queue.
-- **T7** — P4: the second binary in both archives, the OCI image, and `SHA256SUMS`; the lean dependency
+- **T6 — done** — S6: per-root non-blocking lock table (`RootLocks` + `RootGuard`) and concurrent scoped
+  `tools/call` dispatch over stdio (`ElicitationHub`), answering `busy` immediately on same-root
+  contention while distinct roots run in parallel (`crates/cutver-mcp/tests/root_locking.rs`).
+- **T7 — next** — P4: the second binary in both archives, the OCI image, and `SHA256SUMS`; the lean dependency
   shape test still passes unchanged.
 - **T8** — Documentation: a page under `docs/integrations/`, the tool reference with one row per tool,
   and the ADR moving from *proposed* to *accepted* once the shape ships.

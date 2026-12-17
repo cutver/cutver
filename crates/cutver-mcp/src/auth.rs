@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -93,18 +94,25 @@ struct NonceRecord {
     used: bool,
 }
 
-/// Server-owned ledger that mints and verifies single-use authorization nonces.
 #[derive(Default)]
-pub struct NonceLedger {
+struct LedgerInner {
     seq: u64,
     records: HashMap<Nonce, NonceRecord>,
 }
 
+/// Thread-safe server-owned ledger that mints and verifies single-use authorization nonces without
+/// holding any lock across elicitation I/O or subprocess execution.
+#[derive(Default)]
+pub struct NonceLedger {
+    inner: Mutex<LedgerInner>,
+}
+
 impl NonceLedger {
-    fn mint(&mut self, tool: &str, root: &Path, plan_digest: &str, now: Instant) -> Nonce {
-        self.seq = self.seq.wrapping_add(1);
-        let nonce = Nonce(format!("elicit-{}-{plan_digest}", self.seq));
-        self.records.insert(
+    fn mint(&self, tool: &str, root: &Path, plan_digest: &str, now: Instant) -> Nonce {
+        let mut guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        guard.seq = guard.seq.wrapping_add(1);
+        let nonce = Nonce(format!("elicit-{}-{plan_digest}", guard.seq));
+        guard.records.insert(
             nonce.clone(),
             NonceRecord {
                 tool: tool.to_string(),
@@ -118,14 +126,15 @@ impl NonceLedger {
     }
 
     fn consume(
-        &mut self,
+        &self,
         nonce: &Nonce,
         tool: &str,
         root: &Path,
         plan_digest: &str,
         now: Instant,
     ) -> Result<(), AuthRefusal> {
-        let Some(rec) = self.records.get_mut(nonce) else {
+        let mut guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(rec) = guard.records.get_mut(nonce) else {
             return Err(AuthRefusal::InvalidNonce {
                 detail: "unknown authorization nonce".to_string(),
             });
@@ -231,7 +240,7 @@ impl Planned {
     pub fn authorize<F>(
         self,
         client_supports_elicitation: bool,
-        ledger: &mut NonceLedger,
+        ledger: &NonceLedger,
         now: Instant,
         elicit: F,
     ) -> Result<Authorized, AuthRefusal>
@@ -268,7 +277,7 @@ impl Planned {
 
 impl Authorized {
     /// Transitions `Authorized -> Applied` by consuming `self` and the bound single-use nonce.
-    pub fn apply(self, runner: &CutverRunner, ledger: &mut NonceLedger, now: Instant) -> Result<Applied, AuthRefusal> {
+    pub fn apply(self, runner: &CutverRunner, ledger: &NonceLedger, now: Instant) -> Result<Applied, AuthRefusal> {
         ledger.consume(&self.nonce, &self.tool, &self.root, &self.plan_digest, now)?;
         let outcome = match self.mode {
             ExecMode::Json => runner.run_json(&self.root, &self.argv, false),
@@ -333,7 +342,7 @@ mod tests {
 
     #[test]
     fn nonce_is_single_use_and_bound_to_tool_root_digest_and_ttl() {
-        let mut ledger = NonceLedger::default();
+        let ledger = NonceLedger::default();
         let now = Instant::now();
         let root = PathBuf::from("/repo");
         let nonce = ledger.mint("release_bump", &root, "abc123", now);
@@ -369,7 +378,7 @@ mod tests {
 
     #[test]
     fn client_without_elicitation_is_refused_without_invoking_callback() {
-        let mut ledger = NonceLedger::default();
+        let ledger = NonceLedger::default();
         let planned = Planned::new(
             "release_bump",
             PathBuf::from("/repo"),
@@ -377,7 +386,7 @@ mod tests {
             vec!["release".into()],
             ExecMode::Json,
         );
-        let result = planned.authorize(false, &mut ledger, Instant::now(), |_| {
+        let result = planned.authorize(false, &ledger, Instant::now(), |_| {
             panic!("elicitor must not be called when client lacks elicitation capability");
         });
         assert!(matches!(result, Err(AuthRefusal::ElicitationUnsupported { .. })));

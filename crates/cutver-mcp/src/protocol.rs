@@ -4,12 +4,14 @@
 //! #2). Batch arrays, HTTP transport, prompts, sampling, and logging are deliberately unimplemented
 //! and answered with standard JSON-RPC error codes rather than silently ignored.
 
-use std::io::{self, BufRead, Write};
+use std::collections::HashMap;
+use std::io::{self, Write};
+use std::sync::{Mutex, mpsc};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::auth::{ElicitationAnswer, parse_elicitation_response};
+use crate::auth::ElicitationAnswer;
 
 /// JSON-RPC version string required on every request and response.
 pub const JSONRPC_VERSION: &str = "2.0";
@@ -187,84 +189,189 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
     })
 }
 
-/// Serializes one JSON-RPC message as a single newline-delimited frame and flushes `writer`.
-pub fn write_json_line<W: Write, T: Serialize>(writer: &mut W, value: &T) -> io::Result<()> {
-    let encoded = serde_json::to_string(value).map_err(io::Error::other)?;
-    writeln!(writer, "{encoded}")?;
-    writer.flush()
+/// Decoded incoming JSON-RPC 2.0 frame on stdio.
+pub enum IncomingFrame {
+    /// Client response to a pending server-to-client request (`elicitation/create`).
+    ClientResponse(Value),
+    /// Client notification (no `id`; never emits a response).
+    Notification { method: String, params: Option<Value> },
+    /// Client request expecting a response with `id`.
+    Request {
+        id: Value,
+        method: String,
+        params: Option<Value>,
+    },
+    /// Protocol-level error response to send back immediately.
+    Error(RpcResponse),
 }
 
-/// Sends a server-to-client `elicitation/create` request over stdio and waits for the client's
-/// matching JSON-RPC response, failing closed on EOF, malformed frames, or mismatched IDs.
-pub fn send_elicitation<R: BufRead, W: Write>(
-    req_id: Value,
-    params: Value,
-    reader: &mut R,
-    writer: &mut W,
-) -> ElicitationAnswer {
-    let request = RpcServerRequest::new(req_id.clone(), "elicitation/create", params);
-    if let Err(err) = write_json_line(writer, &request) {
-        return ElicitationAnswer::ProtocolError(format!("failed to write elicitation/create: {err}"));
-    }
-
-    let mut line = String::new();
-    loop {
-        line.clear();
-        match reader.read_line(&mut line) {
-            Ok(0) => {
-                return ElicitationAnswer::ProtocolError(
-                    "client closed stdio stream while awaiting elicitation/create response".to_string(),
-                );
-            }
-            Ok(_) => {}
-            Err(err) => {
-                return ElicitationAnswer::ProtocolError(format!("failed to read elicitation/create response: {err}"));
-            }
-        }
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let msg: Value = match serde_json::from_str(trimmed) {
-            Ok(val) => val,
-            Err(err) => {
-                return ElicitationAnswer::ProtocolError(format!(
-                    "invalid JSON while awaiting elicitation/create response: {err}"
-                ));
-            }
-        };
-        if let Some(method) = msg.get("method").and_then(Value::as_str) {
-            match msg.get("id") {
-                None => {
-                    if method == "notifications/cancelled" {
-                        return ElicitationAnswer::Cancelled;
-                    }
-                    continue;
-                }
-                Some(client_req_id) => {
-                    let reply = if method == "ping" {
-                        RpcResponse::ok(client_req_id.clone(), json!({}))
-                    } else {
-                        RpcResponse::err(
-                            client_req_id.clone(),
-                            error_code::INTERNAL_ERROR,
-                            "cannot process concurrent requests while awaiting elicitation/create",
-                            None,
-                        )
-                    };
-                    if let Err(err) = write_json_line(writer, &reply) {
-                        return ElicitationAnswer::ProtocolError(format!("failed writing interleaved reply: {err}"));
-                    }
-                    continue;
-                }
-            }
-        }
-        if msg.get("id") != Some(&req_id) {
-            return ElicitationAnswer::ProtocolError(format!(
-                "mismatched elicitation/create response id: expected {req_id}, got {:?}",
-                msg.get("id")
+/// Parses one trimmed JSON-RPC line into an [`IncomingFrame`].
+pub fn parse_incoming_line(line: &str) -> IncomingFrame {
+    let raw_value: Value = match serde_json::from_str(line) {
+        Ok(value) => value,
+        Err(err) => {
+            return IncomingFrame::Error(RpcResponse::err(
+                Value::Null,
+                error_code::PARSE_ERROR,
+                format!("invalid JSON: {err}"),
+                None,
             ));
         }
-        return parse_elicitation_response(&msg);
+    };
+    if raw_value.is_array() {
+        return IncomingFrame::Error(RpcResponse::err(
+            Value::Null,
+            error_code::INVALID_REQUEST,
+            "JSON-RPC batching is not supported by cutver-mcp",
+            None,
+        ));
+    }
+    if raw_value.get("method").is_none() && raw_value.get("id").is_some() {
+        return IncomingFrame::ClientResponse(raw_value);
+    }
+    let req: RpcRequest = match serde_json::from_value(raw_value) {
+        Ok(req) => req,
+        Err(err) => {
+            return IncomingFrame::Error(RpcResponse::err(
+                Value::Null,
+                error_code::INVALID_REQUEST,
+                format!("invalid JSON-RPC request: {err}"),
+                None,
+            ));
+        }
+    };
+    if req.jsonrpc != JSONRPC_VERSION {
+        return match req.id {
+            Some(id) => IncomingFrame::Error(RpcResponse::err(
+                id,
+                error_code::INVALID_REQUEST,
+                format!("unsupported jsonrpc version '{}'", req.jsonrpc),
+                None,
+            )),
+            None => IncomingFrame::Notification {
+                method: String::new(),
+                params: None,
+            },
+        };
+    }
+    match req.id {
+        Some(id) => IncomingFrame::Request {
+            id,
+            method: req.method,
+            params: req.params,
+        },
+        None => IncomingFrame::Notification {
+            method: req.method,
+            params: req.params,
+        },
+    }
+}
+
+/// Serializes one JSON-RPC message as a single newline-delimited frame under a shared writer lock.
+pub fn write_json_line_locked<W: Write, T: Serialize>(writer: &Mutex<&mut W>, value: &T) -> io::Result<()> {
+    let encoded = serde_json::to_string(value).map_err(io::Error::other)?;
+    let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
+    writeln!(guard, "{encoded}")?;
+    guard.flush()
+}
+
+#[derive(Default)]
+struct ElicitationState {
+    closed: bool,
+    pending: HashMap<String, mpsc::Sender<ElicitationAnswer>>,
+}
+
+/// Correlates concurrent server-to-client `elicitation/create` requests across worker threads
+/// sharing a single stdio transport (`#324` T6).
+#[derive(Default)]
+pub struct ElicitationHub {
+    state: Mutex<ElicitationState>,
+}
+
+impl ElicitationHub {
+    /// Registers a pending elicitation ID before emitting the request frame.
+    pub fn register(&self, req_id: String) -> Result<mpsc::Receiver<ElicitationAnswer>, ElicitationAnswer> {
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        if state.closed {
+            return Err(ElicitationAnswer::ProtocolError(
+                "client closed stdio stream while awaiting elicitation/create response".to_string(),
+            ));
+        }
+        let (tx, rx) = mpsc::channel();
+        state.pending.insert(req_id, tx);
+        Ok(rx)
+    }
+
+    /// Delivers a client response matching `req_id` to its waiting worker thread.
+    pub fn resolve(&self, req_id: &str, answer: ElicitationAnswer) -> bool {
+        let tx = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state.pending.remove(req_id)
+        };
+        if let Some(sender) = tx {
+            let _ = sender.send(answer);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Cancels one pending elicitation (when `req_id` is `Some`) or all pending elicitations.
+    pub fn cancel(&self, req_id: Option<&str>) {
+        let targets: Vec<mpsc::Sender<ElicitationAnswer>> = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            match req_id {
+                Some(id) => state.pending.remove(id).into_iter().collect(),
+                None => state.pending.drain().map(|(_, tx)| tx).collect(),
+            }
+        };
+        for tx in targets {
+            let _ = tx.send(ElicitationAnswer::Cancelled);
+        }
+    }
+
+    /// Removes a pending registration if writing the request frame failed.
+    pub fn discard(&self, req_id: &str) {
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        state.pending.remove(req_id);
+    }
+
+    /// Marks the stdio input closed and fails closed every waiting worker thread.
+    pub fn close_all(&self) {
+        let waiting: Vec<mpsc::Sender<ElicitationAnswer>> = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state.closed = true;
+            state.pending.drain().map(|(_, tx)| tx).collect()
+        };
+        for tx in waiting {
+            let _ = tx.send(ElicitationAnswer::ProtocolError(
+                "client closed stdio stream while awaiting elicitation/create response".to_string(),
+            ));
+        }
+    }
+}
+
+/// Emits an `elicitation/create` request over the shared writer and blocks only the calling worker
+/// thread until the reader thread routes the matching JSON-RPC response (or EOF).
+pub fn request_elicitation<W: Write>(
+    hub: &ElicitationHub,
+    writer: &Mutex<&mut W>,
+    req_id: String,
+    params: Value,
+) -> ElicitationAnswer {
+    let rx = match hub.register(req_id.clone()) {
+        Ok(rx) => rx,
+        Err(err) => return err,
+    };
+    let request = RpcServerRequest::new(Value::String(req_id.clone()), "elicitation/create", params);
+    if let Err(err) = write_json_line_locked(writer, &request) {
+        hub.discard(&req_id);
+        return ElicitationAnswer::ProtocolError(format!("failed to write elicitation/create: {err}"));
+    }
+    match rx.recv() {
+        Ok(answer) => answer,
+        Err(_) => ElicitationAnswer::ProtocolError(
+            "client closed stdio stream while awaiting elicitation/create response".to_string(),
+        ),
     }
 }

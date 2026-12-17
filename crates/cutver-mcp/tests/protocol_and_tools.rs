@@ -1,0 +1,318 @@
+//! End-to-end protocol and read-only tool tests for `cutver-mcp` (`#324` T4, S1, S6, S8, S10, S11).
+//!
+//! Drives the real `cutver` workspace binary against isolated temporary git repositories through
+//! `Server::run_loop` over in-memory byte buffers so every JSON-RPC frame, version probe, tool
+//! call, drift exit code, and error envelope is verified without touching the ambient repo.
+
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use cutver_mcp::Server;
+use cutver_mcp::protocol::{SERVER_INFO_URI, error_code};
+use serde_json::{Value, json};
+
+static SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn cutver_binary() -> PathBuf {
+    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    path.pop(); // crates/
+    path.pop(); // workspace root
+    let exe = if cfg!(windows) { "cutver.exe" } else { "cutver" };
+    let candidate = path.join("target").join("debug").join(exe);
+    assert!(
+        candidate.is_file(),
+        "expected compiled cutver binary at {} (run `cargo build --bin cutver` or `cargo test --workspace`)",
+        candidate.display()
+    );
+    candidate
+}
+
+struct TempRepo {
+    dir: PathBuf,
+}
+
+impl TempRepo {
+    fn new(label: &str) -> Self {
+        let id = SEQ.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("cutver-mcp-{label}-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        Self { dir }
+    }
+
+    fn write(&self, rel: &str, content: &str) {
+        let path = self.dir.join(rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("create parent");
+        }
+        std::fs::write(&path, content).expect("write fixture file");
+    }
+
+    fn git(&self, args: &[&str]) {
+        let status = Command::new("git")
+            .current_dir(&self.dir)
+            .args(args)
+            .output()
+            .expect("spawn git");
+        assert!(
+            status.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&status.stderr)
+        );
+    }
+
+    fn init_cutver_repo(&self) {
+        self.write(
+            "package.json",
+            "{\n  \"name\": \"demo\",\n  \"version\": \"1.2.3\"\n}\n",
+        );
+        self.write(
+            "CHANGELOG.md",
+            "# Changelog\n\n## [1.2.3] - 2026-01-01\n\n### Features\n\n- Initial release\n",
+        );
+        self.write(
+            "cutver.toml",
+            r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+
+[git]
+tag_prefix = "v"
+require_clean_tree = true
+
+[gates]
+require = ["smoke"]
+"#,
+        );
+        self.git(&["init", "-q"]);
+        self.git(&["config", "user.email", "test@example.com"]);
+        self.git(&["config", "user.name", "Test User"]);
+        self.git(&["checkout", "-B", "main"]);
+        self.git(&["add", "."]);
+        self.git(&["commit", "-q", "-m", "chore: initial commit"]);
+        self.git(&["tag", "-a", "v1.2.3", "-m", "Release 1.2.3"]);
+        self.git(&["remote", "add", "origin", "https://github.com/example/demo.git"]);
+        self.write("README.md", "hello\n");
+        self.git(&["add", "README.md"]);
+        self.git(&["commit", "-q", "-m", "feat(core): add greeting"]);
+    }
+
+    fn root_str(&self) -> String {
+        self.dir.to_string_lossy().to_string()
+    }
+}
+
+impl Drop for TempRepo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn round_trip(server: &Server, requests: &[Value]) -> Vec<Value> {
+    let mut input = String::new();
+    for req in requests {
+        input.push_str(&serde_json::to_string(req).expect("serialize request"));
+        input.push('\n');
+    }
+    let mut output = Vec::new();
+    server
+        .run_loop(Cursor::new(input.as_bytes()), &mut output)
+        .expect("run_loop");
+    let text = String::from_utf8(output).expect("utf8 output");
+    text.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("valid JSON-RPC line"))
+        .collect()
+}
+
+#[test]
+fn initialize_conformance_resources_and_unsupported_methods() {
+    let server = Server::new(Some(cutver_binary()));
+    let responses = round_trip(
+        &server,
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }),
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "prompts/list" }),
+            json!({ "jsonrpc": "2.0", "id": 4, "method": "sampling/createMessage" }),
+            json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/list" }),
+            json!({ "jsonrpc": "2.0", "id": 6, "method": "resources/read", "params": { "uri": SERVER_INFO_URI } }),
+            json!({ "jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": { "uri": "cutver://missing" } }),
+        ],
+    );
+
+    // Notification produced no response, so 8 input lines -> 7 responses.
+    assert_eq!(responses.len(), 7, "notifications must emit no response");
+
+    // S10: initialize reports server version and driven `cutver --version`.
+    let init = &responses[0]["result"];
+    assert_eq!(init["serverInfo"]["name"], "cutver-mcp");
+    let cli_ver = init["serverInfo"]["cutverVersion"]
+        .as_str()
+        .expect("cutverVersion present");
+    assert!(
+        cli_ver.starts_with("cutver "),
+        "expected `cutver <ver>`, got {cli_ver:?}"
+    );
+
+    // Ping succeeds.
+    assert_eq!(responses[1]["id"], 2);
+    assert!(responses[1]["result"].is_object());
+
+    // S11: unsupported methods answer JSON-RPC -32601 rather than being ignored.
+    assert_eq!(responses[2]["error"]["code"], error_code::METHOD_NOT_FOUND);
+    assert_eq!(responses[3]["error"]["code"], error_code::METHOD_NOT_FOUND);
+
+    // Resources list and read.
+    let listed = responses[4]["result"]["resources"].as_array().expect("resources array");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["uri"], SERVER_INFO_URI);
+
+    let read_text = responses[5]["result"]["contents"][0]["text"]
+        .as_str()
+        .expect("resource text");
+    let parsed_info: Value = serde_json::from_str(read_text).expect("valid info JSON");
+    assert_eq!(parsed_info["cutver"]["version"], cli_ver);
+    assert_eq!(responses[6]["error"]["code"], error_code::RESOURCE_NOT_FOUND);
+}
+
+#[test]
+fn tools_list_exposes_only_read_only_surface_and_discloses_doctor_plugins() {
+    let server = Server::new(Some(cutver_binary()));
+    let responses = round_trip(&server, &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })]);
+    let tools = responses[0]["result"]["tools"].as_array().expect("tools array");
+    let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
+    assert_eq!(
+        names,
+        vec![
+            "release_plan",
+            "doctor",
+            "changelog_latest",
+            "changelog_show",
+            "gate_list",
+            "plugin_list",
+            "plugin_info",
+            "plugin_search",
+            "repo_url",
+        ]
+    );
+    for tool in tools {
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(tool["annotations"]["destructiveHint"], false);
+    }
+    let doctor = tools.iter().find(|t| t["name"] == "doctor").expect("doctor tool");
+    let desc = doctor["description"].as_str().unwrap_or_default();
+    assert!(
+        desc.contains("plugins"),
+        "P6: doctor description must declare that it may invoke configured plugins: {desc}"
+    );
+}
+
+#[test]
+fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
+    let repo = TempRepo::new("readonly");
+    repo.init_cutver_repo();
+    let empty_dir = TempRepo::new("no-config");
+
+    let server = Server::new(Some(cutver_binary()));
+    let root = repo.root_str();
+    let empty_root = empty_dir.root_str();
+
+    let responses = round_trip(
+        &server,
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "release_plan", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "doctor", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "changelog_show", "arguments": { "root": root, "version": "1.2.3" } } }),
+            json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "name": "gate_list", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "plugin_list", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": { "name": "repo_url", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "doctor", "arguments": { "root": empty_root } } }),
+        ],
+    );
+
+    // 1. release_plan -> 1.2.3 -> 1.3.0
+    assert_eq!(responses[0]["result"]["isError"], false, "plan: {:?}", responses[0]);
+    assert_eq!(
+        responses[0]["result"]["structuredContent"]["data"]["next_version"],
+        "1.3.0"
+    );
+    assert_eq!(responses[0]["result"]["structuredContent"]["data"]["read_only"], true);
+
+    // 2. doctor clean -> exitCode 0
+    assert_eq!(responses[1]["result"]["isError"], false, "doctor: {:?}", responses[1]);
+    assert_eq!(responses[1]["result"]["structuredContent"]["exitCode"], 0);
+
+    // 3. changelog_show 1.2.3
+    assert_eq!(
+        responses[2]["result"]["isError"], false,
+        "changelog_show: {:?}",
+        responses[2]
+    );
+    assert_eq!(responses[2]["result"]["structuredContent"]["data"]["version"], "1.2.3");
+
+    // 4. gate_list -> ["smoke"]
+    assert_eq!(
+        responses[3]["result"]["isError"], false,
+        "gate_list: {:?}",
+        responses[3]
+    );
+    assert_eq!(
+        responses[3]["result"]["structuredContent"]["data"]["gates"][0]["name"],
+        "smoke"
+    );
+
+    // 5. plugin_list -> structured list on plugin-enabled builds, or ADR-0010 Decision #6 typed
+    //    `plugin` refusal on lean builds compiled without `--features plugins`.
+    if responses[4]["result"]["isError"] == false {
+        assert_eq!(responses[4]["result"]["structuredContent"]["data"]["schemaVersion"], 1);
+    } else {
+        assert_eq!(
+            responses[4]["result"]["structuredContent"]["error"]["code"], "plugin",
+            "lean build must fail closed with typed `plugin` error: {:?}",
+            responses[4]
+        );
+        assert_eq!(responses[4]["result"]["structuredContent"]["error"]["exitCode"], 1);
+    }
+
+    // 6. repo_url -> https://github.com/example/demo
+    assert_eq!(responses[5]["result"]["isError"], false, "repo_url: {:?}", responses[5]);
+    assert_eq!(
+        responses[5]["result"]["structuredContent"]["url"],
+        "https://github.com/example/demo"
+    );
+
+    // 7. Missing cutver.toml -> typed contract error `{code: "config", exitCode: 1, message}`
+    assert_eq!(responses[6]["result"]["isError"], true, "no-config: {:?}", responses[6]);
+    assert_eq!(responses[6]["result"]["structuredContent"]["error"]["code"], "config");
+    assert_eq!(responses[6]["result"]["structuredContent"]["error"]["exitCode"], 1);
+    assert!(
+        !responses[6]["result"]["structuredContent"]["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty()
+    );
+
+    // 8. Induce changelog drift (orphan tag v1.2.4) -> doctor exitCode 2 returned as data, not error.
+    repo.git(&["tag", "-a", "v1.2.4", "-m", "Release 1.2.4"]);
+    let drift_resp = round_trip(
+        &server,
+        &[json!({
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": { "name": "doctor", "arguments": { "root": Path::new(&root).to_string_lossy(), "check_changelog": true } }
+        })],
+    );
+    assert_eq!(drift_resp[0]["result"]["isError"], false, "drift: {:?}", drift_resp[0]);
+    assert_eq!(drift_resp[0]["result"]["structuredContent"]["exitCode"], 2);
+}

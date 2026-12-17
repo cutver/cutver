@@ -3,7 +3,8 @@
 One name, one build — then verify it in one command.
 
 A package manager gives you `cutver` with the WebAssembly runtime already linked in, so
-`cutver plugin add/remove/list` works out of the box. There is no second name to choose between: the
+`cutver plugin add/remove/list` works out of the box, along with the sibling `cutver-mcp` stdio
+server ([MCP Server](../integrations/mcp.md)). There is no second name to choose between: the
 plugin build is the functional superset, and a package manager is the "just make it work" channel.
 
 A **lean build** — the core engine alone, no WebAssembly runtime linked in at all, materially smaller — is
@@ -98,6 +99,7 @@ failure, named in [the manifest reference](../reference/manifests.md).
 
 ## Related Documentation
 
+- [MCP Server Integration](../integrations/mcp.md): connecting `cutver-mcp` to MCP hosts.
 - [Getting Started Walkthrough](getting-started.md): the first release end to end.
 - [Container Integration Guide](../integrations/containers.md): Podman, Docker, `wslc`, and GitLab CI.
 - [Installing and Managing Plugins](../reference/plugins.md): one package name, the lean build from source, digests, and cache location.

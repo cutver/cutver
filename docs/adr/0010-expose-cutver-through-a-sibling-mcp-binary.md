@@ -1,6 +1,6 @@
 # ADR-0010: Expose cutver through a sibling `cutver-mcp` binary that drives the machine contract
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-12
 **Owner**: repository maintainer
 **Review date**: 2027-06-12

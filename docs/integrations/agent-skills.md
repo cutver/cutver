@@ -39,6 +39,7 @@ flag: the [CLI reference](../reference/cli.md) is the single source of truth beh
 
 ## Related Documentation
 
+- [MCP Server (`cutver-mcp`)](mcp.md): structured stdio MCP adapter with human-in-the-loop `elicitation/create` authorization.
 - [Getting Started Walkthrough](../guides/getting-started.md): the flow `cutver-release` executes.
 - [Customizing Release Templates](../templates/release-notes.md): the templates `cutver-changelog` renders.
 - [GitHub Actions Integration](github-actions.md): the workflows `cutver-actions` scaffolds.

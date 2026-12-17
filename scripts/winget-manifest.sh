@@ -117,6 +117,8 @@ Installers:
     NestedInstallerFiles:
       - RelativeFilePath: ${WIN_X64}\cutver.exe
         PortableCommandAlias: cutver
+      - RelativeFilePath: ${WIN_X64}\cutver-mcp.exe
+        PortableCommandAlias: cutver-mcp
     InstallerUrl: ${BASE}/${WIN_X64}.zip
     InstallerSha256: ${SHA_WIN_X64}
   - Architecture: arm64
@@ -124,6 +126,8 @@ Installers:
     NestedInstallerFiles:
       - RelativeFilePath: ${WIN_ARM}\cutver.exe
         PortableCommandAlias: cutver
+      - RelativeFilePath: ${WIN_ARM}\cutver-mcp.exe
+        PortableCommandAlias: cutver-mcp
     InstallerUrl: ${BASE}/${WIN_ARM}.zip
     InstallerSha256: ${SHA_WIN_ARM}
 ManifestType: installer

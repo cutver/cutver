@@ -1474,7 +1474,10 @@ fn the_winget_manifest_carries_the_fields_winget_validates() {
         nested, 2,
         "each architecture's node must say what the archive holds, found {nested}: {manifest}"
     );
-    let aliases = manifest.matches("PortableCommandAlias: cutver").count();
+    let aliases = manifest
+        .lines()
+        .filter(|line| line.trim() == "PortableCommandAlias: cutver")
+        .count();
     assert_eq!(
         aliases, 2,
         "`winget install` must put `cutver` on PATH, one alias per architecture, found {aliases}"
@@ -2548,5 +2551,56 @@ fn macos_x86_64_builds_on_intel_to_avoid_dual_arm64_queue() {
         build.contains(expected),
         "build-plugins must run `x86_64-apple-darwin` on `macos-15-intel` (matching smoke-plugins) \
          so a release does not contend for two `macos-latest` arm64 runners at once"
+    );
+}
+
+/// #324 (T7 / P4): `cutver-mcp` ships beside `cutver` in every platform archive (covered by
+/// `SHA256SUMS`), in the Homebrew formula, and is exercised by `run-plugins.sh`.
+#[test]
+fn build_plugins_packages_and_smokes_cutver_mcp_beside_cutver() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let build = code(job(&workflow, "build-plugins"));
+    for required in [
+        "cross build --locked --release -p cutver-mcp --target ${{ matrix.target }}",
+        "cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}",
+        "cp target/${{ matrix.target }}/release/cutver-mcp \"$OUT/\"",
+        "Copy-Item \"target/${{ matrix.target }}/release/cutver-mcp.exe\" \"$out/\"",
+    ] {
+        assert!(
+            build.contains(required),
+            "build-plugins must build and package `cutver-mcp`: missing `{required}`"
+        );
+    }
+
+    let publish = code(job(&workflow, "publish"));
+    assert!(
+        publish.contains("bin.install \"cutver-mcp\""),
+        "Formula/cutver.rb must install `cutver-mcp` beside `cutver`"
+    );
+    assert!(
+        publish.contains("data['bin'] = ['cutver.exe', 'cutver-mcp.exe']"),
+        "Scoop bucket/cutver.json must shim both `cutver.exe` and `cutver-mcp.exe` on PATH"
+    );
+
+    let winget = script_code(WINGET_MANIFEST_SCRIPT);
+    for archive in ["${WIN_X64}", "${WIN_ARM}"] {
+        assert!(
+            winget.contains(&format!("RelativeFilePath: {archive}\\cutver-mcp.exe")),
+            "winget manifest must expose `{archive}\\cutver-mcp.exe` alongside `cutver.exe`"
+        );
+    }
+    assert_eq!(
+        winget
+            .lines()
+            .filter(|line| line.trim() == "PortableCommandAlias: cutver-mcp")
+            .count(),
+        2,
+        "winget manifest must declare `PortableCommandAlias: cutver-mcp` for both x64 and arm64"
+    );
+
+    let smoke = repo_text(".github/scripts/release-smoke/run-plugins.sh");
+    assert!(
+        smoke.contains("cutver-mcp") && smoke.contains("\"method\":\"initialize\""),
+        "run-plugins.sh must verify the sibling `cutver-mcp` binary answers `initialize`"
     );
 }

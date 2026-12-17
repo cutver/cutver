@@ -500,7 +500,9 @@ fn the_image_defaults_to_the_plugin_enabled_build_and_no_workflow_overrides_it()
 
     let builds: Vec<&str> = containerfile
         .lines()
-        .filter(|line| !line.trim_start().starts_with('#') && line.contains("cargo build"))
+        .filter(|line| {
+            !line.trim_start().starts_with('#') && line.contains("cargo build") && !line.contains("-p cutver-mcp")
+        })
         .collect();
     assert!(
         !builds.is_empty(),
@@ -539,6 +541,25 @@ fn the_image_defaults_to_the_plugin_enabled_build_and_no_workflow_overrides_it()
             );
         }
     }
+}
+
+/// #324 (T7 / P4): the OCI image builds the sibling `cutver-mcp` binary lean (no `--features
+/// plugins`, ADR-0010 Decision #1/#2) and copies it beside `cutver` into `/usr/local/bin/`.
+#[test]
+fn the_image_builds_and_ships_cutver_mcp_beside_cutver() {
+    let containerfile = repo_text("Containerfile");
+    assert!(
+        containerfile
+            .lines()
+            .any(|line| line.trim().starts_with("cargo build --release --locked -p cutver-mcp")),
+        "Containerfile must compile the sibling `cutver-mcp` binary without `--features plugins`"
+    );
+    assert!(
+        containerfile
+            .lines()
+            .any(|line| line.trim() == "COPY --from=builder /app/target/release/cutver-mcp /usr/local/bin/cutver-mcp"),
+        "Containerfile runtime stage must copy `cutver-mcp` to `/usr/local/bin/cutver-mcp`"
+    );
 }
 
 /// Every `crates/<name>/Cargo.toml` and `crates/<name>/src` must be copied into the builder stage,

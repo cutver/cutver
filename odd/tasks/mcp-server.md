@@ -59,8 +59,9 @@ The issue's list was written against an earlier `main`. Checked against the tree
 - **P3 — closed (`923ee10`, #508).** `tests/engine_surface.rs` now classifies `Layer::{Cli, Mcp, Engine}`, enforces
   that `Layer::Mcp` links neither `cutver-core`, `crate::cli`, nor `clap` (ADR-0010 Decision #1),
   and keeps the `clap` failure message truthful.
-- **P4 — open.** `release.yml` packages one binary per archive (`:341-366`) and `Containerfile:80-99`
-  copies one; both gain a second copy. `cutver/setup` resolves the archive and changes nothing.
+- **P4 — closed.** `release.yml` builds and packages `cutver-mcp` beside `cutver` in every platform archive
+  (covered by `SHA256SUMS`), `Containerfile` copies `/usr/local/bin/cutver-mcp` beside `cutver`, and
+  `.github/scripts/release-smoke/run-plugins.sh` smokes the packaged `cutver-mcp` `initialize` handshake.
 - **P5 — closed.** `doctor --json` exists (`src/cli/args/commands.rs:105`), and the failure envelope,
   `schemaVersion` and the exit-code table are pinned (`tests/schema_compat.rs`,
   `machine_error_contract.rs`). Do not re-do them.
@@ -84,12 +85,14 @@ The issue's list was written against an earlier `main`. Checked against the tree
   `elicitation/create` over stdio, bound single-use expiring nonce ledger, and all 10 mutating tools
   (`release_bump`, `release_publish`, `config_init`, `gate_attest`, `gate_add`, `gate_remove`,
   `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`) with adversarial E2E tests.
-- **T6 — done** — S6: per-root non-blocking lock table (`RootLocks` + `RootGuard`) and concurrent scoped
+- **T6 — done (`51b8bdd`, #511)** — S6: per-root non-blocking lock table (`RootLocks` + `RootGuard`) and concurrent scoped
   `tools/call` dispatch over stdio (`ElicitationHub`), answering `busy` immediately on same-root
   contention while distinct roots run in parallel (`crates/cutver-mcp/tests/root_locking.rs`).
-- **T7 — next** — P4: the second binary in both archives, the OCI image, and `SHA256SUMS`; the lean dependency
-  shape test still passes unchanged.
-- **T8** — Documentation: a page under `docs/integrations/`, the tool reference with one row per tool,
+- **T7 — done** — P4: `cutver-mcp` built and packaged beside `cutver` in all platform release archives
+  (`SHA256SUMS`), Homebrew formula, and the OCI image (`Containerfile`), smoked by `run-plugins.sh` and
+  pinned by `tests/release_pipeline_contract.rs` and `tests/container_build_inputs.rs`; `lean_dependency_graph`
+  passes unchanged.
+- **T8 — next** — Documentation: a page under `docs/integrations/`, the tool reference with one row per tool,
   and the ADR moving from *proposed* to *accepted* once the shape ships.
 - **T9** — End-to-end proof: a fixture repository whose release is cut through the server, with a human
   answer to the elicitation, asserting the tag, the changelog entry, the attestations and the JSON the

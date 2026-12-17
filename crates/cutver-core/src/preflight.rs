@@ -123,6 +123,7 @@ pub(crate) fn run_supervised(command: &str, dir: &Path, timeout: Option<Duration
     let (shell, flag) = crate::proc::shell();
     let mut cmd = Command::new(shell);
     cmd.arg(flag).arg(command).current_dir(dir);
+    crate::proc::apply_child_stdio(&mut cmd);
     // The budget starts before the spawn, the same way `run_capture` takes it: spawn latency is part
     // of the invocation, and reading the clock after the spawn would hand it to the command for free.
     let start = Instant::now();

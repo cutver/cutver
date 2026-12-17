@@ -65,9 +65,33 @@ pub fn wants_machine(command: &Commands) -> bool {
     }
 }
 
-/// Records whether this invocation asked for machine output.
+/// Whether `command` writes a machine JSON document on stdout (`--json`), so child processes must
+/// route their stdout to stderr instead of inheriting stdout (`#324` S7).
+///
+/// Distinct from [`wants_machine`]: `release bump --report <PATH>` without `--json` still prints
+/// the human plan tree on stdout (only errors use the JSON envelope on stderr), so its children
+/// keep inheriting stdout unless `--json` was also requested.
+pub fn wants_json_stdout(command: &Commands) -> bool {
+    match command {
+        Commands::Release { command } => match command {
+            ReleaseCommands::Bump { json, .. } => *json,
+            ReleaseCommands::Plan { json, .. } => *json,
+            ReleaseCommands::Publish { json, .. } => *json,
+        },
+        other => wants_machine(other),
+    }
+}
+
+/// Records whether this invocation asked for machine output, and configures child stdout isolation
+/// when stdout carries a JSON document (`#324` S7).
 pub fn select(command: &Commands) {
     MACHINE.store(wants_machine(command), Ordering::Relaxed);
+    let mode = if wants_json_stdout(command) {
+        crate::proc::ChildStdout::Stderr
+    } else {
+        crate::proc::ChildStdout::Inherit
+    };
+    crate::proc::set_child_stdout(mode);
 }
 
 /// The class a failure belongs to. `code` is a stable machine string, not a message: it names the
@@ -320,5 +344,26 @@ mod tests {
         ] {
             assert!(!wants_machine(&commands(argv)), "{argv:?} keeps the human channel");
         }
+    }
+
+    #[test]
+    fn json_stdout_isolation_follows_json_flag_and_leaves_report_only_human_stdout_alone() {
+        assert!(wants_json_stdout(&commands(&["release", "bump", "--json"])));
+        assert!(wants_json_stdout(&commands(&[
+            "release",
+            "bump",
+            "--json",
+            "--report",
+            "release.json"
+        ])));
+        assert!(wants_json_stdout(&commands(&[
+            "release", "publish", "--tag", "v1.3.0", "--json"
+        ])));
+        assert!(!wants_json_stdout(&commands(&[
+            "release",
+            "bump",
+            "--report",
+            "release.json"
+        ])));
     }
 }

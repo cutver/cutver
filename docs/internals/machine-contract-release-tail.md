@@ -57,8 +57,10 @@ The shape is `PublishJson` (`src/cli/runner/publish.rs:204`); the keys, in order
 `--dry-run` changes values and never keys: `pushed_refs` is `[]`, `floating_tag_moved` is `false`, every
 `exit_code` is `null`, and the rest reads the same, so an adapter parses one schema for both runs. A
 `null` `exit_code` has more than one cause — a rehearsal, and an entry a real resume did not run — and
-`dry_run` is what tells them apart. A
-failed publish writes no object at all — the envelope is the whole stderr line, and stdout stays empty.
+`dry_run` is what tells them apart. Child `[publish] commands` and `git` subprocesses route their
+stdout to stderr and detach stdin in `--json` mode, and `--notes-file -` is refused before reading
+stdin (pass a file path with `--notes-file <PATH>` instead). A failed publish writes no object at
+all — the envelope is the whole stderr line, and stdout stays empty.
 
 ## `cutver gate attest --json`
 

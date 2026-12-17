@@ -13,14 +13,13 @@ pub fn stage(repo: impl AsRef<Path>, paths: &[String], dry_run: bool) -> Result<
     if dry_run {
         return Ok(Some(format!("git add {}", paths.join(" "))));
     }
-    let status = Command::new("git")
-        .current_dir(&repo)
-        .args(&args)
-        .status()
-        .map_err(|e| Error::Command {
-            command: args.join(" "),
-            source: e,
-        })?;
+    let mut cmd = Command::new("git");
+    cmd.current_dir(&repo).args(&args);
+    crate::proc::apply_child_stdio(&mut cmd);
+    let status = cmd.status().map_err(|e| Error::Command {
+        command: args.join(" "),
+        source: e,
+    })?;
     if status.success() {
         Ok(None)
     } else {
@@ -51,14 +50,13 @@ pub fn commit_ext(
     }
     args.extend(["-m", message]);
 
-    let status = Command::new("git")
-        .current_dir(&repo)
-        .args(&args)
-        .status()
-        .map_err(|e| Error::Command {
-            command: args.join(" "),
-            source: e,
-        })?;
+    let mut cmd = Command::new("git");
+    cmd.current_dir(&repo).args(&args);
+    crate::proc::apply_child_stdio(&mut cmd);
+    let status = cmd.status().map_err(|e| Error::Command {
+        command: args.join(" "),
+        source: e,
+    })?;
     if status.success() {
         Ok(None)
     } else {
@@ -84,14 +82,13 @@ pub fn tag(repo: impl AsRef<Path>, tag_name: &str, version: &str, dry_run: bool)
             detail: format!("tag '{tag_name}' already exists at {tag_commit}, not HEAD ({head})"),
         });
     }
-    let status = Command::new("git")
-        .current_dir(&repo)
-        .args(["tag", "-a", tag_name, "-m", &msg])
-        .status()
-        .map_err(|e| Error::Command {
-            command: "tag".into(),
-            source: e,
-        })?;
+    let mut cmd = Command::new("git");
+    cmd.current_dir(&repo).args(["tag", "-a", tag_name, "-m", &msg]);
+    crate::proc::apply_child_stdio(&mut cmd);
+    let status = cmd.status().map_err(|e| Error::Command {
+        command: "tag".into(),
+        source: e,
+    })?;
     if status.success() {
         Ok(None)
     } else {
@@ -272,14 +269,14 @@ pub fn update_floating_tag(
     if dry_run {
         return Ok(Some(format!(r#"git tag -f -a {tag_name} -m "{tag_name}""#)));
     }
-    let status = Command::new("git")
-        .current_dir(&repo)
-        .args(["tag", "-f", "-a", tag_name, target_commit, "-m", tag_name])
-        .status()
-        .map_err(|e| Error::Command {
-            command: format!("git tag -f -a {tag_name} {target_commit} -m {tag_name}"),
-            source: e,
-        })?;
+    let mut cmd = Command::new("git");
+    cmd.current_dir(&repo)
+        .args(["tag", "-f", "-a", tag_name, target_commit, "-m", tag_name]);
+    crate::proc::apply_child_stdio(&mut cmd);
+    let status = cmd.status().map_err(|e| Error::Command {
+        command: format!("git tag -f -a {tag_name} {target_commit} -m {tag_name}"),
+        source: e,
+    })?;
     if status.success() {
         Ok(None)
     } else {

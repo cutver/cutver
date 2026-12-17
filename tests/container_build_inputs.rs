@@ -541,6 +541,38 @@ fn the_image_defaults_to_the_plugin_enabled_build_and_no_workflow_overrides_it()
     }
 }
 
+/// Every `crates/<name>/Cargo.toml` and `crates/<name>/src` must be copied into the builder stage,
+/// or Cargo fails to load the workspace during the dependency-caching layer (caught on PR #510 when
+/// `crates/cutver-mcp` entered the workspace).
+#[test]
+fn every_workspace_crate_manifest_and_source_reaches_the_builder_stage() {
+    let copies = containerfile_copies();
+    let entries = dockerignore_entries();
+    let Ok(crates_dir) = std::fs::read_dir(repo_root().join("crates")) else {
+        return;
+    };
+    for entry in crates_dir.flatten() {
+        let dir = entry.path();
+        if !dir.join("Cargo.toml").is_file() {
+            continue;
+        }
+        let manifest = repo_relative(&dir.join("Cargo.toml"));
+        let src_dir = repo_relative(&dir.join("src"));
+        assert!(
+            copies.iter().any(|copy| copy.destination == manifest),
+            "Containerfile must COPY {manifest} into the builder stage or Cargo fails to resolve the workspace"
+        );
+        assert!(
+            copies.iter().any(|copy| copy.directory && copy.destination == src_dir),
+            "Containerfile must COPY {src_dir} into the builder stage"
+        );
+        assert!(
+            in_context(&manifest, &entries),
+            ".dockerignore must not exclude {manifest}"
+        );
+    }
+}
+
 /// `src/` and every `crates/*/src`, sorted: the engine lives in `crates/cutver-core` now (ADR-0007),
 /// so a walk that stops at `src/` scans the CLI layer and calls it the crate.
 fn source_roots() -> Vec<PathBuf> {

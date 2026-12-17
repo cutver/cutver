@@ -30,11 +30,13 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates/cutver-pdk/Cargo.toml ./crates/cutver-pdk/Cargo.toml
 COPY crates/cutver-core/Cargo.toml ./crates/cutver-core/Cargo.toml
-RUN mkdir -p src crates/cutver-pdk/src crates/cutver-core/src && \
+COPY crates/cutver-mcp/Cargo.toml ./crates/cutver-mcp/Cargo.toml
+RUN mkdir -p src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-mcp/src && \
     echo "fn main() {}" > src/main.rs && \
-    touch crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs && \
+    echo "fn main() {}" > crates/cutver-mcp/src/main.rs && \
+    touch crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs crates/cutver-mcp/src/lib.rs && \
     cargo build --release $CUTVER_FEATURES && \
-    rm -rf src crates/cutver-pdk/src crates/cutver-core/src
+    rm -rf src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-mcp/src
 
 # The release template is a compile-time input of this stage, exactly like `src/`:
 # `crates/cutver-core/src/init/scaffold/templates.rs` embeds it with `include_str!` so the file this
@@ -58,8 +60,9 @@ COPY crates/cutver-core/templates/RELEASE.md ./crates/cutver-core/templates/RELE
 COPY src ./src
 COPY crates/cutver-pdk/src ./crates/cutver-pdk/src
 COPY crates/cutver-core/src ./crates/cutver-core/src
+COPY crates/cutver-mcp/src ./crates/cutver-mcp/src
 COPY crates/cutver-core/templates ./crates/cutver-core/templates
-RUN touch src/main.rs src/lib.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs && \
+RUN touch src/main.rs src/lib.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs crates/cutver-mcp/src/*.rs && \
     cargo build --release --locked $CUTVER_FEATURES && \
     strip target/release/cutver
 

@@ -4,8 +4,12 @@
 //! #2). Batch arrays, HTTP transport, prompts, sampling, and logging are deliberately unimplemented
 //! and answered with standard JSON-RPC error codes rather than silently ignored.
 
+use std::io::{self, BufRead, Write};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::auth::{ElicitationAnswer, parse_elicitation_response};
 
 /// JSON-RPC version string required on every request and response.
 pub const JSONRPC_VERSION: &str = "2.0";
@@ -35,6 +39,26 @@ pub struct RpcRequest {
     pub method: String,
     #[serde(default)]
     pub params: Option<Value>,
+}
+
+/// Outgoing server-to-client JSON-RPC 2.0 request (used for `elicitation/create`).
+#[derive(Debug, Serialize)]
+pub struct RpcServerRequest {
+    pub jsonrpc: &'static str,
+    pub id: Value,
+    pub method: &'static str,
+    pub params: Value,
+}
+
+impl RpcServerRequest {
+    pub fn new(id: Value, method: &'static str, params: Value) -> Self {
+        Self {
+            jsonrpc: JSONRPC_VERSION,
+            id,
+            method,
+            params,
+        }
+    }
 }
 
 /// Outgoing JSON-RPC 2.0 response envelope.
@@ -101,7 +125,7 @@ pub fn initialize_result(server_version: &str, cli_version: Option<&str>, cli_pr
             "resources": { "subscribe": false, "listChanged": false }
         },
         "serverInfo": server_info,
-        "instructions": "Read-only cutver MCP adapter. Every tool call requires an explicit workspace `root` path; the server never changes its working directory."
+        "instructions": "Cutver MCP adapter over stdio. Every tool call requires an explicit workspace `root` path; the server never changes its working directory. Mutating tools require human approval via `elicitation/create` and refuse clients without `capabilities.elicitation`."
     })
 }
 
@@ -138,6 +162,7 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
                 "ping",
                 "tools/list",
                 "tools/call",
+                "elicitation/create",
                 "resources/list",
                 "resources/read"
             ],
@@ -146,8 +171,7 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
                 "json-rpc-batching",
                 "prompts/*",
                 "sampling/*",
-                "logging/*",
-                "mutating-tools (planned in T5 with elicitation/create)"
+                "logging/*"
             ]
         }
     });
@@ -161,4 +185,86 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
             }
         ]
     })
+}
+
+/// Serializes one JSON-RPC message as a single newline-delimited frame and flushes `writer`.
+pub fn write_json_line<W: Write, T: Serialize>(writer: &mut W, value: &T) -> io::Result<()> {
+    let encoded = serde_json::to_string(value).map_err(io::Error::other)?;
+    writeln!(writer, "{encoded}")?;
+    writer.flush()
+}
+
+/// Sends a server-to-client `elicitation/create` request over stdio and waits for the client's
+/// matching JSON-RPC response, failing closed on EOF, malformed frames, or mismatched IDs.
+pub fn send_elicitation<R: BufRead, W: Write>(
+    req_id: Value,
+    params: Value,
+    reader: &mut R,
+    writer: &mut W,
+) -> ElicitationAnswer {
+    let request = RpcServerRequest::new(req_id.clone(), "elicitation/create", params);
+    if let Err(err) = write_json_line(writer, &request) {
+        return ElicitationAnswer::ProtocolError(format!("failed to write elicitation/create: {err}"));
+    }
+
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => {
+                return ElicitationAnswer::ProtocolError(
+                    "client closed stdio stream while awaiting elicitation/create response".to_string(),
+                );
+            }
+            Ok(_) => {}
+            Err(err) => {
+                return ElicitationAnswer::ProtocolError(format!("failed to read elicitation/create response: {err}"));
+            }
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let msg: Value = match serde_json::from_str(trimmed) {
+            Ok(val) => val,
+            Err(err) => {
+                return ElicitationAnswer::ProtocolError(format!(
+                    "invalid JSON while awaiting elicitation/create response: {err}"
+                ));
+            }
+        };
+        if let Some(method) = msg.get("method").and_then(Value::as_str) {
+            match msg.get("id") {
+                None => {
+                    if method == "notifications/cancelled" {
+                        return ElicitationAnswer::Cancelled;
+                    }
+                    continue;
+                }
+                Some(client_req_id) => {
+                    let reply = if method == "ping" {
+                        RpcResponse::ok(client_req_id.clone(), json!({}))
+                    } else {
+                        RpcResponse::err(
+                            client_req_id.clone(),
+                            error_code::INTERNAL_ERROR,
+                            "cannot process concurrent requests while awaiting elicitation/create",
+                            None,
+                        )
+                    };
+                    if let Err(err) = write_json_line(writer, &reply) {
+                        return ElicitationAnswer::ProtocolError(format!("failed writing interleaved reply: {err}"));
+                    }
+                    continue;
+                }
+            }
+        }
+        if msg.get("id") != Some(&req_id) {
+            return ElicitationAnswer::ProtocolError(format!(
+                "mismatched elicitation/create response id: expected {req_id}, got {:?}",
+                msg.get("id")
+            ));
+        }
+        return parse_elicitation_response(&msg);
+    }
 }

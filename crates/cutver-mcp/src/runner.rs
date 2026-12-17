@@ -25,8 +25,12 @@ pub struct ContractError {
 pub enum RunOutcome {
     /// Structured JSON document returned on stdout (exit `0`, or exit `2` for `doctor` drift).
     Json { exit_code: i32, payload: Value },
-    /// Plain-text stdout result (used by `repo_url` via `repo open --print-url`).
-    Text { exit_code: i32, text: String },
+    /// Plain-text stdout result (`field` names the structuredContent key, e.g. `"url"` or `"output"`).
+    Text {
+        exit_code: i32,
+        text: String,
+        field: &'static str,
+    },
     /// Typed failure envelope parsed from stderr (or synthesized on spawn/parse failure).
     Failure(ContractError),
 }
@@ -118,8 +122,17 @@ impl CutverRunner {
         }
     }
 
-    /// Executes a plain-text command (used for `repo open --print-url`).
+    /// Executes a plain-text command returning `structuredContent.output`.
     pub fn run_text(&self, root: &Path, args: &[String]) -> RunOutcome {
+        self.run_text_field(root, args, "output")
+    }
+
+    /// Executes a plain-text URL command (`repo open --print-url`) returning `structuredContent.url`.
+    pub fn run_url(&self, root: &Path, args: &[String]) -> RunOutcome {
+        self.run_text_field(root, args, "url")
+    }
+
+    fn run_text_field(&self, root: &Path, args: &[String], field: &'static str) -> RunOutcome {
         let output = match self.spawn(root, args) {
             Ok(out) => out,
             Err(err) => return RunOutcome::Failure(err),
@@ -132,6 +145,7 @@ impl CutverRunner {
             RunOutcome::Text {
                 exit_code,
                 text: stdout,
+                field,
             }
         } else {
             RunOutcome::Failure(parse_stderr_error(&stderr, exit_code))
@@ -205,14 +219,16 @@ pub fn outcome_to_tool_result(outcome: RunOutcome) -> Value {
                 "isError": false
             })
         }
-        RunOutcome::Text { exit_code, text } => json!({
-            "content": [{ "type": "text", "text": text }],
-            "structuredContent": {
-                "exitCode": exit_code,
-                "url": text
-            },
-            "isError": false
-        }),
+        RunOutcome::Text { exit_code, text, field } => {
+            let mut structured = serde_json::Map::new();
+            structured.insert("exitCode".to_string(), json!(exit_code));
+            structured.insert(field.to_string(), Value::String(text.clone()));
+            json!({
+                "content": [{ "type": "text", "text": text }],
+                "structuredContent": Value::Object(structured),
+                "isError": false
+            })
+        }
         RunOutcome::Failure(err) => {
             let text = serde_json::to_string(&err).unwrap_or_else(|_| err.message.clone());
             json!({

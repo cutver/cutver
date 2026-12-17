@@ -55,9 +55,8 @@ The issue's list was written against an earlier `main`. Checked against the tree
 - **P1 — closed (`4d737dc`, #497).** `bump --dry-run --json` now carries `manifests[]` with
   `{path, from, to}`, `changelog_path` and `commit_message` (S4b: matching `plan --json`). The
   authorization source stays `release plan --json` (S4a).
-- **P2 — open.** Children inherit all three descriptors (`src/cli/runner/external.rs:74-76`), which S7
-  forbids.
-- **P3 — closed.** `tests/engine_surface.rs` now classifies `Layer::{Cli, Mcp, Engine}`, enforces
+- **P2 — closed (`61de783`, #507).** `--json` commands divert child stdout to stderr (`ChildStdout::Stderr`), and `release publish --json` refuses `--notes-file -` (`tests/machine_stdio_isolation.rs`).
+- **P3 — closed (`923ee10`, #508).** `tests/engine_surface.rs` now classifies `Layer::{Cli, Mcp, Engine}`, enforces
   that `Layer::Mcp` links neither `cutver-core`, `crate::cli`, nor `clap` (ADR-0010 Decision #1),
   and keeps the `clap` failure message truthful.
 - **P4 — open.** `release.yml` packages one binary per archive (`:341-366`) and `Containerfile:80-99`
@@ -65,9 +64,7 @@ The issue's list was written against an earlier `main`. Checked against the tree
 - **P5 — closed.** `doctor --json` exists (`src/cli/args/commands.rs:105`), and the failure envelope,
   `schemaVersion` and the exit-code table are pinned (`tests/schema_compat.rs`,
   `machine_error_contract.rs`). Do not re-do them.
-- **P6 — verify, do not assume.** `doctor` instantiates `PluginManager::from_config`, so a nominally
-  read-only tool can execute a child (VI.2). Either it gains a no-plugin mode or the server's `doctor`
-  tool declares that it may dispatch plugins. Decide before exposing it.
+- **P6 — closed (`e163f43`, #509).** `doctor` explicitly declares in its MCP tool description and `openWorldHint: true` annotation that it may invoke configured manifest plugins to read declared versions.
 
 ## Tasks
 
@@ -75,19 +72,19 @@ The issue's list was written against an earlier `main`. Checked against the tree
   (`{path, from, to}`), `changelog_path` and `commit_message`, additive keys only, with the surface tests
   and the docs (`docs/internals/machine-contract.md`, `docs/reference/cli.md`). No server code. The
   authorization source stays `release plan --json` per S4a.
-- **T2 — next** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused where stdin is not a
-  terminal the invocation owns. Tests for a chatty hook and a chatty `[publish]` command.
-- **T3 — done** — P3: the engine-surface predicate names the MCP layer (`Layer::{Cli, Mcp, Engine}`),
+- **T2 — done (`61de783`, #507)** — P2/S7: no inherited stdout in `--json`, and `--notes-file -` refused in
+  `release publish --json`. Verified for chatty hooks and chatty `[publish]` commands (`tests/machine_stdio_isolation.rs`).
+- **T3 — done (`923ee10`, #508)** — P3: the engine-surface predicate names the MCP layer (`Layer::{Cli, Mcp, Engine}`),
   pins that the MCP layer links neither `cutver-core`, `crate::cli`, nor `clap`, and keeps the test's
   message true.
-- **T4** — The server: new binary target, JSON-RPC framing over stdio, `initialize`, `tools/list`,
-  `tools/call`, `resources/list|read`, error mapping to the contract's `{code, exitCode, message}`, and
-  the conformance comment S11 requires. Read-only tools only: `release_plan`, `doctor`,
-  `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`, `repo_url`.
-- **T5** — S4/S5: the authorization type-state, `elicitation/create`, the nonce, and the mutating tools
+- **T4 — done (`e163f43`, #509)** — The server: `crates/cutver-mcp` binary target, in-house JSON-RPC 2.0 framing
+  over stdio (zero new external crates), `initialize`, `tools/list`, `tools/call`, `resources/list|read`,
+  error mapping to `{code, exitCode, message}`, S11 conformance comment, and all 9 read-only tools.
+- **T5 — done** — S2/S4/S4a/S5: `Planned -> Authorized -> Applied` authorization type-state, bidirectional
+  `elicitation/create` over stdio, bound single-use expiring nonce ledger, and all 10 mutating tools
   (`release_bump`, `release_publish`, `config_init`, `gate_attest`, `gate_add`, `gate_remove`,
-  `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`).
-- **T6** — S6: per-root locking and the *busy* answer, with a test that two roots run in parallel and
+  `plugin_add`, `plugin_update`, `plugin_remove`, `plugin_restore`) with adversarial E2E tests.
+- **T6 — next** — S6: per-root locking and the *busy* answer, with a test that two roots run in parallel and
   the same root does not queue.
 - **T7** — P4: the second binary in both archives, the OCI image, and `SHA256SUMS`; the lean dependency
   shape test still passes unchanged.
@@ -108,15 +105,11 @@ Mutating (authorized per S4): `release_bump`, `release_publish`, `config_init`, 
 Not exposed, with the reason recorded in the tool reference: `repo open` and `changelog open` (they
 launch a browser; only the URL is a tool), and every `cutver-<name>` external subcommand.
 
-## Open decisions for the owner
+## Decisions (resolved by owner)
 
-- **D1** — Protocol implementation: in-house and dependency-free (S11, recommendation) or `rmcp` plus an
-  async runtime, which needs its own ADR under Pillar IV.3.
-- **D2** — Authorization: elicitation-only and fail closed without it (S5, recommendation), or an
-  additional out-of-band token minted by a human-run command — weaker, because a model with a shell can
-  run that command too.
-- **D3** — First delivery: read-only tools first (T1-T4, a usable server in one unit) with mutating tools
-  after P1, or the whole surface at once.
+- **D1 — decided (in-house):** Dependency-free newline-delimited JSON-RPC 2.0 over stdio (`serde` + `serde_json` only, zero new crates in `Cargo.lock`).
+- **D2 — decided (elicitation-only):** Fail-closed authorization via `elicitation/create` (`capabilities.elicitation` required; no flag, env var, or token fallback).
+- **D3 — decided (incremental):** Read-only server landed in T4 (`#509`); mutating tools and elicitation land in T5.
 
 ## Log
 

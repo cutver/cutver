@@ -13,6 +13,7 @@ breakable atoms is derived from source and enforced by `tests/rule_suite_contrac
 
 - T1 | S1-S3 | inline | feature document, Engram mirror, visible todo | 45b0b0e
 - T2 | S2-S3 | inline | `rules/README.md` (45b0b0e), `rules/machine-contract.toml` + `tests/rule_suite_contract.rs` | ebaae04
+- T3 | S2-S3 | inline | promote the six target failure-code rules to enforced with e2e evidence (`tests/e2e_rule_machine_contract.rs`, catalog) | 7af1e05
 
 ## Log
 
@@ -32,3 +33,5 @@ breakable atoms is derived from source and enforced by `tests/rule_suite_contrac
   (doctor, changelog_check, external, open, plugin, report) enter as `target` rules so the debt is named, and
   promoting them to `enforced` is the next feature slice, not this one.
 - L6 (evidence, parent): `cargo test --test rule_suite_contract` 4 passed; RED observed when the `failure-code:report` coverage was removed (the contract failed naming that atom); `source_line_budget`, `ci_workflow_contract` and `freeze_scope_list` all green.
+- L7 (user): «Dale» — aprueba la rebanada 2: promover a `enforced` las seis reglas `target` de códigos de fallo (doctor, changelog_check, external, open, plugin, report) con evidencia e2e.
+- L8 (evidence, parent): `cargo test --test e2e_rule_machine_contract` 4 passed (`doctor`, `changelog_check`, `plugin`, `report` each reach a one-line envelope with its exact `error.code`); `external` and `open` are internal-only (`wants_machine` is false for them), so their rules were rewritten to the observable human-path behavior and pinned by `tests/e2e_external.rs::test_e2e_external_subcommand_not_found` and `tests/e2e_open.rs::test_open_missing_remote_fails_cleanly`. `rule_suite_contract` 4 passed, `source_line_budget` 8 passed, `ci_workflow_contract` 8 passed. No `target` rules remain in the catalog.

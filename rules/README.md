@@ -46,7 +46,8 @@ atoms from their single source of truth and fails when a derived atom has no rul
 
 A new failure code, exit code or schema version therefore fails the build until a rule names it. Coverage
 proves a rule exists; `level = "enforced"` proves a test pins it, and the gap between the two is the
-catalog's visible debt.
+catalog's visible debt. A code that never reaches an envelope — `external` and `open` — is covered by a
+rule over what its path prints, and the statement says that no envelope is produced.
 
 ## Adding a rule
 

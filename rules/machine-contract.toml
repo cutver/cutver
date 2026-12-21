@@ -136,52 +136,58 @@ evidence = "tests/release_bump_no_push.rs::no_push_without_defer_publish_fails_c
 id = "contract.failure-code.doctor"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A doctor check that cannot run fails with error.code doctor."
+level = "enforced"
+statement = "A doctor check that cannot run fails with error.code doctor, prints one envelope on stderr and writes nothing."
 surface = "cutver doctor"
 covers = ["failure-code:doctor"]
+evidence = "tests/e2e_rule_machine_contract.rs::a_doctor_failure_names_its_code_and_writes_nothing"
 
 [[rule]]
 id = "contract.failure-code.changelog-check"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A changelog check that cannot complete fails with error.code changelog_check."
+level = "enforced"
+statement = "A changelog check that cannot complete fails with error.code changelog_check and creates no changelog."
 surface = "cutver doctor --check-changelog"
 covers = ["failure-code:changelog_check"]
+evidence = "tests/e2e_rule_machine_contract.rs::a_changelog_check_failure_names_its_code_and_writes_nothing"
 
 [[rule]]
 id = "contract.failure-code.external"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A delegated cutver-<name> external command that fails reports error.code external."
+level = "enforced"
+statement = "An unknown top-level command no cutver-<name> binary answers exits 1 with the rendered human error and never an envelope; the external code stays internal."
 surface = "cutver <external>"
 covers = ["failure-code:external"]
+evidence = "tests/e2e_external.rs::test_e2e_external_subcommand_not_found"
 
 [[rule]]
 id = "contract.failure-code.open"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A repo open that cannot resolve its target fails with error.code open."
+level = "enforced"
+statement = "A repo open that cannot resolve its remote URL exits 1 with the human error and never an envelope; the open code stays internal."
 surface = "cutver repo open"
 covers = ["failure-code:open"]
+evidence = "tests/e2e_open.rs::test_open_missing_remote_fails_cleanly"
 
 [[rule]]
 id = "contract.failure-code.plugin"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A plugin operation that fails reports error.code plugin."
+level = "enforced"
+statement = "A plugin operation that fails reports error.code plugin and writes nothing."
 surface = "cutver plugin"
 covers = ["failure-code:plugin"]
+evidence = "tests/e2e_rule_machine_contract.rs::a_plugin_failure_names_its_code_and_writes_nothing"
 
 [[rule]]
 id = "contract.failure-code.report"
 layer = "A0"
 kind = "rejection"
-level = "target"
-statement = "A --report write that fails reports error.code report."
+level = "enforced"
+statement = "A --report write that fails reports error.code report after the result is printed and leaves the release untouched."
 surface = "cutver release bump --report"
 covers = ["failure-code:report"]
+evidence = "tests/e2e_rule_machine_contract.rs::a_report_write_failure_names_its_code_and_leaves_the_release_alone"

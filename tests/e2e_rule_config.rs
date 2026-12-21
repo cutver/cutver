@@ -34,16 +34,30 @@ fn assert_unknown_key_rejected(name: &str, table: &str, snippet: &str) {
         String::from_utf8_lossy(&output.stdout)
     );
     assert_eq!(stderr.lines().count(), 1, "the failure is one line: {stderr:?}");
-    let parsed: serde_json::Value =
-        serde_json::from_str(stderr.trim()).unwrap_or_else(|err| panic!("stderr must be one JSON object: {stderr:?}: {err}"));
+    let parsed: serde_json::Value = serde_json::from_str(stderr.trim())
+        .unwrap_or_else(|err| panic!("stderr must be one JSON object: {stderr:?}: {err}"));
     assert_eq!(parsed["schemaVersion"], 1, "{stderr}");
     assert_eq!(parsed["error"]["code"], "config", "{stderr}");
     let message = parsed["error"]["message"].as_str().expect("the message is a string");
     assert!(message.contains("bogus_key"), "the rejection names the key: {message}");
-    assert!(message.contains(table), "the rejection names the table {table}: {message}");
-    assert_eq!(fixture.read("cutver.toml"), config_before, "a rejected config leaves itself untouched");
-    assert!(fixture.read("package.json").contains("1.2.3"), "a rejected config writes nothing");
-    assert_eq!(std::fs::read_dir(&fixture.dir).expect("fixture readable").count(), 2, "no extra file");
+    assert!(
+        message.contains(table),
+        "the rejection names the table {table}: {message}"
+    );
+    assert_eq!(
+        fixture.read("cutver.toml"),
+        config_before,
+        "a rejected config leaves itself untouched"
+    );
+    assert!(
+        fixture.read("package.json").contains("1.2.3"),
+        "a rejected config writes nothing"
+    );
+    assert_eq!(
+        std::fs::read_dir(&fixture.dir).expect("fixture readable").count(),
+        2,
+        "no extra file"
+    );
 }
 
 #[test]
@@ -63,7 +77,11 @@ fn the_publish_table_rejects_an_unknown_key_without_writing() {
 
 #[test]
 fn the_artifact_table_rejects_an_unknown_key_without_writing() {
-    assert_unknown_key_rejected("rule-artifact", "artifact", "[[artifact]]\nglob = \"package.json\"\nbogus_key = true");
+    assert_unknown_key_rejected(
+        "rule-artifact",
+        "artifact",
+        "[[artifact]]\nglob = \"package.json\"\nbogus_key = true",
+    );
 }
 
 #[test]
@@ -86,10 +104,16 @@ fn the_preflight_table_accepts_any_step_name() {
         .expect("failed to execute the cutver binary");
 
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    assert!(output.status.success(), "an arbitrary preflight step name is accepted: {stderr}");
+    assert!(
+        output.status.success(),
+        "an arbitrary preflight step name is accepted: {stderr}"
+    );
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let parsed: serde_json::Value =
-        serde_json::from_str(stdout.trim()).unwrap_or_else(|err| panic!("stdout must be one JSON object: {stdout:?}: {err}"));
+    let parsed: serde_json::Value = serde_json::from_str(stdout.trim())
+        .unwrap_or_else(|err| panic!("stdout must be one JSON object: {stdout:?}: {err}"));
     assert_eq!(parsed["schemaVersion"], 1, "{stdout}");
-    assert!(stdout.contains("any_custom_step"), "the plan lists the step by its custom name: {stdout}");
+    assert!(
+        stdout.contains("any_custom_step"),
+        "the plan lists the step by its custom name: {stdout}"
+    );
 }

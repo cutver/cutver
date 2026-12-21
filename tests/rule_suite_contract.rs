@@ -66,7 +66,11 @@ fn catalogs() -> Vec<(String, Catalog)> {
             let text = fs::read_to_string(path).expect("a catalog must be readable");
             let catalog: Catalog =
                 toml::from_str(&text).unwrap_or_else(|err| panic!("{} must parse: {err}", path.display()));
-            let name = path.file_name().expect("a catalog has a name").to_string_lossy().to_string();
+            let name = path
+                .file_name()
+                .expect("a catalog has a name")
+                .to_string_lossy()
+                .to_string();
             (name, catalog)
         })
         .collect()
@@ -88,14 +92,31 @@ fn every_rule_is_well_formed_and_ids_are_unique() {
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
     for (file, catalog) in catalogs() {
         assert!(!catalog.domain.trim().is_empty(), "{file}: a catalog names its domain");
-        assert!(!catalog.rule.is_empty(), "{file}: a catalog with no rule states nothing");
+        assert!(
+            !catalog.rule.is_empty(),
+            "{file}: a catalog with no rule states nothing"
+        );
         for rule in &catalog.rule {
-            assert!(is_stable_id(&rule.id), "{file}: id {} breaks the stable-id pattern", rule.id);
+            assert!(
+                is_stable_id(&rule.id),
+                "{file}: id {} breaks the stable-id pattern",
+                rule.id
+            );
             if let Some(other) = seen.insert(rule.id.clone(), file.clone()) {
                 panic!("rule id {} appears in both {other} and {file}", rule.id);
             }
-            assert!(LAYERS.contains(&rule.layer.as_str()), "{file}: rule {} has layer {}", rule.id, rule.layer);
-            assert!(KINDS.contains(&rule.kind.as_str()), "{file}: rule {} has kind {}", rule.id, rule.kind);
+            assert!(
+                LAYERS.contains(&rule.layer.as_str()),
+                "{file}: rule {} has layer {}",
+                rule.id,
+                rule.layer
+            );
+            assert!(
+                KINDS.contains(&rule.kind.as_str()),
+                "{file}: rule {} has kind {}",
+                rule.id,
+                rule.kind
+            );
             assert!(
                 LEVELS.contains(&rule.level.as_str()),
                 "{file}: rule {} has level {}",
@@ -108,7 +129,11 @@ fn every_rule_is_well_formed_and_ids_are_unique() {
                 rule.id,
                 rule.statement
             );
-            assert!(!rule.surface.trim().is_empty(), "{file}: rule {} names its surface", rule.id);
+            assert!(
+                !rule.surface.trim().is_empty(),
+                "{file}: rule {} names its surface",
+                rule.id
+            );
             match rule.level.as_str() {
                 "enforced" => assert!(
                     rule.evidence.is_some(),
@@ -131,9 +156,9 @@ fn every_enforced_rule_names_a_test_that_exists() {
     for (file, catalog) in catalogs() {
         for rule in &catalog.rule {
             let Some(evidence) = &rule.evidence else { continue };
-            let (path, fn_name) = evidence.split_once("::").unwrap_or_else(|| {
-                panic!("{file}: rule {} evidence must be path::test_fn: {evidence}", rule.id)
-            });
+            let (path, fn_name) = evidence
+                .split_once("::")
+                .unwrap_or_else(|| panic!("{file}: rule {} evidence must be path::test_fn: {evidence}", rule.id));
             assert!(
                 path.starts_with("tests/") || path.contains("/tests/"),
                 "{file}: rule {} evidence must live under tests/: {path}",
@@ -149,7 +174,10 @@ fn every_enforced_rule_names_a_test_that_exists() {
             checked += 1;
         }
     }
-    assert!(checked > 0, "the catalog must carry enforced evidence or it proves nothing");
+    assert!(
+        checked > 0,
+        "the catalog must carry enforced evidence or it proves nothing"
+    );
 }
 
 #[test]
@@ -159,7 +187,11 @@ fn every_derived_atom_is_covered_and_no_rule_covers_an_unknown_atom() {
     for (file, catalog) in catalogs() {
         for rule in &catalog.rule {
             for atom in &rule.covers {
-                assert!(derived.contains(atom), "{file}: rule {} covers unknown atom {atom}", rule.id);
+                assert!(
+                    derived.contains(atom),
+                    "{file}: rule {} covers unknown atom {atom}",
+                    rule.id
+                );
                 covered.insert(atom.clone());
             }
         }
@@ -178,7 +210,10 @@ fn the_derivations_only_see_the_published_atoms() {
         .into_iter()
         .map(String::from)
         .collect();
-    assert_eq!(exit_codes, expected, "docs/reference/cli.md Exit Codes table changed shape");
+    assert_eq!(
+        exit_codes, expected,
+        "docs/reference/cli.md Exit Codes table changed shape"
+    );
 
     let failure_codes = failure_code_atoms();
     assert_eq!(
@@ -192,10 +227,18 @@ fn the_derivations_only_see_the_published_atoms() {
     assert_eq!(schema_version_atom(), "schema-version:1");
 
     let kinds = manifest_kind_atoms();
-    let expected: BTreeSet<String> = ["json", "cargo-package", "gradle", "regex", "pyproject", "plugin", "template"]
-        .into_iter()
-        .map(|kind| format!("manifest-kind:{kind}"))
-        .collect();
+    let expected: BTreeSet<String> = [
+        "json",
+        "cargo-package",
+        "gradle",
+        "regex",
+        "pyproject",
+        "plugin",
+        "template",
+    ]
+    .into_iter()
+    .map(|kind| format!("manifest-kind:{kind}"))
+    .collect();
     assert_eq!(kinds, expected, "ManifestKind variants changed shape");
 
     let config = config_atoms();
@@ -217,14 +260,15 @@ fn key_constants() -> Vec<(String, Vec<String>)> {
             continue;
         }
         if let Some(open) = trimmed.find("_KEYS: &[&str]") {
-            let prefix = trimmed[..open].rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_').next().unwrap_or("");
+            let prefix = trimmed[..open]
+                .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or("");
             current = Some((format!("{prefix}_KEYS"), Vec::new()));
         }
         let Some((_, keys)) = current.as_mut() else { continue };
         if let Some(eq) = trimmed.find("= &[") {
             keys.extend(quoted_strings(&trimmed[eq..]));
-        } else if trimmed.contains("_KEYS: &[&str]") {
-            keys.extend(quoted_strings(trimmed));
         } else {
             keys.extend(quoted_strings(trimmed));
         }
@@ -305,7 +349,9 @@ fn manifest_kind_atoms() -> BTreeSet<String> {
         if *line == "}" {
             break;
         }
-        let Some(rest) = line.strip_prefix("    ") else { continue };
+        let Some(rest) = line.strip_prefix("    ") else {
+            continue;
+        };
         if rest.is_empty() || rest.starts_with(' ') || rest.starts_with('#') {
             continue;
         }
@@ -347,7 +393,9 @@ fn exit_code_atoms() -> BTreeSet<String> {
             continue;
         }
         let rest = &line[3..];
-        let end = rest.find('`').unwrap_or_else(|| panic!("exit code row has no closing backtick: {line}"));
+        let end = rest
+            .find('`')
+            .unwrap_or_else(|| panic!("exit code row has no closing backtick: {line}"));
         let code = &rest[..end];
         assert!(
             code.chars().all(|c| c.is_ascii_digit()),
@@ -370,7 +418,9 @@ fn failure_code_atoms() -> BTreeSet<String> {
         if *line == "    }" || line.trim_start().starts_with("pub fn") {
             break;
         }
-        let Some((_, value)) = line.split_once("=>") else { continue };
+        let Some((_, value)) = line.split_once("=>") else {
+            continue;
+        };
         let value = value.trim();
         let string = value
             .strip_prefix('"')

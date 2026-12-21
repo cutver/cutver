@@ -86,7 +86,11 @@ fn a_doctor_failure_names_its_code_and_writes_nothing() {
         "a failed diagnosis prints nothing on stdout: {:?}",
         String::from_utf8_lossy(&output.stdout)
     );
-    assert_eq!(fixture.read("cutver.toml"), before, "the refused doctor leaves its config untouched");
+    assert_eq!(
+        fixture.read("cutver.toml"),
+        before,
+        "the refused doctor leaves its config untouched"
+    );
     assert_eq!(entry_count(&fixture), 1, "a refused doctor creates no file");
 }
 
@@ -104,7 +108,10 @@ fn a_changelog_check_failure_names_its_code_and_writes_nothing() {
         "a failed check prints nothing on stdout: {:?}",
         String::from_utf8_lossy(&output.stdout)
     );
-    assert!(!fixture.dir.join("CHANGELOG.md").exists(), "a refused check never creates a changelog");
+    assert!(
+        !fixture.dir.join("CHANGELOG.md").exists(),
+        "a refused check never creates a changelog"
+    );
     assert_eq!(entry_count(&fixture), 2, "a refused check creates no file");
 }
 
@@ -146,11 +153,14 @@ fn a_report_write_failure_names_its_code_and_leaves_the_release_alone() {
         "the run prints its result before the report write fails"
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let document: serde_json::Value =
-        serde_json::from_str(stdout.trim()).expect("the result is one JSON object");
+    let document: serde_json::Value = serde_json::from_str(stdout.trim()).expect("the result is one JSON object");
     assert_eq!(document["schemaVersion"], 1, "{stdout}");
     assert!(!report.exists(), "the failed write creates no report");
     assert_eq!(commit_count(&fixture), 1, "a dry run leaves the git history alone");
     assert!(fixture.read("package.json").contains("\"version\": \"1.2.3\""));
-    assert_eq!(fixture.read("CHANGELOG.md"), changelog_before, "a dry run leaves the changelog alone");
+    assert_eq!(
+        fixture.read("CHANGELOG.md"),
+        changelog_before,
+        "a dry run leaves the changelog alone"
+    );
 }

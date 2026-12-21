@@ -155,10 +155,7 @@ fn a_pyproject_manifest_reads_and_writes_the_version_through_the_binary() {
     assert!(git_available());
     let guard = FixtureGuard::new("manifest-kind-pyproject");
     let fixture = guard.fixture();
-    fixture.write(
-        "pyproject.toml",
-        "[project]\nname = \"demo\"\nversion = \"1.2.3\"\n",
-    );
+    fixture.write("pyproject.toml", "[project]\nname = \"demo\"\nversion = \"1.2.3\"\n");
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
     fixture.write(
         "cutver.toml",
@@ -191,10 +188,7 @@ fn a_template_manifest_renders_the_release_into_its_sink_through_the_binary() {
     let guard = FixtureGuard::new("manifest-kind-template");
     let fixture = guard.fixture();
     fixture.write("Cargo.toml", CARGO_TOML);
-    fixture.write(
-        "src/version.ts.jinja",
-        "export const VERSION = \"{{ version }}\";\n",
-    );
+    fixture.write("src/version.ts.jinja", "export const VERSION = \"{{ version }}\";\n");
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
     fixture.write(
         "cutver.toml",

@@ -11,8 +11,8 @@ breakable atoms is derived from source and enforced by `tests/rule_suite_contrac
 
 ## Tasks
 
-- T1 | S1-S3 | inline | feature document, Engram mirror, visible todo | commit pended
-- T2 | S2-S3 | inline | `rules/README.md`, `rules/machine-contract.toml`, `tests/rule_suite_contract.rs` | commit pended
+- T1 | S1-S3 | inline | feature document, Engram mirror, visible todo | 45b0b0e
+- T2 | S2-S3 | inline | `rules/README.md` (45b0b0e), `rules/machine-contract.toml` + `tests/rule_suite_contract.rs` | ebaae04
 
 ## Log
 
@@ -31,3 +31,4 @@ breakable atoms is derived from source and enforced by `tests/rule_suite_contrac
 - L5 (parent scope note): slice 1 declares every derived atom; the six failure codes no test pins today
   (doctor, changelog_check, external, open, plugin, report) enter as `target` rules so the debt is named, and
   promoting them to `enforced` is the next feature slice, not this one.
+- L6 (evidence, parent): `cargo test --test rule_suite_contract` 4 passed; RED observed when the `failure-code:report` coverage was removed (the contract failed naming that atom); `source_line_budget`, `ci_workflow_contract` and `freeze_scope_list` all green.

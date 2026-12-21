@@ -190,12 +190,147 @@ fn the_derivations_only_see_the_published_atoms() {
     assert!(failure_codes.contains("failure-code:report"));
 
     assert_eq!(schema_version_atom(), "schema-version:1");
+
+    let kinds = manifest_kind_atoms();
+    let expected: BTreeSet<String> = ["json", "cargo-package", "gradle", "regex", "pyproject", "plugin", "template"]
+        .into_iter()
+        .map(|kind| format!("manifest-kind:{kind}"))
+        .collect();
+    assert_eq!(kinds, expected, "ManifestKind variants changed shape");
+
+    let config = config_atoms();
+    let tables: BTreeSet<&String> = config.iter().filter(|atom| atom.starts_with("config-table:")).collect();
+    assert_eq!(tables.len(), 12, "ROOT_KEYS changed shape: {tables:?}");
+    assert!(config.contains("config-key:git.tag_prefix"));
+    assert!(config.contains("config-key:permissions.filesystem"));
+}
+
+/// Every `*_KEYS` slice in keys.rs, with its key strings, in declaration order.
+fn key_constants() -> Vec<(String, Vec<String>)> {
+    let text = fs::read_to_string(root().join("crates/cutver-core/src/config/validation/keys.rs"))
+        .expect("keys.rs must be readable");
+    let mut constants: Vec<(String, Vec<String>)> = Vec::new();
+    let mut current: Option<(String, Vec<String>)> = None;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        if let Some(open) = trimmed.find("_KEYS: &[&str]") {
+            let prefix = trimmed[..open].rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_').next().unwrap_or("");
+            current = Some((format!("{prefix}_KEYS"), Vec::new()));
+        }
+        let Some((_, keys)) = current.as_mut() else { continue };
+        if let Some(eq) = trimmed.find("= &[") {
+            keys.extend(quoted_strings(&trimmed[eq..]));
+        } else if trimmed.contains("_KEYS: &[&str]") {
+            keys.extend(quoted_strings(trimmed));
+        } else {
+            keys.extend(quoted_strings(trimmed));
+        }
+        if trimmed.ends_with("];") {
+            constants.push(current.take().expect("a constant was open"));
+        }
+    }
+    constants
+}
+
+fn quoted_strings(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '"' {
+            continue;
+        }
+        let mut value = String::new();
+        for next in chars.by_ref() {
+            if next == '"' {
+                break;
+            }
+            value.push(next);
+        }
+        found.push(value);
+    }
+    found
+}
+
+/// The catalog atom prefix each closed key set belongs to.
+fn table_of(const_name: &str) -> Option<&'static str> {
+    match const_name {
+        "VERSION_KEYS" => Some("version"),
+        "MANIFEST_KEYS" => Some("manifest"),
+        "CHANGELOG_KEYS" => Some("changelog"),
+        "GIT_KEYS" => Some("git"),
+        "RELEASE_NOTES_KEYS" => Some("release_notes"),
+        "HOOKS_KEYS" => Some("hooks"),
+        "PUBLISH_KEYS" => Some("publish"),
+        "ARTIFACT_KEYS" => Some("artifact"),
+        "GATES_KEYS" => Some("gates"),
+        "NEEDS_KEYS" => Some("needs"),
+        "PLUGIN_KEYS" => Some("plugins"),
+        "PERMISSIONS_KEYS" => Some("permissions"),
+        _ => None,
+    }
+}
+
+fn config_atoms() -> BTreeSet<String> {
+    let mut atoms = BTreeSet::new();
+    for (name, keys) in key_constants() {
+        if name == "ROOT_KEYS" {
+            for key in keys {
+                atoms.insert(format!("config-table:{key}"));
+            }
+            continue;
+        }
+        let table = table_of(&name).unwrap_or_else(|| {
+            panic!("keys.rs declares {name}, which has no table mapping in tests/rule_suite_contract.rs")
+        });
+        for key in keys {
+            atoms.insert(format!("config-key:{table}.{key}"));
+        }
+    }
+    atoms
+}
+
+fn manifest_kind_atoms() -> BTreeSet<String> {
+    let text = fs::read_to_string(root().join("crates/cutver-core/src/config/types.rs"))
+        .expect("config/types.rs must be readable");
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines
+        .iter()
+        .position(|line| line.contains("enum ManifestKind {"))
+        .expect("the ManifestKind enum is where the published kind strings live");
+    let mut atoms = BTreeSet::new();
+    for line in &lines[start + 1..] {
+        if *line == "}" {
+            break;
+        }
+        let Some(rest) = line.strip_prefix("    ") else { continue };
+        if rest.is_empty() || rest.starts_with(' ') || rest.starts_with('#') {
+            continue;
+        }
+        let variant: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        if !variant.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+            continue;
+        }
+        let mut kebab = String::new();
+        for (index, c) in variant.chars().enumerate() {
+            if c.is_ascii_uppercase() && index > 0 {
+                kebab.push('-');
+            }
+            kebab.push(c.to_ascii_lowercase());
+        }
+        atoms.insert(format!("manifest-kind:{kebab}"));
+    }
+    atoms
 }
 
 fn derived_atoms() -> BTreeSet<String> {
     let mut atoms = exit_code_atoms();
     atoms.extend(failure_code_atoms());
     atoms.insert(schema_version_atom());
+    atoms.extend(config_atoms());
+    atoms.extend(manifest_kind_atoms());
     atoms
 }
 

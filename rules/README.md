@@ -43,6 +43,9 @@ atoms from their single source of truth and fails when a derived atom has no rul
 | `exit-code:<n>` | the Exit Codes table in `docs/reference/cli.md` |
 | `failure-code:<string>` | `FailureCode::as_str` in `src/cli/machine.rs` |
 | `schema-version:<n>` | `SCHEMA_VERSION` in `crates/cutver-core/src/contract.rs` |
+| `config-table:<name>` | `ROOT_KEYS` in `crates/cutver-core/src/config/validation/keys.rs` |
+| `config-key:<table>.<key>` | each `*_KEYS` slice in the same file |
+| `manifest-kind:<kind>` | `ManifestKind` in `crates/cutver-core/src/config/types.rs` |
 
 A new failure code, exit code or schema version therefore fails the build until a rule names it. Coverage
 proves a rule exists; `level = "enforced"` proves a test pins it, and the gap between the two is the

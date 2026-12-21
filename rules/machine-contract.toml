@@ -1,0 +1,187 @@
+# A0 atoms of the machine contract: exit codes, failure codes, schemaVersion and the failure envelope.
+# Every atom derived from source is covered here; see rules/README.md for the schema and the derivation.
+domain = "machine-contract"
+
+[[rule]]
+id = "contract.exit-code.success-is-zero"
+layer = "A0"
+kind = "contract"
+level = "enforced"
+statement = "A command that completes its work exits 0 and reports its outcome on stdout."
+surface = "all commands"
+covers = ["exit-code:0"]
+evidence = "tests/e2e_doctor.rs::doctor_with_check_changelog_cli_succeeds_when_consistent"
+
+[[rule]]
+id = "contract.exit-code.failure-is-one"
+layer = "A0"
+kind = "contract"
+level = "enforced"
+statement = "A failure exits 1, prints its diagnosis on stderr and leaves stdout empty."
+surface = "all commands"
+covers = ["exit-code:1"]
+evidence = "tests/machine_error_contract.rs::a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged"
+
+[[rule]]
+id = "contract.exit-code.drift-is-two"
+layer = "A0"
+kind = "contract"
+level = "enforced"
+statement = "doctor exits 2 when manifests drift or tags disagree with the changelog, and carries that drift as data under --json."
+surface = "cutver doctor"
+covers = ["exit-code:2"]
+evidence = "tests/e2e_doctor.rs::doctor_json_reports_drift_as_data_and_keeps_the_exit_code"
+
+[[rule]]
+id = "contract.schema-version.is-one-and-first"
+layer = "A0"
+kind = "contract"
+level = "enforced"
+statement = "Every JSON surface prints schemaVersion as the first key of its object and its value is 1."
+surface = "--json and --report surfaces"
+covers = ["schema-version:1"]
+evidence = "tests/machine_error_contract.rs::a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged"
+
+[[rule]]
+id = "contract.schema-version.key-set-is-additive"
+layer = "A0"
+kind = "compatibility"
+level = "enforced"
+statement = "A key already published in schemaVersion 1 never disappears, is renamed or changes type; a new key is not a new version."
+surface = "every --json surface"
+covers = []
+evidence = "tests/schema_compat.rs::plan_keeps_every_documented_key_in_schema_version_one"
+
+[[rule]]
+id = "contract.failure-envelope.shape"
+layer = "A0"
+kind = "contract"
+level = "enforced"
+statement = "A machine failure is one compact JSON line on stderr carrying schemaVersion first, then error with code, exitCode and message in that order."
+surface = "--json and --report failures"
+covers = []
+evidence = "tests/machine_error_contract.rs::a_machine_failure_is_one_json_object_on_stderr_with_the_exit_code_unchanged"
+
+[[rule]]
+id = "contract.failure-code.attest"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused attestation fails with error.code attest and writes nothing."
+surface = "cutver gate attest"
+covers = ["failure-code:attest"]
+evidence = "tests/attest_init_json.rs::a_refused_attestation_prints_one_envelope_with_its_class_and_writes_nothing"
+
+[[rule]]
+id = "contract.failure-code.init"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused config init fails with error.code init and writes nothing."
+surface = "cutver config init"
+covers = ["failure-code:init"]
+evidence = "tests/attest_init_json.rs::a_refused_init_prints_one_envelope_with_its_class_and_writes_nothing"
+
+[[rule]]
+id = "contract.failure-code.config"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A configuration that cannot be loaded fails with error.code config."
+surface = "cutver.toml loading on every command"
+covers = ["failure-code:config"]
+evidence = "tests/machine_error_contract.rs::a_configuration_error_names_itself_in_the_envelope"
+
+[[rule]]
+id = "contract.failure-code.plan"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A plan that cannot be produced fails with error.code plan."
+surface = "cutver release plan"
+covers = ["failure-code:plan"]
+evidence = "tests/e2e_plan.rs::a_plan_that_cannot_render_its_entry_fails_closed"
+
+[[rule]]
+id = "contract.failure-code.changelog"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A changelog failure keeps error.code changelog."
+surface = "cutver changelog commands"
+covers = ["failure-code:changelog"]
+evidence = "tests/machine_error_contract.rs::a_changelog_failure_keeps_its_own_code"
+
+[[rule]]
+id = "contract.failure-code.publish"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused publish prints the envelope on stderr with error.code publish and leaves stdout empty."
+surface = "cutver release publish"
+covers = ["failure-code:publish"]
+evidence = "tests/publish_json.rs::a_refused_publish_prints_the_envelope_on_stderr_and_leaves_stdout_empty"
+
+[[rule]]
+id = "contract.failure-code.bump"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused bump fails closed with error.code bump in both the human and the JSON channel."
+surface = "cutver release bump"
+covers = ["failure-code:bump"]
+evidence = "tests/release_bump_no_push.rs::no_push_without_defer_publish_fails_closed_in_human_and_json_modes"
+
+[[rule]]
+id = "contract.failure-code.doctor"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A doctor check that cannot run fails with error.code doctor."
+surface = "cutver doctor"
+covers = ["failure-code:doctor"]
+
+[[rule]]
+id = "contract.failure-code.changelog-check"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A changelog check that cannot complete fails with error.code changelog_check."
+surface = "cutver doctor --check-changelog"
+covers = ["failure-code:changelog_check"]
+
+[[rule]]
+id = "contract.failure-code.external"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A delegated cutver-<name> external command that fails reports error.code external."
+surface = "cutver <external>"
+covers = ["failure-code:external"]
+
+[[rule]]
+id = "contract.failure-code.open"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A repo open that cannot resolve its target fails with error.code open."
+surface = "cutver repo open"
+covers = ["failure-code:open"]
+
+[[rule]]
+id = "contract.failure-code.plugin"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A plugin operation that fails reports error.code plugin."
+surface = "cutver plugin"
+covers = ["failure-code:plugin"]
+
+[[rule]]
+id = "contract.failure-code.report"
+layer = "A0"
+kind = "rejection"
+level = "target"
+statement = "A --report write that fails reports error.code report."
+surface = "cutver release bump --report"
+covers = ["failure-code:report"]

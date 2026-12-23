@@ -175,13 +175,22 @@ pub fn annotate_warning(message: &str) {
 
 /// Everything the channel carries for a finished `bump`: the outputs, then the summary.
 pub fn on_bump_success(finished: &Summary) {
+    emit_release_summary("cutver release bump", finished);
+}
+
+/// Everything the channel carries for a finished `promote`: the outputs, then the summary.
+pub fn on_promote_success(finished: &Summary) {
+    emit_release_summary("cutver release promote", finished);
+}
+
+fn emit_release_summary(heading: &str, finished: &Summary) {
     let channel = channel();
     if !channel.detected() {
         return;
     }
     let fields = fields::bump(finished);
     channel.append_outputs(&fields);
-    channel.append_summary(&summary::render("cutver release bump", &fields));
+    channel.append_summary(&summary::render(heading, &fields));
 }
 
 /// Everything the channel carries for a computed `plan`: the outputs, then the summary.

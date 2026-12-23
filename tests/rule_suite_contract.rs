@@ -218,10 +218,11 @@ fn the_derivations_only_see_the_published_atoms() {
     let failure_codes = failure_code_atoms();
     assert_eq!(
         failure_codes.len(),
-        13,
+        14,
         "a new or removed FailureCode needs its rule in rules/machine-contract.toml: {failure_codes:?}"
     );
     assert!(failure_codes.contains("failure-code:config"));
+    assert!(failure_codes.contains("failure-code:promote"));
     assert!(failure_codes.contains("failure-code:report"));
 
     assert_eq!(schema_version_atom(), "schema-version:1");

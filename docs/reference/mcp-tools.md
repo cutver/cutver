@@ -32,6 +32,7 @@ read-only plan, and require explicit human approval via `elicitation/create` bef
 | Tool | Required args | Optional args | Plan presented in elicitation | Destructive / Open-world |
 | :--- | :--- | :--- | :--- | :--- |
 | `release_bump` | `root` | `level`, `channel`, `defer_publish`, `no_push`, `first_release`, `skip_preflight`, `dry_run` | `cutver release plan --json` (carries rendered changelog `notes`) + options | `true` / `true` |
+| `release_promote` | `root` | `channel`, `defer_publish`, `no_push`, `skip_preflight`, `dry_run` | `cutver release plan --channel <ch> --json` (refuses already-stable versions before elicitation) | `true` / `true` |
 | `release_publish` | `root`, `tag` | `commit`, `notes_file`, `require_gate`, `resume`, `dry_run` | `cutver release publish --dry-run --json` (`notes_file: "-"` is refused before elicitation) | `true` / `true` |
 | `config_init` | `root` | `update`, `force`, `no_template`, `dry_run` | `cutver config init --dry-run --json` | `false` / `false` |
 | `gate_attest` | `root`, `gate`, `commit`, `conclusion` | `run` | Structured JSON attestation summary | `false` / `false` |

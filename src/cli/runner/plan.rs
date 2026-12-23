@@ -33,14 +33,7 @@ pub(crate) fn run_plan(
 ) -> i32 {
     let level: BumpLevel = level.into();
     let release_date = super::release_date();
-    match read_only(
-        config,
-        level,
-        skip_preflight,
-        first_release,
-        channel.map(Into::into),
-        &release_date,
-    ) {
+    match read_only(config, level, skip_preflight, first_release, channel, &release_date) {
         Ok(plan) => {
             if !json {
                 crate::cli::tree::print_plan(&plan);

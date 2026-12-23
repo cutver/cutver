@@ -706,3 +706,84 @@ fn release_bump_no_push_creates_local_deferred_commit_and_refuses_without_defer_
     assert_eq!(repo.git(&["tag", "--list", "v1.3.0"]), "");
     assert_eq!(repo.git_in(&repo.remote, &["tag", "--list", "v1.3.0"]), "");
 }
+
+#[test]
+fn release_promote_fails_on_stable_and_promotes_custom_canary_channel() {
+    let repo = TempRepo::new("promote-channel");
+    repo.init_cutver_repo();
+
+    let mut mcp = McpHarness::spawn();
+    mcp.initialize(true);
+
+    // 1. Calling `release_promote` on a stable version (`1.2.3`) fails closed BEFORE
+    // elicitation with the CLI's typed `promote` error code.
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 100,
+        "method": "tools/call",
+        "params": {
+            "name": "release_promote",
+            "arguments": { "root": repo.root_str() }
+        }
+    }));
+    let refused = mcp.recv();
+    assert_eq!(refused["id"], 100, "must fail before elicitation/create: {refused}");
+    assert_eq!(refused["result"]["isError"], true, "must report tool error: {refused}");
+    assert_eq!(
+        refused["result"]["structuredContent"]["error"]["code"], "promote",
+        "expected CLI promote refusal: {refused}"
+    );
+
+    // 2. Cutting a custom `canary` prerelease via `release_bump` succeeds on approval.
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 101,
+        "method": "tools/call",
+        "params": {
+            "name": "release_bump",
+            "arguments": { "root": repo.root_str(), "level": "minor", "channel": "canary" }
+        }
+    }));
+    let elicit = mcp.recv();
+    assert_eq!(elicit["method"], "elicitation/create", "expected elicitation: {elicit}");
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": elicit["id"],
+        "result": { "action": "accept", "content": { "approved": true } }
+    }));
+    let bump_resp = mcp.recv();
+    assert_eq!(bump_resp["id"], 101);
+    assert_eq!(
+        bump_resp["result"]["isError"], false,
+        "release_bump canary: {bump_resp}"
+    );
+    assert_eq!(
+        bump_resp["result"]["structuredContent"]["data"]["version"],
+        "1.3.0-canary.1"
+    );
+
+    // 3. Promoting `1.3.0-canary.1` to default `stable` via `release_promote` advances to `1.3.0`.
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 102,
+        "method": "tools/call",
+        "params": {
+            "name": "release_promote",
+            "arguments": { "root": repo.root_str() }
+        }
+    }));
+    let elicit = mcp.recv();
+    assert_eq!(elicit["method"], "elicitation/create", "expected elicitation: {elicit}");
+    mcp.send(&json!({
+        "jsonrpc": "2.0",
+        "id": elicit["id"],
+        "result": { "action": "accept", "content": { "approved": true } }
+    }));
+    let promote_resp = mcp.recv();
+    assert_eq!(promote_resp["id"], 102);
+    assert_eq!(
+        promote_resp["result"]["isError"], false,
+        "release_promote: {promote_resp}"
+    );
+    assert_eq!(promote_resp["result"]["structuredContent"]["data"]["version"], "1.3.0");
+}

@@ -35,7 +35,9 @@ pub fn wants_machine(command: &Commands) -> bool {
         // Each family answers for itself, one verb at a time: 2.0.0 moved the verbs and nothing about the
         // question "did this invocation ask for machine output".
         Commands::Release { command } => match command {
-            ReleaseCommands::Bump { json, report, .. } => *json || report.is_some(),
+            ReleaseCommands::Bump { json, report, .. } | ReleaseCommands::Promote { json, report, .. } => {
+                *json || report.is_some()
+            }
             ReleaseCommands::Plan { json, .. } => *json,
             ReleaseCommands::Publish { json, .. } => *json,
         },
@@ -74,7 +76,7 @@ pub fn wants_machine(command: &Commands) -> bool {
 pub fn wants_json_stdout(command: &Commands) -> bool {
     match command {
         Commands::Release { command } => match command {
-            ReleaseCommands::Bump { json, .. } => *json,
+            ReleaseCommands::Bump { json, .. } | ReleaseCommands::Promote { json, .. } => *json,
             ReleaseCommands::Plan { json, .. } => *json,
             ReleaseCommands::Publish { json, .. } => *json,
         },
@@ -109,6 +111,7 @@ pub enum FailureCode {
     Open,
     Plan,
     Plugin,
+    Promote,
     Publish,
     Report,
 }
@@ -128,6 +131,7 @@ impl FailureCode {
             Self::Open => "open",
             Self::Plan => "plan",
             Self::Plugin => "plugin",
+            Self::Promote => "promote",
             Self::Publish => "publish",
             Self::Report => "report",
         }
@@ -267,6 +271,7 @@ mod tests {
             (FailureCode::Open, "open"),
             (FailureCode::Plan, "plan"),
             (FailureCode::Plugin, "plugin"),
+            (FailureCode::Promote, "promote"),
             (FailureCode::Publish, "publish"),
             (FailureCode::Report, "report"),
         ];
@@ -290,6 +295,7 @@ mod tests {
             FailureCode::Open,
             FailureCode::Plan,
             FailureCode::Plugin,
+            FailureCode::Promote,
             FailureCode::Publish,
             FailureCode::Report,
         ] {
@@ -302,6 +308,8 @@ mod tests {
         for argv in [
             &["release", "bump", "--json"][..],
             &["release", "bump", "--report", "release.json"],
+            &["release", "promote", "--json"],
+            &["release", "promote", "--report", "release.json"],
             &["release", "plan", "--json"],
             &["release", "publish", "--tag", "v1.3.0", "--json"],
             &[
@@ -358,6 +366,13 @@ mod tests {
         ])));
         assert!(wants_json_stdout(&commands(&[
             "release", "publish", "--tag", "v1.3.0", "--json"
+        ])));
+        assert!(wants_json_stdout(&commands(&["release", "promote", "--json"])));
+        assert!(!wants_json_stdout(&commands(&[
+            "release",
+            "promote",
+            "--report",
+            "release.json"
         ])));
         assert!(!wants_json_stdout(&commands(&[
             "release",

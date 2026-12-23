@@ -161,7 +161,8 @@ pub fn read_only(
         level,
         skip_preflight,
         first_release,
-        channel,
+        channel: channel.as_ref(),
+        promote_only: false,
         // A plan describes the whole release, so it reports the needs of every phase it covers.
         defer_publish: false,
         mode: PlanMode::Preview,
@@ -238,15 +239,8 @@ impl ReleasePlan {
             Some(Arc::new(PluginManager::from_config(&config.plugins, &config.root_dir)?))
         };
         let (source_entry, _editor, current) = current_source(config, plugin_manager.as_ref())?;
-        let (next, prev_tag, auto_commits, rationale) = resolve_next_version(
-            config,
-            repo,
-            &current,
-            request.level,
-            request.first_release,
-            request.channel,
-            plugin_manager.as_ref(),
-        )?;
+        let (next, prev_tag, auto_commits, rationale) =
+            resolve_next_version(config, repo, &current, request, plugin_manager.as_ref())?;
         // #326 D1a: the request can settle on the version the workspace already carries. Stage 2
         // computes a release scope, manifest changes and a changelog entry, and a no-op has none of
         // them — so it settles here, with every one of those empty, instead of being computed and

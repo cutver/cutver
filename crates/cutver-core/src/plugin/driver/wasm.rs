@@ -158,7 +158,7 @@ pub fn verify_sha256(name: &PluginName, bytes: &[u8], expected_hash: Option<&str
 
     let mut hasher = Sha256::new();
     hasher.update(bytes);
-    let actual_hex = format!("{:x}", hasher.finalize());
+    let actual_hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
 
     let normalized_expected = expected.strip_prefix("sha256:").unwrap_or(expected);
 

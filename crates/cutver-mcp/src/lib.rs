@@ -15,7 +15,7 @@
 //! - `ping`
 //! - `tools/list` and concurrent `tools/call` dispatch for all 9 read-only tools (`release_plan`,
 //!   `doctor`, `changelog_latest`, `changelog_show`, `gate_list`, `plugin_list`, `plugin_info`,
-//!   `plugin_search`, `repo_url`) and all 10 mutating tools (`release_bump`, `release_publish`,
+//!   `plugin_search`, `repo_url`) and all 11 mutating tools (`release_bump`, `release_promote`, `release_publish`,
 //!   `config_init`, `gate_attest`, `gate_add`, `gate_remove`, `plugin_add`, `plugin_update`,
 //!   `plugin_remove`, `plugin_restore`)
 //! - Per-root non-blocking mutation locking (`S6`): distinct canonical roots run in parallel while

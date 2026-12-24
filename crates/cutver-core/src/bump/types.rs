@@ -6,6 +6,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("{0}")]
+    Promotion(#[from] Box<crate::semver_bump::PromotionError>),
     #[error("git guard failed: {0}")]
     Git(#[from] crate::git::Error),
     #[error("failed to read '{path}': {source}")]
@@ -302,21 +304,13 @@ pub enum Error {
     PlanNotes { path: String, tag: String, reason: String },
 }
 
-/// One unmet `[needs.<phase>]` declaration, as the refusal prints it (#326 gap 8).
-///
-/// Boxed inside [`Error::NeedUnmet`] for the same 128-byte budget `Tag` is boxed for: six strings in the
-/// variant itself put the enum at 144 bytes, which the budget test refuses.
+/// One unmet `[needs.<phase>]` declaration (#326 gap 8), boxed inside [`Error::NeedUnmet`].
 #[derive(Debug)]
 pub struct UnmetNeed {
-    /// The phase the need was declared for: `bump`, `push` or `publish`.
     pub phase: String,
-    /// `env` or `path`.
     pub kind: String,
-    /// The spelling the document wrote, never a resolved path.
     pub name: String,
-    /// Why this host does not meet it, in the kind's own terms.
     pub detail: String,
-    /// The `Where:` clause: what had not happened yet, and the `Fix:` remedy and what it left undone.
     pub site: String,
     pub fix: String,
 }
@@ -333,8 +327,11 @@ impl UnmetNeed {
     }
 }
 
-/// A glob that could not be resolved is a release failure with the closing phase's own context: the
-/// error states what was not written, instead of leaking a bare path error.
+impl From<crate::semver_bump::PromotionError> for Error {
+    fn from(error: crate::semver_bump::PromotionError) -> Self {
+        Self::Promotion(Box::new(error))
+    }
+}
 impl From<GlobError> for Error {
     fn from(error: GlobError) -> Self {
         match error {
@@ -357,7 +354,6 @@ pub struct Drift {
     pub expected: String,
     pub actual: String,
 }
-
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct ChangelogDrift {
     pub missing_in_changelog: Vec<String>,

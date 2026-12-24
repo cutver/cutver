@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::args::root_prop;
 
-/// Returns the 10 mutating tool definitions advertised by `tools/list`.
+/// Returns the 11 mutating tool definitions advertised by `tools/list`.
 pub fn mutating_tool_defs() -> Vec<Value> {
     vec![
         mutating_def(
@@ -20,10 +20,37 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                 "properties": {
                     "root": root_prop(),
                     "level": { "type": "string", "enum": ["auto", "patch", "minor", "major"] },
-                    "channel": { "type": "string", "enum": ["alpha", "beta", "rc", "stable"] },
+                    "channel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target channel (alpha, beta, rc, stable, or any valid lowercase SemVer prerelease identifier such as dev, canary, preview)."
+                    },
                     "defer_publish": { "type": "boolean" },
                     "no_push": { "type": "boolean" },
                     "first_release": { "type": "boolean" },
+                    "skip_preflight": { "type": "array", "items": { "type": "string" } },
+                    "dry_run": { "type": "boolean" }
+                }
+            }),
+            true,
+            true,
+        ),
+        mutating_def(
+            "release_promote",
+            "Promote an existing prerelease forward along a channel (defaults to `stable`). Fails closed if already stable or if the target would downgrade SemVer 2.0 precedence. Requires human approval via `elicitation/create`.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "channel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target channel (defaults to stable; accepts any valid lowercase SemVer prerelease identifier such as alpha, beta, rc, dev, canary, preview)."
+                    },
+                    "defer_publish": { "type": "boolean" },
+                    "no_push": { "type": "boolean" },
                     "skip_preflight": { "type": "array", "items": { "type": "string" } },
                     "dry_run": { "type": "boolean" }
                 }

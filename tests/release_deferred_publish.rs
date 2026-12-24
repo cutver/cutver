@@ -2036,8 +2036,16 @@ fn publish_does_not_move_the_floating_major_tag_for_a_prerelease() {
     // property is that the closing phase does not create one either.
     let remote_before = remote_refs(&remote.dir);
 
-    run_deferred_publish(&cfg, Bump::Minor, false, &[], false, Some(Channel::Alpha), RELEASE_DATE)
-        .expect("the prepare phase succeeds");
+    run_deferred_publish(
+        &cfg,
+        Bump::Minor,
+        false,
+        &[],
+        false,
+        Some(Channel::alpha()),
+        RELEASE_DATE,
+    )
+    .expect("the prepare phase succeeds");
     let head = rev(&fixture.dir, "HEAD");
 
     let summary =
@@ -2097,8 +2105,16 @@ fn publish_names_the_floating_major_tag_it_deliberately_did_not_move() {
     let (guard, remote, cfg) = prepared_repo("deferred-publish-prerelease-floating-line");
     let fixture = guard.fixture();
     let floating_before = rev(&fixture.dir, "v1^{commit}");
-    run_deferred_publish(&cfg, Bump::Minor, false, &[], false, Some(Channel::Alpha), RELEASE_DATE)
-        .expect("the prepare phase succeeds");
+    run_deferred_publish(
+        &cfg,
+        Bump::Minor,
+        false,
+        &[],
+        false,
+        Some(Channel::alpha()),
+        RELEASE_DATE,
+    )
+    .expect("the prepare phase succeeds");
     let head = rev(&fixture.dir, "HEAD");
 
     let out = publish_cli(fixture, &["--tag", "v1.3.0-alpha.1", "--commit", &head]);

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use semver::Version;
 
 use crate::bump::Error;
+use crate::bump::plan::request::ComputeRequest;
 use crate::bump::types::BumpLevel;
 use crate::config::Config;
 use crate::conventional;
@@ -84,10 +85,10 @@ pub(super) fn floating_tag(config: &Config, next: &Version, no_op: bool) -> Floa
 /// The version the run cuts: the level (or the plugin) decides the base, and a channel the caller
 /// named decides what the workspace is on top of it (#326 S1, D1). A caller that named no channel
 /// keeps the version the level and the manifests already decided.
-fn on_channel(current: &Version, level_version: Version, channel: Option<Channel>) -> Version {
+fn on_channel(current: &Version, level_version: Version, channel: Option<&Channel>) -> Result<Version, Error> {
     match channel {
-        Some(channel) => semver_bump::next_on_channel(current, &level_version, channel),
-        None => level_version,
+        Some(channel) => Ok(semver_bump::next_on_channel(current, &level_version, channel)?),
+        None => Ok(level_version),
     }
 }
 
@@ -114,11 +115,21 @@ pub(super) fn resolve_next_version(
     config: &Config,
     repo: &std::path::Path,
     current: &Version,
-    bump_level: BumpLevel,
-    first_release: bool,
-    channel: Option<Channel>,
+    request: ComputeRequest<'_>,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<NextVersionResolution, Error> {
+    let bump_level = request.level;
+    let first_release = request.first_release;
+    let promote_only = request.promote_only;
+    let channel = request.channel;
+    if promote_only {
+        let target = channel.unwrap_or(&Channel::Stable);
+        let next = semver_bump::promote(current, target)?;
+        let previous_tag = git::latest_tag(repo, Some(&config.git.tag_prefix))?;
+        let commits = git::commits_since(repo, previous_tag.as_deref())?;
+        let (rationale, parsed) = conventional::parse_and_deduce_with_rationale(&commits);
+        return Ok((next, previous_tag, Some(parsed), Some(rationale)));
+    }
     if first_release {
         // A first release tags the version the manifests already declare, so a channel is applied to
         // that version and nothing is promoted: promotion is about a prerelease that already exists
@@ -187,7 +198,7 @@ pub(super) fn resolve_next_version(
             breaking_sample: Some(r),
         });
 
-        return Ok((on_channel(current, next, channel), previous_tag, None, rationale));
+        return Ok((on_channel(current, next, channel)?, previous_tag, None, rationale));
     }
 
     let mut auto_commits = None;
@@ -210,9 +221,9 @@ pub(super) fn resolve_next_version(
     // already a release asks for the release the workspace already is. Returning it unchanged is what
     // the caller reports as a no-op, instead of cutting a patch nobody asked for.
     let no_level_named = matches!(bump_level, BumpLevel::Auto);
-    if channel == Some(Channel::Stable) && no_level_named && current.pre.is_empty() {
+    if channel.is_some_and(Channel::is_stable) && no_level_named && current.pre.is_empty() {
         return Ok((current.clone(), previous_tag, auto_commits, rationale));
     }
-    let next = on_channel(current, semver_bump::bump(current, bump_semver), channel);
+    let next = on_channel(current, semver_bump::bump(current, bump_semver), channel)?;
     Ok((next, previous_tag, auto_commits, rationale))
 }

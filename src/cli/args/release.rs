@@ -18,8 +18,8 @@ pub enum ReleaseCommands {
         /// SemVer level to increment
         #[arg(value_enum, default_value = "auto")]
         level: BumpLevel,
-        /// Publish the version the level cuts on this channel: `alpha`, `beta` and `rc` append the channel and start its counter (`1.3.0` becomes `1.3.0-alpha.1`), and `stable` is the release itself. The bare word "channel" always means this ladder, never the CI output channel or the gate channel
-        #[arg(long, value_enum, value_name = "CHANNEL")]
+        /// Publish the version the level cuts on this channel: `stable` is the release itself, and any valid lowercase SemVer prerelease identifier (`alpha`, `beta`, `rc`, `dev`, `canary`, `preview`, ...) appends the channel and starts its counter (`1.3.0` becomes `1.3.0-alpha.1`). The bare word "channel" always means this ladder, never the CI output channel or the gate channel
+        #[arg(long, value_name = "CHANNEL")]
         channel: Option<Channel>,
         /// Simulate the release pipeline without modifying files or creating Git commits/tags
         #[arg(long)]
@@ -48,8 +48,8 @@ pub enum ReleaseCommands {
         /// SemVer level to increment
         #[arg(value_enum, default_value = "auto")]
         level: BumpLevel,
-        /// Report the version the run would cut on this channel: `alpha`, `beta` and `rc` append the channel and start its counter (`1.3.0` becomes `1.3.0-alpha.1`), and `stable` is the release itself. A plan computes it and writes nothing, exactly like a plan on the ladder without the flag
-        #[arg(long, value_enum, value_name = "CHANNEL")]
+        /// Report the version the run would cut on this channel: `stable` is the release itself, and any valid lowercase SemVer prerelease identifier (`alpha`, `beta`, `rc`, `dev`, `canary`, `preview`, ...) appends the channel and starts its counter (`1.3.0` becomes `1.3.0-alpha.1`). A plan computes it and writes nothing, exactly like a plan on the ladder without the flag
+        #[arg(long, value_name = "CHANNEL")]
         channel: Option<Channel>,
         /// Print the plan as one JSON object on stdout instead of the plan tree
         #[arg(long)]
@@ -60,6 +60,30 @@ pub enum ReleaseCommands {
         /// Plan the initial release, which tags the version the manifests already declare
         #[arg(long = "first-release", visible_alias = "fr")]
         first_release: bool,
+    },
+    /// Promote an existing prerelease forward to a target channel (defaults to `stable`). Fails closed if the current version is already stable or if the target would downgrade precedence in SemVer 2.0 order
+    Promote {
+        /// Target channel: `stable` (default) or any valid lowercase SemVer prerelease identifier (`alpha`, `beta`, `rc`, `dev`, `canary`, `preview`, ...)
+        #[arg(default_value = "stable", value_name = "CHANNEL")]
+        channel: Channel,
+        /// Simulate the promotion pipeline without modifying files or creating Git commits/tags
+        #[arg(long)]
+        dry_run: bool,
+        /// Skip named preflight verification steps (repeatable)
+        #[arg(long, value_name = "STEP")]
+        skip_preflight: Vec<String>,
+        /// Create the release commit and push the branch, then stop: the tag, its pushes, `[publish] commands` and the post-release plugins wait for `cutver release publish`
+        #[arg(long)]
+        defer_publish: bool,
+        /// Stop after creating the local release commit without pushing the branch (requires `--defer-publish`). Leaves `[publish] push` in `cutver.toml` unchanged so `cutver release publish` still pushes the tag once a Release PR merges
+        #[arg(long)]
+        no_push: bool,
+        /// Print the promotion result as a single JSON object on stdout instead of the plan tree. Child processes route their stdout to stderr so stdout carries only the JSON object; `--report` writes the same object to a file atomically
+        #[arg(long)]
+        json: bool,
+        /// Write the promotion result to this file as one JSON line, atomically, and nothing else
+        #[arg(long, value_name = "PATH")]
+        report: Option<PathBuf>,
     },
     /// Publish a release `release bump --defer-publish` prepared: create the tag, push it, move the floating major tag, and run `[publish] commands`
     Publish {

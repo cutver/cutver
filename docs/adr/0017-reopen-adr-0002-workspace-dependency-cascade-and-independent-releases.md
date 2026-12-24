@@ -35,32 +35,38 @@ Reopen option (a) of [ADR-0002](0002-shared-version-with-path-filtered-changelog
 three-phase core roadmap in `cutver-core`, strictly ordered **graph and cascade before tags**.
 Single-unit lockstep remains the default behavior so existing configurations stay byte-compatible.
 
-### Phase 1 — Workspace Dependency Graph & Deterministic Guards (read-only)
+### Phase 1 — Ecosystem-Agnostic Workspace Graph & Deterministic Guards (read-only)
 
-- Add a pure workspace model (starting with Cargo under `crates/cutver-core/src/workspace/`) that
-  expands `[workspace].members`, reads `[workspace.package].version` and `[workspace.dependencies]`,
-  and honors ADR-0013's `Lockstep` / `Independent` member modes.
-- Check internal `path` + `version` dependency consistency (publishable `normal`, `build`, and
-  `optional` deps must declare a matching `version` requirement against the target crate's own
-  resolved version; `dev-dependencies` may omit `version`).
-- Validate the internal dependency graph as a DAG: cycles across `Normal ∪ Build` edges fail as
-  drift (exit code `2`), while cycles involving `Dev` edges surface as non-blocking diagnostics
-  because Cargo permits them.
-- Verify `Cargo.lock` agreement in pure Rust (source-less `[[package]]` entries matching declared
-  member versions, supporting globs and `Independent` members), followed by `package-lock.json`
-  v2/v3. Keep `scripts/lock-agreement.sh` as the pre-cargo CI bootstrap gate for this repository.
-- Optionally extend `manifest.v1` in a later ADR/revision so non-Cargo plugins can contribute
-  declared internal dependency edges to the same graph.
+- Define pure, ecosystem-agnostic domain models in `crates/cutver-core/src/workspace/`:
+  - `WorkspacePackage { id, manifest_path, version, versioning }`
+  - `InternalDependency { from, to, requirement, kind: Normal | Build | Dev, optional }`
+  - `LockfileEntry { package, version, local }`
+  The graph engine, DAG validator, consistency checker, and lockfile checker contain zero Cargo,
+  npm, Python, Go, or other language-specific logic.
+- Define one uniform adapter/plugin port from Phase 1 shared by both built-in `ManifestEditor`
+  adapters and `manifest.v1` plugins (`read_dependencies`, `write_dependency_requirement`,
+  `read_lockfile` as opt-in capabilities). Every ecosystem — Cargo, npm/pnpm/yarn, Python, Go,
+  Maven, Gradle, Helm, or a custom WASM/process plugin — feeds the exact same typed projection into
+  `cutver-core`.
+- Evaluate generic invariants strictly over that projection:
+  - Internal dependency version consistency (honoring `Lockstep` vs `Independent` member versions
+    from ADR-0013 and ecosystem-declared `Dev` optionality).
+  - DAG cycle validation: cycles across `Normal ∪ Build` edges fail as drift (exit code `2`), while
+    cycles involving `Dev` edges surface as non-blocking diagnostics.
+  - Deterministic lockfile agreement: local `LockfileEntry` values must match their declared
+    `WorkspacePackage` versions. Keep `scripts/lock-agreement.sh` strictly as this repository's
+    pre-cargo CI bootstrap gate.
 
-### Phase 2 — Atomic Internal Dependency Cascade
+### Phase 2 — Ecosystem-Agnostic Atomic Dependency Cascade
 
-- Given a target package version bump, traverse reverse dependents in the validated Phase 1 DAG and
-  compute surgical internal version-requirement updates in memory (preserving formatting, comments,
-  and line endings per Pillar II.1).
+- Given a target package version bump, `cutver-core` traverses reverse dependents on the validated
+  Phase 1 DAG, computes the required constraint updates purely in memory, and delegates surgical
+  file rewrites back through the same `ManifestEditor` / `manifest.v1` port (preserving formatting,
+  comments, and line endings per Pillar II.1).
 - Apply all member and dependent edits inside one RAII `MutationTransaction` (Pillar I.2) so any
   write, preflight, or hook failure rolls every touched file back byte-for-byte.
-- Do not introduce namespaced tags or `--package` releases until Phase 2 passes full end-to-end
-  tests across Cargo workspaces including `Independent` members and `dev-dependency` cycles.
+- Do not introduce namespaced tags or `--package` releases until Phase 2 passes end-to-end tests
+  across heterogeneous workspaces including `Independent` members and `Dev`-only cycles.
 
 ### Phase 3 — Independent Per-Package Release Units (`--package`)
 
@@ -85,6 +91,9 @@ Single-unit lockstep remains the default behavior so existing configurations sta
 
 ## Alternatives rejected
 
+- **Hardcoding a Cargo-only workspace graph in `cutver-core` and deferring other ecosystems** —
+  violates the engine's ecosystem-agnostic microkernel boundary (Pillar VII.1) and forces a rewrite
+  when npm, Python, Go, or custom `manifest.v1` workspaces adopt the same graph.
 - **Implementing `--package` and namespaced tags before the dependency graph and cascade** —
   explicitly violates ADR-0002's reopen condition and ships releases that leave internal dependents
   pointing at incompatible version constraints.

@@ -24,9 +24,9 @@ and defines a read-only `check.v1` capability for organization, team, and niche 
 
 | Guard kind | Owner | Reason |
 | :--- | :--- | :--- |
-| Cargo workspace `path` + `version` consistency | `cutver-core` | Uses parsed workspace manifests directly and shares version resolution with `bump` |
-| Workspace dependency DAG / cycle detection | `cutver-core` | Core safety invariant ahead of any future dependency cascade |
-| Deterministic lockfile sync (`Cargo.lock`, `package-lock.json`) | `cutver-core` | Pure-Rust parsing with zero subprocesses; feeds release safety directly |
+| Internal workspace dependency consistency | `cutver-core` | Evaluates generic dependency edges supplied by built-in adapters or `manifest.v1` plugins |
+| Workspace dependency DAG / cycle detection | `cutver-core` | Pure graph invariant over ecosystem-agnostic package edges ahead of any cascade |
+| Deterministic lockfile agreement | `cutver-core` | Compares declared package versions against lockfile projections supplied by adapters or plugins |
 | License, SBOM, commit-ticket, docs-link, or team-policy rules | `check.v1` plugin | Project-specific policy with independent evolution and zero core dependency cost |
 
 `scripts/lock-agreement.sh` remains the pre-cargo CI bootstrap gate for `cutver` itself because

@@ -15,19 +15,19 @@ cutver-pdk = { version = "0.2.0", path = "../cutver-pdk" }
 semver = { version = "1", features = ["serde"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
-toml = "0.9"
-toml_edit = "0.23"
+toml = "1"
+toml_edit = "0.25"
 serde_json = "1"
 regex = "1"
-minijinja = { version = "2", features = ["builtins"] }
+minijinja = { version = "3", features = ["builtins", "serde"] }
 rayon = "1"
-extism = { version = "1.30", optional = true }
+extism = { version = "1.42", optional = true }
 # ureq 3.x is the blocking HTTP client behind the plugin install surface. It is
 # optional and only reachable through the `plugins` feature (decision A/B). Both
-# `ureq 3.4.2` and `rustls` are already direct dependencies of `extism 1.30`, so
+# `ureq 3.6.0` and `rustls` are already direct dependencies of `extism 1.42`, so
 # enabling ureq's default (rustls) features adds NO new crates to Cargo.lock.
 ureq = { version = "3", optional = true }
-sha2 = { version = "0.10", optional = true }
+sha2 = { version = "0.11", optional = true }
 
 [features]
 default = []
@@ -44,6 +44,6 @@ tempfile = "3"
 # needs no nightly toolchain, which rustdoc JSON (`-Z unstable-options`) and `cargo public-api` would.
 # `toml` reads `[package] version`, because hand-parsing a manifest is how the lock gate first went
 # silently green (`tests/lock_agreement_gate.rs`).
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 quote = "1"
-toml = "0.9"
+toml = "1"

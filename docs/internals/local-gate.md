@@ -116,7 +116,7 @@ gap.
 ## What the gate does not cover
 
 It mirrors the parts of the workflow a local run can mirror, and says nothing about the rest:
-`cargo publish --dry-run`, the release and container workflows, the macOS runner's plugin cache
+`cargo publish --workspace --dry-run --locked`, the release and container workflows, the macOS runner's plugin cache
 resolution, and the documentation ceiling (which a test in the suite enforces, so `cargo test` catches
 it). Those stay CI's job. The gate's job is that CI never tells you something a local run could have.
 

@@ -214,6 +214,24 @@ fn every_collapsed_leg_is_wired_to_its_own_result() {
 }
 
 #[test]
+fn the_publish_dry_run_verifies_the_whole_workspace_without_skipping_builds() {
+    let ci = repo_text(CI);
+    let publish = job_lines(&ci, "publish-dry-run");
+    assert!(
+        has_line(&publish, "      - run: cargo publish --workspace --dry-run --locked"),
+        "`publish-dry-run` must run `      - run: cargo publish --workspace --dry-run --locked` so an \
+         engine surface bump verifies the packaged CLI against the workspace engine before publication (#501)"
+    );
+    assert!(
+        !publish
+            .iter()
+            .any(|line| !line.trim_start().starts_with('#') && line.contains("--no-verify")),
+        "`publish-dry-run` must not pass `--no-verify`: skipping verification replaces a real compile proof \
+         with a promise (#501)"
+    );
+}
+
+#[test]
 fn the_pr_trigger_produces_checks_for_every_pull_request() {
     let ci = repo_text(CI);
     let jobs_at = ci.find("\njobs:\n").expect("jobs section");

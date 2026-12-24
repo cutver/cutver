@@ -4,16 +4,23 @@
 //! ADR-0002; this module covers `[workspace] versioning`, `[[manifest]] glob`, and
 //! per-member `versioning` overrides inside one repository release configuration.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use thiserror::Error;
 
+use super::artifact::Artifact;
+use super::gates::Gates;
+use super::git::Git;
 use super::glob::{self, GlobError};
+use super::hooks::Hooks;
+use super::needs::Needs;
 use super::path::{ManifestPath, PackageName};
-use super::types::{Config, ConfigError, Manifest, ManifestKind};
+use super::publish::Publish;
+use super::release_notes::ReleaseNotes;
+use super::types::{Changelog, Config, ConfigError, Manifest, ManifestKind, VersionSection};
 
 /// How a manifest's version relates to the repository's primary version source.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -112,26 +119,66 @@ struct RawManifest {
     kind: ManifestKind,
 }
 
-/// Parses `cutver.toml` and expands any `[[manifest]] glob` entries against `root_dir`.
+#[derive(Debug, Deserialize)]
+struct RawConfig {
+    #[serde(default)]
+    version: VersionSection,
+    #[serde(default)]
+    workspace: Workspace,
+    #[serde(default)]
+    manifest: Vec<RawManifest>,
+    #[serde(default)]
+    artifact: Vec<Artifact>,
+    #[serde(default)]
+    gates: Gates,
+    #[serde(default)]
+    needs: Needs,
+    #[serde(default)]
+    changelog: Changelog,
+    #[serde(default)]
+    git: Git,
+    #[serde(default)]
+    release_notes: ReleaseNotes,
+    #[serde(default)]
+    hooks: Hooks,
+    #[serde(default)]
+    publish: Publish,
+    #[serde(default)]
+    plugins: HashMap<crate::plugin::PluginName, crate::plugin::PluginConfig>,
+}
+
+/// Parses `cutver.toml` directly so `toml::de::Error` preserves line/column spans,
+/// then expands any `[[manifest]] glob` entries against `root_dir`.
 ///
 /// Explicit `path` entries take precedence over matching globs so a member can carry
 /// `primary = true`, `package = "..."`, or a `versioning` override without colliding
 /// with a broad pattern. Two globs matching the same unclaimed path remain duplicates
 /// so [`super::validation::validate`] rejects them.
 pub(crate) fn parse_and_expand(text: &str, root_dir: &Path) -> Result<Config, ConfigError> {
-    let mut doc: toml::Table = toml::from_str(text)?;
-    let raw_entries: Vec<RawManifest> = match doc.remove("manifest") {
-        None => Vec::new(),
-        Some(value) => value.try_into()?,
-    };
-    let explicit_paths = collect_explicit_paths(&raw_entries, root_dir);
-    let mut manifests = Vec::with_capacity(raw_entries.len());
-    for entry in raw_entries {
+    let raw: RawConfig = toml::from_str(text)?;
+    let explicit_paths = collect_explicit_paths(&raw.manifest, root_dir);
+    let mut manifests = Vec::with_capacity(raw.manifest.len());
+    for entry in raw.manifest {
         expand_entry(entry, root_dir, &explicit_paths, &mut manifests)?;
     }
-    let mut config: Config = doc.try_into()?;
-    config.manifest = manifests;
-    Ok(config)
+    Ok(Config {
+        root_dir: PathBuf::new(),
+        version: raw.version,
+        workspace: raw.workspace,
+        manifest: manifests,
+        artifact: raw.artifact,
+        gates: raw.gates,
+        needs: raw.needs,
+        preflight: Vec::new(),
+        preflight_default_timeout: None,
+        deprecations: Vec::new(),
+        changelog: raw.changelog,
+        git: raw.git,
+        release_notes: raw.release_notes,
+        hooks: raw.hooks,
+        publish: raw.publish,
+        plugins: raw.plugins,
+    })
 }
 
 /// Validates workspace-level constraints after `current_source` has been deduced.

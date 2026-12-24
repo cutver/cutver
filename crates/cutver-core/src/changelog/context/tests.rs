@@ -966,11 +966,11 @@ fn test_template_rendering_with_project_and_project_name() {
     let mut env = minijinja::Environment::new();
     env.add_template("test", template).unwrap();
     let tmpl = env.get_template("test").unwrap();
-    let rendered = tmpl.render(&ctx).unwrap();
+    let rendered = tmpl.render(minijinja::value::Serde(&ctx)).unwrap();
     assert_eq!(rendered, "Project: my-repo, Alias: my-repo, Repo: my-repo");
 
     ctx.project_name = Some("custom-project".to_string());
-    let rendered = tmpl.render(&ctx).unwrap();
+    let rendered = tmpl.render(minijinja::value::Serde(&ctx)).unwrap();
     assert_eq!(
         rendered,
         "Project: custom-project, Alias: custom-project, Repo: my-repo"

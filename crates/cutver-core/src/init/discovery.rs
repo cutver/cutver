@@ -136,11 +136,7 @@ fn scan_dir(
         match name.as_ref() {
             "Cargo.toml" => {
                 hints.has_rust = true;
-                let is_virtual_workspace = match fs::read_to_string(entry.path()) {
-                    Ok(content) => content.contains("[workspace]") && !content.contains("[package]"),
-                    Err(_) => false,
-                };
-                if !is_virtual_workspace {
+                if should_discover_cargo_manifest(&entry.path()) {
                     manifests.push(DiscoveredManifest {
                         path: rel_str,
                         is_root,
@@ -217,6 +213,17 @@ fn scan_dir(
     }
 
     Ok(())
+}
+
+fn should_discover_cargo_manifest(path: &Path) -> bool {
+    let Ok(content) = fs::read_to_string(path) else {
+        return true;
+    };
+    use crate::manifest::cargo_toml::{CargoManifestRole, inspect_cargo_manifest};
+    match inspect_cargo_manifest(&content) {
+        Ok(CargoManifestRole::Versioned) | Err(_) => true,
+        Ok(CargoManifestRole::WorkspaceInherited | CargoManifestRole::Unversioned) => false,
+    }
 }
 
 fn manifest_rank(m: &DiscoveredManifest) -> (u8, usize, u8, &str) {

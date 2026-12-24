@@ -359,12 +359,14 @@ mod tests {
                     path: crate::config::ManifestPath::parse("crates/alpha/Cargo.toml").unwrap(),
                     package: Some(crate::config::PackageName::parse("alpha").unwrap()),
                     primary: false,
+                    versioning: None,
                     kind: crate::config::ManifestKind::CargoPackage,
                 },
                 crate::config::Manifest {
                     path: crate::config::ManifestPath::parse("package.json").unwrap(),
                     package: None,
                     primary: false,
+                    versioning: None,
                     kind: crate::config::ManifestKind::Json {
                         field: "version".into(),
                     },

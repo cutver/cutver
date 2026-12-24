@@ -1,6 +1,7 @@
 use rayon::prelude::*;
 use semver::Version;
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::atomic;
@@ -8,7 +9,7 @@ use crate::bump::exec::command::{read, read_existing};
 use crate::bump::exec::transaction::MutationTransaction;
 use crate::bump::{Change, Error, Touched};
 use crate::changelog;
-use crate::config::Config;
+use crate::config::{Config, VersioningMode};
 use crate::manifest;
 use crate::plugin::PluginManager;
 
@@ -52,20 +53,74 @@ pub(crate) fn current_source<'a>(
     Ok((source_entry, editor, version))
 }
 
-pub(crate) fn read_manifest(
+/// Reads a manifest's effective version, resolving Cargo `version.workspace = true`
+/// from the nearest enclosing `Cargo.toml` inside `root_dir`.
+pub(crate) fn read_effective_manifest(
     m: &crate::config::Manifest,
+    root_dir: &Path,
     plugin_manager: Option<&Arc<PluginManager>>,
-) -> Result<(Box<dyn manifest::ManifestEditor>, String, Version), Error> {
+) -> Result<(Box<dyn manifest::ManifestEditor>, String, Version, bool), Error> {
     let content = read(&m.path)?;
     let editor = manifest::editor_for_with_manager(m, plugin_manager).map_err(|e| Error::Manifest {
         path: m.path.to_string(),
         source: e,
     })?;
-    let version = editor.read_version(&content).map_err(|e| Error::Manifest {
-        path: m.path.to_string(),
+    let inherited = editor
+        .inherits_workspace_version(&content)
+        .map_err(|e| Error::Manifest {
+            path: m.path.to_string(),
+            source: e,
+        })?;
+    let version = if inherited {
+        resolve_inherited_version(m.path.as_str(), root_dir)?
+    } else {
+        editor.read_version(&content).map_err(|e| Error::Manifest {
+            path: m.path.to_string(),
+            source: e,
+        })?
+    };
+    Ok((editor, content, version, inherited))
+}
+
+fn resolve_inherited_version(manifest_path: &str, root_dir: &Path) -> Result<Version, Error> {
+    let own = Path::new(manifest_path);
+    let mut current = own.parent();
+    while let Some(dir) = current {
+        if !dir.starts_with(root_dir) {
+            break;
+        }
+        let candidate = dir.join("Cargo.toml");
+        if candidate != own
+            && let Some(version) = read_candidate_workspace_version(&candidate)?
+        {
+            return Ok(version);
+        }
+        if dir == root_dir {
+            break;
+        }
+        current = dir.parent();
+    }
+    Err(Error::Manifest {
+        path: manifest_path.to_string(),
+        source: manifest::Error::WorkspaceInheritedVersion,
+    })
+}
+
+fn read_candidate_workspace_version(candidate: &Path) -> Result<Option<Version>, Error> {
+    let content = match std::fs::read_to_string(candidate) {
+        Ok(text) => text,
+        Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            return Err(Error::Read {
+                path: candidate.to_string_lossy().replace('\\', "/"),
+                source,
+            });
+        }
+    };
+    manifest::cargo_toml::read_workspace_package_version(&content).map_err(|e| Error::Manifest {
+        path: candidate.to_string_lossy().replace('\\', "/"),
         source: e,
-    })?;
-    Ok((editor, content, version))
+    })
 }
 
 pub(crate) fn compute(
@@ -74,30 +129,48 @@ pub(crate) fn compute(
     context: Option<&changelog::ReleaseContext>,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<Vec<Change>, Error> {
-    config
+    let computed: Vec<Option<Change>> = config
         .manifest
         .par_iter()
-        .map(|m| {
-            // A template sink generates its whole file from the release context: it has no version
-            // to read and no in-place edit to make, so it never goes through `read_manifest`.
+        .map(|m| compute_one(config, m, next, context, plugin_manager))
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(computed.into_iter().flatten().collect())
+}
+
+fn compute_one(
+    config: &Config,
+    m: &crate::config::Manifest,
+    next: &Version,
+    context: Option<&changelog::ReleaseContext>,
+    plugin_manager: Option<&Arc<PluginManager>>,
+) -> Result<Option<Change>, Error> {
+    match config.manifest_versioning(m) {
+        VersioningMode::Independent => {
+            let _ = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+            Ok(None)
+        }
+        VersioningMode::Lockstep => {
             if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
-                return compute_template_sink(m, next, context, plugin_manager);
+                return compute_template_sink(m, next, context, plugin_manager).map(Some);
             }
-            let (editor, content, old) = read_manifest(m, plugin_manager)?;
+            let (editor, content, old, inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+            if inherited {
+                return Ok(None);
+            }
             let new = editor.write_version(&content, next).map_err(|e| Error::Manifest {
                 path: m.path.to_string(),
                 source: e,
             })?;
             let changed = content != new;
-            Ok(Change {
+            Ok(Some(Change {
                 path: m.path.to_string(),
                 old,
                 original: Some(content),
                 new,
                 changed,
-            })
-        })
-        .collect()
+            }))
+        }
+    }
 }
 
 /// Renders one `kind = "template"` sink into a [`Change`] without reading a version from it.

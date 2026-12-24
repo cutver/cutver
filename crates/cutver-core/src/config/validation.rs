@@ -85,6 +85,7 @@ pub(crate) fn validate(config: &Config) -> Result<(), ConfigError> {
         return Err(ConfigError::HooksInvalidTimeout("default_timeout".into()));
     }
     config.gates.validate()?;
+    super::workspace::validate(config)?;
     for m in &config.manifest {
         if let ManifestKind::Template {
             template: Some(template),
@@ -126,7 +127,7 @@ pub(super) mod keys;
 
 use keys::{
     ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, HOOKS_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS,
-    PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS,
+    PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS, WORKSPACE_KEYS,
 };
 
 /// Rejects any key the loader does not know, naming the enclosing table and the
@@ -143,6 +144,7 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
         }
         match key {
             "version" => check_section(value, VERSION_KEYS, "version")?,
+            "workspace" => check_section(value, WORKSPACE_KEYS, "workspace")?,
             "changelog" => check_section(value, CHANGELOG_KEYS, "changelog")?,
             "git" => check_section(value, GIT_KEYS, "git")?,
             "release_notes" => check_section(value, RELEASE_NOTES_KEYS, "release_notes")?,
@@ -201,7 +203,10 @@ fn check_manifests(item: &Item) -> Result<(), ConfigError> {
                 reject_template_key_on_other_kind(
                     manifest.get("kind").and_then(Item::as_str),
                     manifest.get("template").and_then(Item::as_str),
-                    manifest.get("path").and_then(Item::as_str),
+                    manifest
+                        .get("path")
+                        .or_else(|| manifest.get("glob"))
+                        .and_then(Item::as_str),
                 )?;
             }
         }
@@ -212,7 +217,7 @@ fn check_manifests(item: &Item) -> Result<(), ConfigError> {
                     reject_template_key_on_other_kind(
                         t.get("kind").and_then(Value::as_str),
                         t.get("template").and_then(Value::as_str),
-                        t.get("path").and_then(Value::as_str),
+                        t.get("path").or_else(|| t.get("glob")).and_then(Value::as_str),
                     )?;
                 }
             }

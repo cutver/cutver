@@ -21,6 +21,8 @@ pub enum ConfigError {
     Parse(#[from] toml::de::Error),
     #[error("failed to parse config document: {0}")]
     DocumentParse(#[from] toml_edit::TomlError),
+    #[error("{0}")]
+    Workspace(#[from] super::workspace::WorkspaceConfigError),
     #[error(
         "plugin '{plugin}' grants filesystem entry '{grant}', which resolves to '{resolved}' — outside the workspace root '{root}'.\n  A sandboxed plugin may only reach the workspace: declare a path inside it, or drop the grant."
     )]
@@ -93,12 +95,7 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
-    /// The error one declared grant produces when its real directory falls outside the workspace.
-    ///
-    /// Both host paths are spelled the way every other configured path is: forward-slashed, without
-    /// the Windows verbatim prefix. The resolved directory is carried here because it is the one
-    /// piece of evidence a reader needs to see which host directory the grant really reached (#268
-    /// S3, S4).
+    /// Error for a grant whose canonical directory falls outside the workspace root (#268 S3, S4).
     pub(crate) fn grant_outside_workspace(plugin: &str, grant: &str, real: &Path, root: &Path) -> Self {
         Self::GrantOutsideWorkspace {
             plugin: plugin.to_string(),
@@ -115,6 +112,8 @@ pub struct Config {
     pub root_dir: PathBuf,
     #[serde(default)]
     pub version: VersionSection,
+    #[serde(default)]
+    pub workspace: super::workspace::Workspace,
     #[serde(default)]
     pub manifest: Vec<Manifest>,
     /// Declared release assets, verified by `publish` before its first irreversible step (#326 S1).
@@ -211,6 +210,8 @@ pub struct Manifest {
     pub package: Option<PackageName>,
     #[serde(default)]
     pub primary: bool,
+    #[serde(default)]
+    pub versioning: Option<super::workspace::VersioningMode>,
     #[serde(flatten)]
     pub kind: ManifestKind,
 }
@@ -534,12 +535,14 @@ floating_major_tag = true
             path: ManifestPath::parse("Cargo.toml").unwrap(),
             package: None,
             primary: false,
+            versioning: None,
             kind: ManifestKind::CargoPackage,
         });
         cfg.manifest.push(Manifest {
             path: ManifestPath::parse("package.json").unwrap(),
             package: None,
             primary: false,
+            versioning: None,
             kind: ManifestKind::Json {
                 field: "version".into(),
             },

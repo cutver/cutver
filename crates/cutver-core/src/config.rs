@@ -12,6 +12,7 @@ mod publish;
 mod release_notes;
 mod types;
 mod validation;
+mod workspace;
 
 pub use artifact::Artifact;
 // `Deprecation.kind` is a public field, so `DeprecationKind` is already this module's public API:
@@ -28,3 +29,4 @@ pub use path::ManifestPath;
 pub use publish::Publish;
 pub use release_notes::ReleaseNotes;
 pub use types::*;
+pub use workspace::{VersioningMode, Workspace, WorkspaceConfigError};

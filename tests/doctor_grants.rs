@@ -384,6 +384,7 @@ mod dashboard {
                 path: ManifestPath::parse("Cargo.toml").unwrap(),
                 package: None,
                 primary: true,
+                versioning: None,
                 kind: ManifestKind::CargoPackage,
             }],
             preflight: vec![(

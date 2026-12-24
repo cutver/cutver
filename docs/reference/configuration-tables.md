@@ -5,9 +5,15 @@
 > unknown-key rule and the canonical skeleton are on the
 > [configuration reference](configuration.md), which indexes these sections.
 
-## `[version]`
+## `[workspace]`
 
-`cutver` has no `[workspace]` table. Because unknown keys are now a hard error, declaring a `[workspace]` table fails the load instead of being ignored; independent per-package releases remain future work ([design](../internals/design.md)).
+Controls how non-primary workspace members relate to the repository's primary version source ([ADR-0013](../adr/0013-workspace-table-globs-and-independent-member-versions.md)). Independent per-package *releases* (`--package`, per-package tags) remain deferred ([ADR-0002](../adr/0002-shared-version-with-path-filtered-changelogs.md)).
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `versioning` | `string` | `"lockstep"` | `"lockstep"` bumps and drift-checks members against the primary version; `"independent"` validates members while keeping their own versions untouched. |
+
+## `[version]`
 
 | Table | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,10 +29,12 @@ Declares one target file to update. Multiple `[[manifest]]` blocks can be specif
 
 | Key | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `path` | `string` | Yes | Path to the manifest file relative to `cutver.toml`. |
+| `path` | `string` | Unless `glob` | Path to one manifest file relative to `cutver.toml`. Mutually exclusive with `glob`. |
+| `glob` | `string` | Unless `path` | Workspace-relative glob (`**`, `*`, `?`) expanding deterministically. Explicit `path` entries override matching globs. Cannot set `primary`, `package`, or `kind = "template"`. |
 | `package` | `string` | No | Optional package identity used to group changelog sections. Must be unique across manifests and may not contain whitespace or path separators. |
-| `kind` | `string` | Yes | Parser kind: `"cargo-package"`, `"json"`, `"pyproject"`, `"gradle"`, `"regex"`, or `"plugin"`. |
+| `kind` | `string` | Yes | Parser kind: `"cargo-package"`, `"json"`, `"pyproject"`, `"gradle"`, `"regex"`, `"plugin"`, or `"template"`. |
 | `primary` | `bool` | No | When `true`, designates this manifest as primary source of truth. |
+| `versioning` | `string` | No | Overrides `[workspace] versioning` (`"lockstep"` or `"independent"`). Disallowed as `"independent"` on the primary source or template sinks. |
 | `field` | `string` | For `json` | Dotted field path to version string (e.g. `"version"`). Required for `json`. |
 | `table` | `string` | No | For `pyproject`: TOML table holding the version (`"project"` for PEP 621, `"tool.poetry"` for Poetry). Auto-detected when omitted. |
 | `version_name_field` | `string` | For `gradle` | Field name updated to target SemVer string. Required for `gradle`. |

@@ -34,6 +34,30 @@ members = ["a", "b"]
 }
 
 #[test]
+fn workspace_table_accepts_versioning_and_rejects_unknown_key() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = \"app\"\nversion = \"1.0.0\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("cutver.toml"),
+        "[[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n[workspace]\nversioning = \"independent\"\n",
+    )
+    .unwrap();
+    let cfg = cutver::config::load(dir.path().join("cutver.toml")).unwrap();
+    assert_eq!(cfg.workspace.versioning, cutver::config::VersioningMode::Independent);
+
+    let err = load(
+        "[[manifest]]\npath = \"Cargo.toml\"\nkind = \"cargo-package\"\n\n[workspace]\nversionng = \"independent\"\n",
+    )
+    .unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("workspace") && msg.contains("versionng"), "{msg}");
+}
+
+#[test]
 fn unknown_key_in_known_table_is_rejected_and_names_table_and_key() {
     let err = load(
         r#"

@@ -5,10 +5,10 @@ use std::sync::Arc;
 use rayon::prelude::*;
 
 use crate::bump::exec::command::read;
-use crate::bump::exec::manifest::{current_source, read_manifest};
+use crate::bump::exec::manifest::{current_source, read_effective_manifest};
 use crate::bump::{ChangelogDrift, Drift, Error};
 use crate::changelog;
-use crate::config::Config;
+use crate::config::{Config, VersioningMode};
 use crate::git;
 use crate::plugin::PluginManager;
 
@@ -28,20 +28,24 @@ pub fn doctor(config: &Config) -> Result<(Vec<Drift>, semver::Version), Error> {
         .manifest
         .par_iter()
         .filter(|m| m.path != source_entry.path)
-        .map(|m| {
-            // A template sink has no version to read: it is verified by rendering the template and
-            // comparing bytes, never by reverse-parsing the generated file (S3).
-            if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
-                return template_sink_drift(m, template_context.as_ref(), &expected, Some(&plugin_manager));
+        .map(|m| match config.manifest_versioning(m) {
+            VersioningMode::Independent => {
+                let _ = read_effective_manifest(m, &config.root_dir, Some(&plugin_manager))?;
+                Ok(None)
             }
-            let (_editor, _content, actual) = read_manifest(m, Some(&plugin_manager))?;
-            if actual != expected {
-                Ok(Some(Drift {
-                    path: m.path.to_string(),
-                    expected: expected.to_string(),
-                    actual: actual.to_string(),
-                }))
-            } else {
+            VersioningMode::Lockstep => {
+                if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
+                    return template_sink_drift(m, template_context.as_ref(), &expected, Some(&plugin_manager));
+                }
+                let (_editor, _content, actual, _inherited) =
+                    read_effective_manifest(m, &config.root_dir, Some(&plugin_manager))?;
+                if actual != expected {
+                    return Ok(Some(Drift {
+                        path: m.path.to_string(),
+                        expected: expected.to_string(),
+                        actual: actual.to_string(),
+                    }));
+                }
                 Ok(None)
             }
         })

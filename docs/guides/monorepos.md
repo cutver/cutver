@@ -8,9 +8,32 @@ Monorepos combine multiple ecosystems: Rust crates, Node/TypeScript apps, Tauri 
 
 ## One Shared Version, Many Manifests
 
-`cutver` has no independent per-package release mode. There is no `[workspace]` table and no `--package` flag; declaring a `[workspace]` table now fails the load, because unknown configuration keys are a hard error ([configuration reference](../reference/configuration.md)). Independent package releases are deferred rather than planned: [ADR-0002](../adr/0002-shared-version-with-path-filtered-changelogs.md) records the decision, its reasons and the condition that would reopen it.
+`cutver` has no independent per-package *release* mode (`--package` or per-package tags). Those remain deferred in [the shared-version decision](../adr/0002-shared-version-with-path-filtered-changelogs.md). What `[workspace]` controls today is member versioning inside one repository release ([the workspace table decision](../adr/0013-workspace-table-globs-and-independent-member-versions.md)):
 
-What a monorepo release is: one shared version across every declared `[[manifest]]`. One bump writes that version into all of them and cuts one shared tag. `primary = true` (or `[version] current_source`) selects the manifest that supplies the current version; when neither is set, the first declared manifest is the source.
+```toml
+[workspace]
+versioning = "independent" # or "lockstep" (default)
+
+[[manifest]]
+path = "Cargo.toml"
+kind = "cargo-package"
+primary = true
+
+[[manifest]]
+glob = "crates/*/Cargo.toml"
+kind = "cargo-package"
+
+[[manifest]]
+path = "crates/shared/Cargo.toml"
+kind = "cargo-package"
+versioning = "lockstep" # overrides [workspace] versioning
+```
+
+- **Cargo inheritance:** `[workspace.package] version` acts as the version source, while members using `version.workspace = true` are drift-checked against the enclosing root and never overwritten.
+- **Independent members:** `versioning = "independent"` validates members in `doctor` and `bump` without flagging drift or rewriting their version.
+- **Manifest globs:** `glob` expands deterministically inside the workspace; explicit `path` entries override matching globs.
+
+When no `[workspace]` table or `versioning = "independent"` override is set, one bump writes the shared version into every declared `[[manifest]]` and cuts one shared tag. `primary = true` (or `[version] current_source`) selects the manifest supplying the current version.
 
 ---
 

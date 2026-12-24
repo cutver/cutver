@@ -38,4 +38,8 @@ pub enum Error {
     TemplateNeedsReleaseContext { path: String },
     #[error("failed to render template: {detail}")]
     TemplateRender { detail: String },
+    #[error(
+        "version is inherited via 'version.workspace = true'; declare the workspace root Cargo.toml containing [workspace.package] as primary instead"
+    )]
+    WorkspaceInheritedVersion,
 }

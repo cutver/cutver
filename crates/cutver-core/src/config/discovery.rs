@@ -15,14 +15,15 @@ pub fn load(path: impl AsRef<Path>) -> Result<Config, ConfigError> {
         std::env::current_dir().map_err(ConfigError::Read)?.join(raw)
     };
     let text = fs::read_to_string(&path)?;
-    let mut config: Config = toml::from_str(&text)?;
+    let root = path.parent().unwrap_or_else(|| Path::new("."));
+    let root_dir = canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut config = super::workspace::parse_and_expand(&text, &root_dir)?;
     reject_unknown_keys(&text)?;
     config.deprecations = super::deprecations::report(&text)?;
     let (preflight, default_timeout) = parse_preflight(&text)?;
     config.preflight = preflight;
     config.preflight_default_timeout = default_timeout;
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
-    config.root_dir = canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    config.root_dir = root_dir;
     deduce_current_source(&mut config)?;
     config.version.current_source = resolve(&config.root_dir, &config.version.current_source);
     for m in &mut config.manifest {
@@ -96,7 +97,6 @@ fn resolve_grant(root_dir: &Path, entry: &str) -> Result<FilesystemGrant, PathBu
     })
 }
 
-// In `crates/cutver-core/src/config/discovery.rs`: Remove checking for `release.toml` in `discover()`. Only check for `cutver.toml`.
 pub fn discover(start_dir: impl AsRef<Path>) -> Result<Config, ConfigError> {
     let start = start_dir.as_ref();
     let start = if start.is_absolute() {

@@ -25,7 +25,7 @@ const LABELS: &str = ".github/workflows/pr-labels.yml";
 const GATE_CONTEXT: &str = "CI gate";
 const LABEL_CONTEXT: &str = "Exactly one type label";
 /// Every leg whose result the umbrella job collapses.
-const LEGS: [&str; 3] = ["test", "test-plugins", "publish-dry-run"];
+const LEGS: [&str; 5] = ["changes", "docs", "test", "test-plugins", "publish-dry-run"];
 
 fn repo_text(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
@@ -89,11 +89,6 @@ fn job_lines<'a>(ci: &'a str, id: &str) -> Vec<&'a str> {
 
 fn has_line(lines: &[&str], needle: &str) -> bool {
     lines.contains(&needle)
-}
-
-/// The value after `          KEY:` on an exact ten-space-indented line.
-fn indented<'a>(lines: &[&'a str], prefix: &str) -> Vec<&'a str> {
-    lines.iter().filter_map(|line| line.strip_prefix(prefix)).collect()
 }
 
 #[test]
@@ -194,9 +189,11 @@ fn every_collapsed_leg_is_wired_to_its_own_result() {
          leg's failures unasserted while the gate still looks green"
     );
 
-    // `          test "$VAR" = success` for every wired var, and never the looser comparison.
-    let mut asserted: Vec<&str> = indented(&gate, "          test \"$")
-        .into_iter()
+    // `test "$VAR" = success` for every wired var (at top level or inside the `else` branch of
+    // `DOCS_ONLY`), and never the looser comparison.
+    let mut asserted: Vec<&str> = gate
+        .iter()
+        .filter_map(|line| line.trim_start().strip_prefix("test \"$"))
         .filter_map(|rest| rest.strip_suffix("\" = success"))
         .collect();
     asserted.sort_unstable();
@@ -211,6 +208,50 @@ fn every_collapsed_leg_is_wired_to_its_own_result() {
         !gate.iter().any(|line| line.contains("!= failure")),
         "the gate must compare against `success`, never `!= failure`"
     );
+}
+
+#[test]
+fn docs_only_fast_path_skips_heavy_legs_only_on_pull_requests() {
+    let ci = repo_text(CI);
+    let changes = job_lines(&ci, "changes");
+    assert!(
+        changes
+            .iter()
+            .any(|line| line.contains("if [ \"${{ github.event_name }}\" != \"pull_request\" ]; then")),
+        "`changes` must fail closed when the event is not `pull_request` so `main` pushes and manual \
+         dispatches always run the full matrix"
+    );
+    let docs = job_lines(&ci, "docs");
+    assert!(
+        has_line(&docs, "    needs: [changes]"),
+        "`docs` must depend on `changes`"
+    );
+    assert!(
+        !docs.iter().any(|line| line.starts_with("    if:")),
+        "`docs` must never be skipped at job level"
+    );
+    for heavy in ["test", "test-plugins", "publish-dry-run"] {
+        let job = job_lines(&ci, heavy);
+        assert!(
+            has_line(&job, "    needs: [changes]"),
+            "`{heavy}` must depend on `changes` to receive `docs_only`"
+        );
+        assert!(
+            has_line(&job, "    if: needs.changes.outputs.docs_only != 'true'"),
+            "`{heavy}` must skip only when `docs_only == 'true'`"
+        );
+    }
+    let gate = job_lines(&ci, "gate");
+    assert!(
+        has_line(&gate, "          if [ \"$DOCS_ONLY\" = true ]; then"),
+        "`gate` must branch explicitly on `DOCS_ONLY = true`"
+    );
+    for var in ["TEST", "TEST_PLUGINS", "PUBLISH_DRY_RUN"] {
+        assert!(
+            has_line(&gate, &format!("            test \"${var}\" = skipped")),
+            "`gate` must assert `{var}` is `skipped` on docs-only pull requests"
+        );
+    }
 }
 
 #[test]

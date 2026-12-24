@@ -82,6 +82,7 @@ own level inline.
 | Zero Footprint Regressions | **Enforced** | `tests/lean_dependency_graph.rs` and the `cargo tree` step |
 | What cutver May Become | **Judgement** | The maintainer, in the change and in the changelog |
 | Surface Compatibility & Deprecation | *per bullet* | Classified inline, one level per bullet |
+| Engine Surface, Rule Catalog & Sibling Adapters | **Enforced** | `crates/cutver-core/tests/api_signatures.rs`, `tests/engine_surface.rs`, `tests/rule_suite_contract.rs` |
 
 A clause that cannot name a level here is not a clause: it is a preference, and the next agent reads
 it as one.
@@ -142,7 +143,7 @@ Every command that mutates files or Git state must adhere to a strict two-phase 
   - `CommitSha`: Strongly typed Git commit hash with hexadecimal and length validation.
   - `ManifestPath`: Workspace-relative or canonicalized repository path with strictly normalized forward slashes (`/`).
   - `PluginName`: Validated plugin identifier ensuring ASCII alphanumeric, hyphens, and underscores, strictly non-empty.
-  - `Capability`: Canonical enum representing decoupled microkernel capabilities (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`).
+  - `Capability`: Canonical enum representing decoupled microkernel capabilities shipped in `cutver-pdk` (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`) and any future versioned capability ratified by an ADR under Pillar VII.1.
 - Parse inputs at boundaries into rich domain types (`Version`, `BumpLevel`, `ManifestPath`, `TagName`, `ConventionalCommit`).
 - Make invalid states unrepresentable through the type system.
 
@@ -295,7 +296,7 @@ The pillars above govern how well something is built; this one governs whether i
 
 - **GitHub is a channel, never an identity.** Every integration with a code host degrades to stdio and exit codes: `cutver` works in a repository with no remote, no token and no network, and a CI integration is a consumer of the machine contract rather than a dependency of the core.
 - **The core grows no HTTP client and no provider SDK.** Network access exists only behind the `plugins` feature, for the plugin registry and its install path, and never as a general-purpose capability of the core.
-- **Plugins extend the four typed slots and nothing else**: `ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`. A capability outside them is a core feature proposal, not a plugin.
+- **Plugins extend only versioned, ADR-ratified capability contracts in `cutver-pdk`.** Four capabilities ship today (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`). Opening a new capability slot (such as `forge.v1`, `check.v1`, or `publish.v1`) requires an accepted ADR specifying its wire DTOs, failure semantics, and explicit permission boundary before implementation, and ships additively without breaking existing `v1` plugins. Capabilities that require atomic workspace transactions, deterministic dependency graphs and cascades, transactional remediation, or Git graph guarantees belong in `cutver-core` (likewise ratified by an ADR before changing release-unit semantics), not in a plugin.
 
 Crossing this boundary is a **judgement** call for the maintainer, stated in the pull request and recorded in the changelog, never an implementation detail discovered in review.
 
@@ -307,6 +308,11 @@ Crossing this boundary is a **judgement** call for the maintainer, stated in the
 - **A break is a major bump with a deprecation cycle**, not a release: the old surface keeps working and warns, and the removal happens in a later release than the rename. The channel is live (#272): one table of deprecated spellings in `crates/cutver-core/src/config/deprecations.rs`, a `warning: …` line on stderr always, the same sentence as a `::warning::` annotation under CI, and the sentence as data in `doctor --json`. **Enforced** for the warning channel by `tests/deprecation_report.rs` and `tests/config_deprecations.rs`; the major bump itself is the declaration above.
 - **A surface is never removed in the release that renames it.** Renames take two releases at minimum. **Judgement**, the maintainer at the release: a promise spanning two releases is a claim about history that no machine can read.
 - Configuration compatibility is a separate promise, stated for `cutver.toml` in **Pillar IV.2**.
+
+### 3. Engine Surface, Rule Catalog & Sibling Adapters
+- **`cutver-core` API snapshot**: every public item in `crates/cutver-core` is pinned in `crates/cutver-core/api-signatures.txt` (`crates/cutver-core/tests/api_signatures.rs`). Any intentional public API addition or change bumps `crates/cutver-core/Cargo.toml` and updates the snapshot in the same commit.
+- **Deterministic rule catalog**: behavioral invariants declared under `rules/*.toml` are derived and verified against the live CLI and engine enums (`tests/rule_suite_contract.rs`), keeping documented contracts synchronized with code.
+- **Sibling adapters (`cutver-mcp` and forge PR drivers)**: external adapters drive `cutver` through its `schemaVersion: 1` CLI machine contract over stdio and never link `cutver-core` directly (`tests/engine_surface.rs`), preserving one execution authority.
 
 ---
 

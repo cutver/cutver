@@ -26,7 +26,7 @@ pub struct BumpOutput {
 
 /// The two knobs that travel together and do not describe the result: which channel the run publishes
 /// on (#326 gap 6), and whether it stops before publishing at all (#259).
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default)]
 pub struct BumpMode {
     pub defer_publish: bool,
     pub channel: Option<Channel>,
@@ -41,7 +41,7 @@ pub fn run_bump(
     mode: BumpMode,
     output: BumpOutput,
 ) -> i32 {
-    let channel = mode.channel.map(Into::into);
+    let channel = mode.channel;
     let release_date = super::release_date();
     let outcome = if mode.defer_publish {
         bump::run_deferred_publish(
@@ -65,7 +65,7 @@ pub fn run_bump(
         )
     };
     match outcome {
-        Ok(summary) => match emit(&summary, &output) {
+        Ok(summary) => match emit(&summary, &output, crate::cli::ci::on_bump_success) {
             Ok(()) => 0,
             Err(e) => {
                 print_error(FailureCode::Report, e);
@@ -74,6 +74,30 @@ pub fn run_bump(
         },
         Err(e) => {
             print_error(FailureCode::Bump, e);
+            1
+        }
+    }
+}
+
+pub fn run_promote_cmd(
+    config: &config::Config,
+    channel: Channel,
+    dry_run: bool,
+    skip_preflight: &[String],
+    defer_publish: bool,
+    output: BumpOutput,
+) -> i32 {
+    let release_date = super::release_date();
+    match bump::run_promote(config, channel, dry_run, skip_preflight, defer_publish, &release_date) {
+        Ok(summary) => match emit(&summary, &output, crate::cli::ci::on_promote_success) {
+            Ok(()) => 0,
+            Err(e) => {
+                print_error(FailureCode::Report, e);
+                1
+            }
+        },
+        Err(e) => {
+            print_error(FailureCode::Promote, e);
             1
         }
     }
@@ -187,7 +211,7 @@ pub fn write_report(summary: &Summary, path: &Path) -> Result<(), ReportError> {
 
 /// Prints the release result on stdout (tree or JSON), writes the report file when asked, and feeds
 /// the CI channel when the run detected one.
-fn emit(summary: &Summary, output: &BumpOutput) -> Result<(), ReportError> {
+fn emit(summary: &Summary, output: &BumpOutput, on_ci_success: fn(&Summary)) -> Result<(), ReportError> {
     if output.json {
         println!("{}", render_summary_json(summary)?);
     } else {
@@ -196,7 +220,7 @@ fn emit(summary: &Summary, output: &BumpOutput) -> Result<(), ReportError> {
     if let Some(path) = &output.report {
         write_report(summary, path)?;
     }
-    crate::cli::ci::on_bump_success(summary);
+    on_ci_success(summary);
     Ok(())
 }
 

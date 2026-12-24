@@ -102,7 +102,7 @@ directory. Every tool call requires an explicit `root` path, canonicalized once:
 | `initialize` | Implemented | Reports `cutver-mcp` version and driven `cutver --version`; captures `capabilities.elicitation`. |
 | `notifications/initialized`, `notifications/cancelled` | Implemented | Notifications emit no response; cancellation aborts pending elicitation. |
 | `ping` | Implemented | Returns `{}`. |
-| `tools/list`, `tools/call` | Implemented | 9 read-only + 10 mutating tools; see [MCP Tool Reference](../reference/mcp-tools.md). |
+| `tools/list`, `tools/call` | Implemented | 9 read-only + 11 mutating tools; see [MCP Tool Reference](../reference/mcp-tools.md). |
 | `elicitation/create` | Implemented | Server-to-client request gating every mutating tool. |
 | `resources/list`, `resources/read` | Implemented | Exposes `cutver://server/info` (versions and conformance matrix). |
 | HTTP/SSE, batch arrays, `prompts/*`, `sampling/*`, `logging/*` | Not implemented | Answered with JSON-RPC `-32601` (or `-32600` for batch arrays). |

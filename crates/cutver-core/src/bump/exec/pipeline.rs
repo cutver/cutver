@@ -53,6 +53,7 @@ pub fn run_with_first_release(
         skip_preflight,
         first_release,
         false,
+        false,
         channel,
         release_date,
     )
@@ -76,14 +77,40 @@ pub fn run_deferred_publish(
         dry_run,
         skip_preflight,
         first_release,
+        false,
         true,
         channel,
         release_date,
     )
 }
 
-/// The three public entry points differ only in what they settle before the run starts, so this
-/// private seam takes those decisions as arguments instead of duplicating the body three times.
+/// Promotes the current prerelease forward to `channel` (defaults to `stable` in the CLI).
+///
+/// Fails closed if the workspace is already on a stable version or if `channel` would not advance
+/// precedence in SemVer 2.0 order.
+pub fn run_promote(
+    config: &Config,
+    channel: Channel,
+    dry_run: bool,
+    skip_preflight: &[String],
+    defer_publish: bool,
+    release_date: &str,
+) -> Result<Summary, Error> {
+    run_staged(
+        config,
+        BumpLevel::Auto,
+        dry_run,
+        skip_preflight,
+        false,
+        true,
+        defer_publish,
+        Some(channel),
+        release_date,
+    )
+}
+
+/// The public entry points differ only in what they settle before the run starts, so this private
+/// seam takes those decisions as arguments instead of duplicating the body.
 #[allow(clippy::too_many_arguments)]
 fn run_staged(
     config: &Config,
@@ -91,6 +118,7 @@ fn run_staged(
     dry_run: bool,
     skip_preflight: &[String],
     first_release: bool,
+    promote_only: bool,
     defer_publish: bool,
     channel: Option<Channel>,
     release_date: &str,
@@ -100,7 +128,8 @@ fn run_staged(
         level: bump_kind.into(),
         skip_preflight,
         first_release,
-        channel,
+        channel: channel.as_ref(),
+        promote_only,
         defer_publish,
         mode: if dry_run { PlanMode::DryRun } else { PlanMode::Write },
     };

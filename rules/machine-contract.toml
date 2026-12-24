@@ -183,6 +183,16 @@ covers = ["failure-code:plugin"]
 evidence = "tests/e2e_rule_machine_contract.rs::a_plugin_failure_names_its_code_and_writes_nothing"
 
 [[rule]]
+id = "contract.failure-code.promote"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused promote fails closed with error.code promote in the JSON channel and writes nothing."
+surface = "cutver release promote"
+covers = ["failure-code:promote"]
+evidence = "tests/e2e_promote.rs::promote_on_stable_version_fails_closed_with_promote_code"
+
+[[rule]]
 id = "contract.failure-code.report"
 layer = "A0"
 kind = "rejection"

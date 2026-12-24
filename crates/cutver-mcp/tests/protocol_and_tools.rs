@@ -214,6 +214,7 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
     ];
     let expected_mutating = [
         "release_bump",
+        "release_promote",
         "release_publish",
         "config_init",
         "gate_attest",

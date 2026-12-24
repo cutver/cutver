@@ -3,6 +3,7 @@
 
 pub mod defs;
 mod plugins;
+mod promote;
 
 use std::path::Path;
 
@@ -19,6 +20,7 @@ pub fn is_mutating_tool(name: &str) -> bool {
     matches!(
         name,
         "release_bump"
+            | "release_promote"
             | "release_publish"
             | "config_init"
             | "gate_attest"
@@ -41,6 +43,14 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "defer_publish",
             "no_push",
             "first_release",
+            "skip_preflight",
+            "dry_run",
+        ],
+        "release_promote" => &[
+            "root",
+            "channel",
+            "defer_publish",
+            "no_push",
             "skip_preflight",
             "dry_run",
         ],
@@ -93,6 +103,7 @@ pub fn build_plan(
 
     match name {
         "release_bump" => plan_release_bump(runner, &root, args),
+        "release_promote" => promote::plan_release_promote(runner, &root, args),
         "release_publish" => plan_release_publish(runner, &root, args),
         "config_init" => plan_config_init(runner, &root, args),
         "gate_attest" => plan_gate_attest(&root, args),
@@ -117,7 +128,7 @@ fn plan_release_bump(
         plan_argv.push(level.to_string());
         apply_argv.push(level.to_string());
     }
-    if let Some(ch) = optional_enum(args, "channel", &["alpha", "beta", "rc", "stable"])? {
+    if let Some(ch) = optional_str(args, "channel")? {
         for target in [&mut plan_argv, &mut apply_argv] {
             target.push("--channel".to_string());
             target.push(ch.to_string());

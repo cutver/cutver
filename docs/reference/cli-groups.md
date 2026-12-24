@@ -12,10 +12,11 @@ third group: reaching outside the workspace is one verb today, so it is document
 
 ### `cutver release`
 
-The three verbs that cut a release, in the order the two-phase flow uses them.
+The four verbs that cut or promote a release, in the order the two-phase flow uses them.
 
 ```text
 cutver release bump [LEVEL] [OPTIONS]
+cutver release promote [CHANNEL] [OPTIONS]
 cutver release plan [LEVEL] [OPTIONS]
 cutver release publish --tag <TAG> [OPTIONS]
 ```
@@ -24,7 +25,7 @@ cutver release publish --tag <TAG> [OPTIONS]
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
-| | `--channel <CHANNEL>` | Publishes on this channel: `alpha`, `beta`, `rc` or `stable`. |
+| | `--channel <CHANNEL>` | Publishes on `stable` or any valid lowercase SemVer prerelease identifier (`alpha`, `beta`, `rc`, `dev`, `canary`, `preview`, ...). |
 | | `--dry-run` | Simulates the release without writing to disk, committing, or pushing tags. |
 | `-fr`, `--fr` | `--first-release` | Cuts an initial release tag without incrementing the manifest version. |
 | | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
@@ -33,11 +34,26 @@ cutver release publish --tag <TAG> [OPTIONS]
 | | `--json` | Prints the release result as one JSON object on stdout. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. |
 
+#### `release promote`
+
+Promotes an existing prerelease forward to `[CHANNEL]` (default: `stable`, or any valid lowercase SemVer
+identifier). Fails closed when the current version is already stable or when the target would downgrade
+precedence in SemVer 2.0 order ([ADR-0012](../adr/0012-custom-prerelease-channels-and-release-promote.md)).
+
+| Flag | Long Option | Description |
+| :--- | :--- | :--- |
+| | `--dry-run` | Simulates the promotion without writing to disk, committing, or pushing tags. |
+| | `--skip-preflight <STEP>` | Bypasses one or more named preflight checks (can be repeated). |
+| | `--defer-publish` | Creates the promotion commit and pushes the branch, then stops for `release publish`. |
+| | `--no-push` | Requires `--defer-publish`. Stops after the local promotion commit without pushing the branch. |
+| | `--json` | Prints the promotion result as one JSON object on stdout. |
+| | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. |
+
 #### `release plan`
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
-| | `--channel <CHANNEL>` | Reports the version the run would cut on this prerelease channel. |
+| | `--channel <CHANNEL>` | Reports the version the run would cut on `stable` or any valid lowercase SemVer prerelease channel. |
 | | `--json` | Prints the plan as one JSON object on stdout instead of the plan tree. |
 | `-fr`, `--fr` | `--first-release` | Plans the initial release: the tag carries the version the manifests already declare. |
 | | `--skip-preflight <STEP>` | Marks a named preflight step as skipped; a plan never runs one (can be repeated). |

@@ -726,14 +726,14 @@ fn the_plan_tree_names_the_channel_the_release_lands_on() {
     );
 }
 
-/// S1: the ladder is a closed set, refused by the parser before a plan is computed — the same exit `2`
-/// and the same `possible values` line `attest --conclusion` already answers with.
+/// ADR-0012: `--channel` accepts lowercase SemVer identifiers and refuses invalid spellings before
+/// a plan is computed — clap's exit `2` with the validated `ChannelError` message.
 #[test]
 fn an_unknown_channel_is_refused_before_a_plan_is_computed() {
     let guard = fixture("plan-channel-unknown", &armed_config());
     let fixture = guard.fixture();
 
-    let output = cutver_in(fixture, &["release", "plan", "minor", "--channel", "gamma"]);
+    let output = cutver_in(fixture, &["release", "plan", "minor", "--channel", "Gamma"]);
 
     assert_eq!(
         output.status.code(),
@@ -742,7 +742,7 @@ fn an_unknown_channel_is_refused_before_a_plan_is_computed() {
         stderr_of(&output)
     );
     let message = stderr_of(&output);
-    for expected in ["possible values", "alpha", "beta", "rc", "stable"] {
+    for expected in ["invalid channel", "alpha", "beta", "rc", "stable"] {
         assert!(message.contains(expected), "{message} does not name {expected}");
     }
 }

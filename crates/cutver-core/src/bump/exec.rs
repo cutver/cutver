@@ -26,7 +26,7 @@ pub(crate) use manifest::{compute, current_source};
 pub(crate) use command::{is_known_lockfile, run_publish_command};
 pub use doctor::{doctor, doctor_changelog};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
-pub use pipeline::{run, run_deferred_publish, run_with_first_release};
+pub use pipeline::{run, run_deferred_publish, run_promote, run_with_first_release};
 pub use publish::{PublishRequest, PublishSummary, run_publish};
 #[allow(unused_imports)]
 pub use transaction::MutationTransaction;

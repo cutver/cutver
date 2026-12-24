@@ -1,4 +1,9 @@
+use std::cmp::Ordering;
+use std::fmt;
+use std::str::FromStr;
+
 use semver::Version;
+use thiserror::Error;
 
 /// The wire form is lowercase (`"patch"`, `"minor"`, `"major"`), which is the spelling every
 /// JSON surface already uses for a level. Two spellings of one concept is the drift #267 exists to
@@ -28,97 +33,250 @@ pub fn bump(version: &Version, bump: Bump) -> Version {
     next
 }
 
-/// The prerelease channel a release is published on (`--channel`, #326 gap 6, ADR-0005).
+/// Errors returned when parsing a prerelease channel name or [`Channel`].
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ChannelError {
+    #[error("channel name must not be empty")]
+    Empty,
+    #[error(
+        "invalid channel '{value}': must contain only ASCII lowercase letters, digits, and hyphens, \
+         start and end with an alphanumeric character, and contain at least one letter \
+         (examples: alpha, beta, rc, dev, canary, preview, stable)"
+    )]
+    Invalid { value: String },
+}
+
+/// A validated lowercase SemVer 2.0 prerelease channel identifier (for example `alpha`, `beta`,
+/// `rc`, `dev`, `canary`, or `preview`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ChannelName(String);
+
+impl ChannelName {
+    /// Parses a prerelease channel identifier.
+    ///
+    /// Rejects empty strings, `"stable"` (reserved for [`Channel::Stable`]), uppercase letters,
+    /// dots, leading/trailing hyphens, non-ASCII characters, and purely numeric identifiers.
+    pub fn parse(raw: &str) -> Result<Self, ChannelError> {
+        if raw.is_empty() {
+            return Err(ChannelError::Empty);
+        }
+        if raw == "stable" {
+            return Err(ChannelError::Invalid { value: raw.to_string() });
+        }
+        let bytes = raw.as_bytes();
+        let valid_edge = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+        let valid_body = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+        let has_letter = bytes.iter().any(|b| b.is_ascii_lowercase());
+        let first_ok = bytes.first().is_some_and(|&b| valid_edge(b));
+        let last_ok = bytes.last().is_some_and(|&b| valid_edge(b));
+        let body_ok = bytes.iter().all(|&b| valid_body(b));
+        if !first_ok || !last_ok || !body_ok || !has_letter {
+            return Err(ChannelError::Invalid { value: raw.to_string() });
+        }
+        Ok(Self(raw.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ChannelName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl AsRef<str> for ChannelName {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for ChannelName {
+    type Err = ChannelError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
+    }
+}
+
+/// The prerelease channel a release is published on (`--channel`, ADR-0005, ADR-0012).
 ///
-/// The ladder is a channel: `alpha`, `beta` and `rc` carry a counter on the version, and `stable` is
-/// the release itself. The bare word "channel" always means this ladder; the CI output channel and the
-/// gate channel always carry their qualifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `Stable` is the release itself with no prerelease segment. `Prerelease` carries any validated
+/// lowercase SemVer identifier (common rungs are `alpha`, `beta`, `rc`, plus custom identifiers
+/// such as `dev`, `canary`, `preview`, or `nightly`). The bare word "channel" always means this
+/// ladder; the CI output channel and the gate channel always carry their qualifier.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Channel {
-    Alpha,
-    Beta,
-    Rc,
     Stable,
+    Prerelease(ChannelName),
 }
 
 impl Channel {
-    /// The identifier the version carries, or `stable` for a release.
-    pub fn as_str(self) -> &'static str {
+    pub fn parse(raw: &str) -> Result<Self, ChannelError> {
+        if raw.is_empty() {
+            return Err(ChannelError::Empty);
+        }
+        if raw == "stable" {
+            return Ok(Self::Stable);
+        }
+        ChannelName::parse(raw).map(Self::Prerelease)
+    }
+
+    pub fn stable() -> Self {
+        Self::Stable
+    }
+
+    pub fn alpha() -> Self {
+        Self::Prerelease(ChannelName("alpha".to_string()))
+    }
+
+    pub fn beta() -> Self {
+        Self::Prerelease(ChannelName("beta".to_string()))
+    }
+
+    pub fn rc() -> Self {
+        Self::Prerelease(ChannelName("rc".to_string()))
+    }
+
+    /// The identifier the version carries, or `"stable"` for a release.
+    pub fn as_str(&self) -> &str {
         match self {
-            Channel::Alpha => "alpha",
-            Channel::Beta => "beta",
-            Channel::Rc => "rc",
             Channel::Stable => "stable",
+            Channel::Prerelease(name) => name.as_str(),
         }
     }
+
+    pub fn is_stable(&self) -> bool {
+        matches!(self, Channel::Stable)
+    }
+}
+
+impl fmt::Display for Channel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl AsRef<str> for Channel {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl FromStr for Channel {
+    type Err = ChannelError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
+    }
+}
+
+/// Refusals returned when a prerelease promotion cannot move forward safely in SemVer 2.0 order.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum PromotionError {
+    #[error(
+        "version '{current}' is already stable and has no prerelease to promote\n  \
+         Where: prerelease promotion, before any file, commit or tag is written\n  \
+         Fix: use `cutver release bump <patch|minor|major|auto>` to cut a new stable release, \
+         or `cutver release bump <level> --channel <channel>` to start a prerelease. Nothing was written."
+    )]
+    AlreadyStable { current: Version },
+    #[error(
+        "cannot promote '{current}' to channel '{target}': candidate '{candidate}' is not greater than \
+         '{current}' in SemVer 2.0 precedence order\n  \
+         Where: prerelease promotion, before any file, commit or tag is written\n  \
+         Fix: SemVer 2.0 compares prerelease identifiers lexicographically (for example `alpha < beta < canary < dev < preview < rc`). \
+         Choose a channel that sorts after '{current}', promote to `stable`, or cut a higher base version with \
+         `cutver release bump <level> --channel {target}`. Nothing was written."
+    )]
+    Downgrade {
+        current: Version,
+        target: Channel,
+        candidate: Version,
+    },
 }
 
 /// The version `channel` makes of the version the level cut.
 ///
 /// A prerelease channel starts its own counter at `1` on the base version, so `1.3.0` on `alpha` is
 /// `1.3.0-alpha.1`. `stable` adds nothing: the base already carries no prerelease segment. What a
-/// channel does to a version that is *already* a prerelease is promotion, a different rule on purpose
-/// (#326 D1) — [`next_on_channel`] is the one place that decides between the two.
-pub fn apply_channel(version: &Version, channel: Channel) -> Version {
+/// channel does to a version that is *already* a prerelease is promotion — [`next_on_channel`] is
+/// the one place that decides between the two.
+pub fn apply_channel(version: &Version, channel: &Channel) -> Version {
     let mut next = version.clone();
-    if channel != Channel::Stable {
-        next.pre = semver::Prerelease::new(&format!("{}.1", channel.as_str()))
-            .expect("a ladder name and a counter are a valid prerelease");
+    if let Channel::Prerelease(name) = channel {
+        next.pre = counter(name, 1);
     }
     next
 }
 
-/// The version a channel makes of the workspace it is asked to release (#326 D1).
+/// Promotes an existing prerelease version forward along `target` in SemVer 2.0 precedence order.
 ///
-/// `level_version` is the version the level — or the versioning plugin — cut, and it decides the
-/// answer only where the workspace is on a stable version: a named level survives `--channel stable`
-/// (`1.2.3` a minor becomes `1.3.0`), and a prerelease channel starts its counter on that base
-/// (`1.3.0-alpha.1`, D1a). A workspace that is *already* on a prerelease is promoted instead, and
-/// the level is ignored: the counter moves (`1.2.0-alpha.1` → `1.2.0-alpha.2`), another channel
-/// restarts on the same base (`1.2.0-alpha.3` on `beta` → `1.2.0-beta.1`), or `stable` drops the
-/// suffix without incrementing (`1.2.0-rc.1` → `1.2.0`). No rung is validated: `alpha` promotes to
-/// `stable` exactly as `rc` does.
-pub fn next_on_channel(current: &Version, level_version: &Version, channel: Channel) -> Version {
+/// Fails closed with [`PromotionError::AlreadyStable`] when `current` has no prerelease segment,
+/// and with [`PromotionError::Downgrade`] when the resulting candidate is not strictly greater
+/// than `current` under `Version::cmp_precedence`.
+pub fn promote(current: &Version, target: &Channel) -> Result<Version, PromotionError> {
     if current.pre.is_empty() {
-        return apply_channel(level_version, channel);
+        return Err(PromotionError::AlreadyStable {
+            current: current.clone(),
+        });
     }
-    promotion(current, channel)
-}
-
-/// The version a promotion makes of a prerelease: the current version decides, and the level never
-/// does (#326 D1).
-fn promotion(current: &Version, channel: Channel) -> Version {
-    let mut next = Version::new(current.major, current.minor, current.patch);
-    if channel != Channel::Stable {
-        next.pre = if channel.as_str() == channel_of(current) {
+    let mut candidate = Version::new(current.major, current.minor, current.patch);
+    if let Channel::Prerelease(name) = target {
+        candidate.pre = if name.as_str() == channel_of(current) {
             increment_counter(&current.pre)
         } else {
-            counter(channel, 1)
+            counter(name, 1)
         };
     }
-    next
+    if candidate.cmp_precedence(current) != Ordering::Greater {
+        return Err(PromotionError::Downgrade {
+            current: current.clone(),
+            target: target.clone(),
+            candidate,
+        });
+    }
+    Ok(candidate)
 }
 
-fn counter(channel: Channel, value: u64) -> semver::Prerelease {
-    semver::Prerelease::new(&format!("{}.{value}", channel.as_str()))
-        .expect("a ladder name and a counter are a valid prerelease")
+/// The version a channel makes of the workspace it is asked to release.
+///
+/// `level_version` decides the answer only when the workspace is on a stable version: a named
+/// level survives `--channel stable` (`1.2.3` minor becomes `1.3.0`), and a prerelease channel
+/// starts its counter on that base (`1.3.0-alpha.1`). When the workspace is already on a
+/// prerelease, the level is ignored and [`promote`] advances it forward-only.
+pub fn next_on_channel(
+    current: &Version,
+    level_version: &Version,
+    channel: &Channel,
+) -> Result<Version, PromotionError> {
+    if current.pre.is_empty() {
+        return Ok(apply_channel(level_version, channel));
+    }
+    promote(current, channel)
+}
+
+fn counter(name: &ChannelName, value: u64) -> semver::Prerelease {
+    semver::Prerelease::new(&format!("{}.{value}", name.as_str()))
+        .expect("a validated channel name and a counter are a valid prerelease")
 }
 
 /// The next counter on the suffix the version already carries: `alpha.1` → `alpha.2`.
 ///
 /// A suffix with no numeric counter (`alpha`) starts at `1`, and a counter that cannot go higher
-/// saturates instead of wrapping, so a version the tool did not cut never reads as a lower one.
+/// saturates instead of wrapping, so [`promote`] refuses it as a non-advancing candidate.
 fn increment_counter(pre: &semver::Prerelease) -> semver::Prerelease {
     let mut parts = pre.as_str().split('.');
     let name = parts.next().unwrap_or_default();
     let value = parts.next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
     semver::Prerelease::new(&format!("{name}.{}", value.saturating_add(1)))
-        .expect("a ladder name and a counter are a valid prerelease")
+        .expect("a validated channel name and a counter are a valid prerelease")
 }
 
 /// The channel a version is already published on, as the version itself reads: `stable` for a
-/// release, the identifier it carries for a prerelease. An identifier outside the ladder reads as
-/// itself, so a version the tool did not cut is never relabelled by a report.
+/// release, the identifier it carries for a prerelease.
 pub fn channel_of(version: &Version) -> &str {
     if version.pre.is_empty() {
         Channel::Stable.as_str()
@@ -133,139 +291,4 @@ pub fn channel_of(version: &Version) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn v(s: &str) -> Version {
-        s.parse().unwrap()
-    }
-
-    #[test]
-    fn a_channel_starts_its_counter_on_the_version() {
-        assert_eq!(apply_channel(&v("1.3.0"), Channel::Alpha), v("1.3.0-alpha.1"));
-        assert_eq!(apply_channel(&v("1.3.0"), Channel::Beta), v("1.3.0-beta.1"));
-        assert_eq!(apply_channel(&v("1.3.0"), Channel::Rc), v("1.3.0-rc.1"));
-    }
-
-    #[test]
-    fn stable_adds_no_prerelease_segment() {
-        assert_eq!(apply_channel(&v("1.3.0"), Channel::Stable), v("1.3.0"));
-    }
-
-    #[test]
-    fn promotion_moves_only_the_counter_of_the_channel_it_is_on() {
-        assert_eq!(
-            next_on_channel(&v("1.2.0-alpha.1"), &v("1.2.1"), Channel::Alpha),
-            v("1.2.0-alpha.2")
-        );
-        assert_eq!(
-            next_on_channel(&v("1.2.0-rc.9"), &v("1.2.9"), Channel::Rc),
-            v("1.2.0-rc.10")
-        );
-    }
-
-    #[test]
-    fn promotion_to_another_channel_restarts_its_counter_on_the_same_base() {
-        assert_eq!(
-            next_on_channel(&v("1.2.0-alpha.3"), &v("1.2.1"), Channel::Beta),
-            v("1.2.0-beta.1")
-        );
-        assert_eq!(
-            next_on_channel(&v("1.2.0-beta.7"), &v("1.3.0"), Channel::Rc),
-            v("1.2.0-rc.1")
-        );
-    }
-
-    #[test]
-    fn promotion_to_stable_drops_the_suffix_without_incrementing() {
-        assert_eq!(
-            next_on_channel(&v("1.2.0-rc.1"), &v("1.2.1"), Channel::Stable),
-            v("1.2.0")
-        );
-        // D1: no rung is validated — `alpha` promotes as `rc` does.
-        assert_eq!(
-            next_on_channel(&v("1.2.0-alpha.3"), &v("1.2.1"), Channel::Stable),
-            v("1.2.0")
-        );
-    }
-
-    #[test]
-    fn a_stable_version_keeps_the_base_the_level_cut() {
-        // D1a: a named level survives `--channel stable`; the channel adds nothing to it.
-        assert_eq!(next_on_channel(&v("1.2.3"), &v("1.3.0"), Channel::Stable), v("1.3.0"));
-        assert_eq!(
-            next_on_channel(&v("1.2.3"), &v("1.3.0"), Channel::Beta),
-            v("1.3.0-beta.1")
-        );
-    }
-
-    #[test]
-    fn promotion_of_a_suffix_with_no_counter_starts_it_at_one() {
-        assert_eq!(
-            next_on_channel(&v("1.2.0-alpha"), &v("1.2.1"), Channel::Alpha),
-            v("1.2.0-alpha.1")
-        );
-    }
-
-    #[test]
-    fn promotion_drops_build_metadata_like_a_level_does() {
-        assert_eq!(
-            next_on_channel(&v("1.2.0-alpha.1+build.7"), &v("1.2.1"), Channel::Alpha),
-            v("1.2.0-alpha.2")
-        );
-    }
-
-    #[test]
-    fn a_version_reads_back_the_channel_it_carries() {
-        assert_eq!(channel_of(&v("1.3.0")), "stable");
-        assert_eq!(channel_of(&v("1.3.0-alpha.1")), "alpha");
-        assert_eq!(channel_of(&v("1.3.0-rc.12")), "rc");
-        assert_eq!(channel_of(&v("1.3.0-experimental.1")), "experimental");
-    }
-
-    #[test]
-    fn patch_bump() {
-        assert_eq!(bump(&v("1.2.3"), Bump::Patch), v("1.2.4"));
-    }
-
-    #[test]
-    fn minor_bump() {
-        assert_eq!(bump(&v("1.2.3"), Bump::Minor), v("1.3.0"));
-    }
-
-    #[test]
-    fn major_bump() {
-        assert_eq!(bump(&v("1.2.3"), Bump::Major), v("2.0.0"));
-    }
-
-    #[test]
-    fn drops_prerelease_and_build_metadata() {
-        assert_eq!(bump(&v("1.2.3-alpha.1"), Bump::Minor), v("1.3.0"));
-        assert_eq!(bump(&v("1.2.3+build.42"), Bump::Patch), v("1.2.4"));
-        assert_eq!(bump(&v("1.2.3-rc.1+build.2"), Bump::Major), v("2.0.0"));
-    }
-
-    #[test]
-    fn zero_components_stay_zero() {
-        assert_eq!(bump(&v("0.5.1"), Bump::Minor), v("0.6.0"));
-    }
-
-    #[test]
-    fn major_bump_from_zero_zero_x() {
-        assert_eq!(bump(&v("0.0.7"), Bump::Major), v("1.0.0"));
-    }
-
-    #[test]
-    fn patch_and_minor_from_zero_zero_x() {
-        assert_eq!(bump(&v("0.0.7"), Bump::Patch), v("0.0.8"));
-        assert_eq!(bump(&v("0.0.7"), Bump::Minor), v("0.1.0"));
-    }
-
-    #[test]
-    fn field_math_idempotency() {
-        let base = v("1.2.3");
-        assert_eq!(bump(&bump(&base, Bump::Patch), Bump::Patch), v("1.2.5"));
-        assert_eq!(bump(&bump(&base, Bump::Minor), Bump::Minor), v("1.4.0"));
-        assert_eq!(bump(&bump(&base, Bump::Major), Bump::Major), v("3.0.0"));
-    }
-}
+mod tests;

@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::args::{optional_bool, optional_enum, optional_str, optional_str_array, require_str, root_prop};
 use crate::runner::{ContractError, CutverRunner, RunOutcome, outcome_to_tool_result};
 
-/// Returns the `tools/list` payload advertising the 9 read-only tools and 10 mutating tools.
+/// Returns the `tools/list` payload advertising the 9 read-only tools and 11 mutating tools.
 pub fn tools_list_result() -> Value {
     let mut tools = vec![
         tool_def(
@@ -22,7 +22,11 @@ pub fn tools_list_result() -> Value {
                 "properties": {
                     "root": root_prop(),
                     "level": { "type": "string", "enum": ["auto", "patch", "minor", "major"] },
-                    "channel": { "type": "string", "enum": ["alpha", "beta", "rc", "stable"] },
+                    "channel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target channel (alpha, beta, rc, stable, or any valid lowercase SemVer prerelease identifier such as dev, canary, preview)."
+                    },
                     "first_release": { "type": "boolean" },
                     "skip_preflight": { "type": "array", "items": { "type": "string" } }
                 }
@@ -170,7 +174,7 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
             if let Some(level) = optional_enum(args, "level", &["auto", "patch", "minor", "major"])? {
                 argv.push(level.to_string());
             }
-            if let Some(ch) = optional_enum(args, "channel", &["alpha", "beta", "rc", "stable"])? {
+            if let Some(ch) = optional_str(args, "channel")? {
                 argv.push("--channel".to_string());
                 argv.push(ch.to_string());
             }

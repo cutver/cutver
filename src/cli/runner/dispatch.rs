@@ -4,7 +4,7 @@ use crate::cli::machine::{self, FailureCode};
 use crate::cli::style::Theme;
 use crate::config::gates;
 
-use super::bump::{BumpMode, BumpOutput, run_bump};
+use super::bump::{BumpMode, BumpOutput, run_bump, run_promote_cmd};
 use super::changelog::run_changelog;
 use super::doctor::run_doctor;
 use super::external::run_external;
@@ -101,6 +101,38 @@ pub fn run(args: Cli) -> i32 {
                     &skip_preflight,
                     first_release,
                     BumpMode { defer_publish, channel },
+                    BumpOutput { json, report },
+                )
+            }
+            ReleaseCommands::Promote {
+                channel,
+                dry_run,
+                skip_preflight,
+                defer_publish,
+                no_push,
+                json,
+                report,
+            } => {
+                if no_push && !defer_publish {
+                    print_error(
+                        FailureCode::Promote,
+                        "`--no-push` requires `--defer-publish`\n  Where: `cutver release promote`, before loading configuration or modifying the workspace\n  Fix: pass `--defer-publish --no-push` to cut the promotion commit locally without pushing the branch. Nothing was written, staged, committed or tagged.",
+                    );
+                    return 1;
+                }
+                let mut config = match load_config(&warnings, root, args.global.config) {
+                    Ok(c) => c,
+                    Err(code) => return code,
+                };
+                if no_push {
+                    config.publish.push = false;
+                }
+                run_promote_cmd(
+                    &config,
+                    channel,
+                    dry_run,
+                    &skip_preflight,
+                    defer_publish,
                     BumpOutput { json, report },
                 )
             }

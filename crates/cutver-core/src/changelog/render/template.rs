@@ -27,7 +27,7 @@ fn group_by_scope_filter(seq: Vec<Value>) -> Value {
     if !other_items.is_empty() {
         result.push((String::new(), other_items));
     }
-    Value::from_serialize(result)
+    Value::from(minijinja::value::Serde(result))
 }
 
 /// Canonical order for the type sections a template renders.
@@ -67,7 +67,7 @@ fn group_by_type_filter(seq: Vec<Value>) -> Value {
 
     let mut res: Vec<(String, Vec<Value>)> = groups.into_iter().collect();
     res.sort_by_key(|(type_str, _)| type_sort_key(type_str));
-    Value::from_serialize(res)
+    Value::from(minijinja::value::Serde(res))
 }
 
 /// The canonical release sections, in the order a release reads them.
@@ -134,11 +134,11 @@ fn group_by_section_filter(seq: Vec<Value>) -> Value {
         .map(|(label, (rank, items))| (rank, label, items))
         .collect();
     res.sort_by_key(|(rank, label, _)| (*rank, label.to_ascii_lowercase()));
-    Value::from_serialize(
+    Value::from(minijinja::value::Serde(
         res.into_iter()
             .map(|(_, label, items)| (label, items))
             .collect::<Vec<_>>(),
-    )
+    ))
 }
 
 /// Create a configured MiniJinja environment with custom globals.
@@ -261,7 +261,7 @@ pub fn normalize_legacy_tokens(template: &str) -> String {
 pub fn interpolate_string(template: &str, context: &InterpolationContext) -> Result<String, Error> {
     let normalized = normalize_legacy_tokens(template);
     let env = create_environment();
-    let val = minijinja::Value::from_serialize(context);
+    let val = minijinja::Value::from(minijinja::value::Serde(context));
     env.render_str(&normalized, val).map_err(|e| Error::TemplateRender {
         detail: format!("{e:#}"),
     })
@@ -284,8 +284,13 @@ pub fn render_source(template_str: &str, context: &ReleaseContext) -> Result<Str
     // MiniJinja drops a template's trailing newline by default, as Jinja2 does. A generated source
     // file must end exactly where its template says it ends, so the newline is kept here and only
     // here: the changelog path trims anyway and is unaffected.
-    env.set_keep_trailing_newline(true);
-    let val = minijinja::Value::from_serialize(context);
+    env.set_syntax(
+        minijinja::syntax::SyntaxConfig::builder()
+            .keep_trailing_newline(true)
+            .build()
+            .expect("default delimiters with keep_trailing_newline are valid"),
+    );
+    let val = minijinja::Value::from(minijinja::value::Serde(context));
     env.render_str(template_str, val).map_err(|e| Error::TemplateRender {
         detail: format!("{e:#}"),
     })

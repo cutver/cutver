@@ -15,7 +15,7 @@ fn test_integrity_verification_success_plain_and_prefix() {
     let name = PluginName::new("test-plugin").unwrap();
     let mut hasher = Sha256::new();
     hasher.update(MINIMAL_WASM);
-    let hex = format!("{:x}", hasher.finalize());
+    let hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
 
     assert!(verify_sha256(&name, MINIMAL_WASM, Some(&hex)).is_ok());
     let prefixed = format!("sha256:{hex}");

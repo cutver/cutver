@@ -41,7 +41,7 @@ needs, the two linux clippy steps land in that third bucket with their reason. T
 that type-checks what a `#[cfg(unix)]` file hides on Windows, so a change that touches platform-gated code
 is not verified until it runs somewhere it can.
 
-The gate does not replace CI entirely: CI also runs `cargo publish --dry-run --locked`, the runners for the
+The gate does not replace CI entirely: CI also runs `cargo publish --workspace --dry-run --locked`, the runners for the
 operating systems this host is not, and the same suites inside a hosted runner's environment. Run the publish
 dry-run yourself after touching `Cargo.toml` or what the crate ships; the platform legs are what CI adds.
 

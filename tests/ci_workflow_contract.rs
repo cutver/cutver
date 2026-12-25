@@ -353,7 +353,7 @@ const EXEMPT: [(&str, &str); 1] = [(
      (CONTRACT.md, Pillar IV.5)",
 )];
 
-/// `ci.yml` enforces the documentation line ceiling as a shell loop inside the `test` job, where this
+/// `ci.yml` enforces the documentation line ceiling as a shell loop inside the `docs` job, where this
 /// file cannot see it as a step, so an over-long document failed only in CI — three times in one day.
 /// This mirrors that loop locally: same ceiling, same file set, no network and no workflow step.
 #[test]

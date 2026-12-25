@@ -3,6 +3,27 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v2.3.0 — 2026-12-25
+
+### ✨ Features
+- **workspace**: add [workspace] versioning, manifest globs, and Cargo workspace inheritance (ADR-0013) in [#522](https://github.com/cutver/cutver/pull/522) ([33df15b](https://github.com/cutver/cutver/commit/33df15baa7b2d30ce26400fad9385c6c3bc2aa52)) by @Row0902
+- **release**: add validated custom prerelease channels and cutver release promote (ADR-0012) in [#520](https://github.com/cutver/cutver/pull/520) ([9d556a1](https://github.com/cutver/cutver/commit/9d556a18f8d1f5f84099de4b8072976343ee8d55)) by @Row0902
+
+### 📚 Documentation
+- redesign README and refresh v2.3.0 release notes in [#526](https://github.com/cutver/cutver/pull/526) ([f11999f](https://github.com/cutver/cutver/commit/f11999f9ad8a99d02e42823b26207d37574ab753)) by @Row0902
+- **contract**: evolve Pillar VII and add capability ADRs 0014-0019 in [#524](https://github.com/cutver/cutver/pull/524) ([5f7270c](https://github.com/cutver/cutver/commit/5f7270c2e6a67e0803c29a0bf7ae67fb67ae7330)) by @Row0902
+
+### 🛠️ Maintenance
+- skip heavy OS runners on docs-only pull requests in [#525](https://github.com/cutver/cutver/pull/525) ([7fe2eb1](https://github.com/cutver/cutver/commit/7fe2eb1e47808c04b9c44cc0fad658d02306d11f)) by @Row0902
+- **publish**: verify full workspace in publish dry-run in [#523](https://github.com/cutver/cutver/pull/523) ([f0767f1](https://github.com/cutver/cutver/commit/f0767f136c4ca354c5c4abd78f6b4156cc0233be)) by @Row0902
+- **deps**: update workspace dependencies to latest stable versions in [#521](https://github.com/cutver/cutver/pull/521) ([135c1cd](https://github.com/cutver/cutver/commit/135c1cde7888fc19a5898062fc9d3ae3871fb7ff)) by @Row0902
+- **rules**: add the deterministic e2e rule suite with source-derived atom coverage in [#519](https://github.com/cutver/cutver/pull/519) ([f14560f](https://github.com/cutver/cutver/commit/f14560f3855572e92a65bfb17957479e073a6a4a)) by @Row0902
+- **skills**: sync Cutver 2.2 skills (v1.1.0) and v2.2.0 post-release notes in [#518](https://github.com/cutver/cutver/pull/518) ([0cbd85a](https://github.com/cutver/cutver/commit/0cbd85aa86ac88d0297395e38ebafc858f6026f8)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v2.2.0...v2.3.0](https://github.com/cutver/cutver/compare/v2.2.0...v2.3.0)
 ## v2.2.0 — 2026-12-17
 
 ### ✨ Features

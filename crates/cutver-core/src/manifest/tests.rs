@@ -9,6 +9,7 @@ fn pyproject_entry(table: Option<&str>) -> Manifest {
         path: ManifestPath::parse("pyproject.toml").unwrap(),
         package: None,
         primary: true,
+        versioning: None,
         kind: ManifestKind::Pyproject {
             table: table.map(str::to_string),
         },

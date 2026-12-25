@@ -28,6 +28,19 @@ covers = [
 evidence = "tests/config_deprecations.rs::a_typo_is_refused_with_the_same_sentence_a_removed_key_gets"
 
 [[rule]]
+id = "config.table.workspace.closed-key-set"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "workspace is a closed key set: versioning is accepted and any other key is rejected with error.code config before anything is written."
+surface = "[workspace]"
+covers = [
+  "config-table:workspace",
+  "config-key:workspace.versioning",
+]
+evidence = "tests/unknown_config_keys.rs::workspace_table_accepts_versioning_and_rejects_unknown_key"
+
+[[rule]]
 id = "config.table.manifest.closed-key-set"
 layer = "A0"
 kind = "rejection"
@@ -37,8 +50,10 @@ surface = "[[manifest]]"
 covers = [
   "config-table:manifest",
   "config-key:manifest.path",
+  "config-key:manifest.glob",
   "config-key:manifest.package",
   "config-key:manifest.primary",
+  "config-key:manifest.versioning",
   "config-key:manifest.kind",
   "config-key:manifest.field",
   "config-key:manifest.version_name_field",

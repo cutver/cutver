@@ -33,9 +33,7 @@ kind = "cargo-package"
 primary = true
 ```
 
-> **Gotcha**: only `[package] version` is read and written (`crates/cutver-core/src/manifest/cargo_toml.rs:11,27`). A Cargo workspace that inherits its version — `[workspace.package] version` or `version.workspace = true` — fails with `FieldNotFound("package.version")`. Workspace awareness is planned, not implemented (see [the roadmap](../internals/design.md)).
-
-Updates `[package] version = "..."`, preserving comments and structure via `toml_edit`. Produces a single-line diff:
+Supports `[package] version`, virtual/hybrid workspace roots using `[workspace.package] version`, and members using `version.workspace = true` (all three TOML spellings). Inheriting members resolve their effective version from the nearest enclosing `Cargo.toml` inside the workspace root, are checked for drift by `cutver doctor`, and keep `version.workspace = true` untouched during `bump`. Updates preserve comments and formatting via `toml_edit`. Produces a single-line diff:
 ```diff
 -version = "0.9.0"
 +version = "0.10.0"

@@ -14,4 +14,10 @@ pub trait ManifestEditor: std::fmt::Debug + Send + Sync {
     fn as_template(&self) -> Option<&super::TemplateEditor> {
         None
     }
+
+    /// True when this manifest inherits its version from an enclosing workspace manifest
+    /// (for example Cargo `version.workspace = true`) rather than declaring its own literal.
+    fn inherits_workspace_version(&self, _content: &str) -> Result<bool, Error> {
+        Ok(false)
+    }
 }

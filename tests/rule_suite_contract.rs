@@ -244,7 +244,8 @@ fn the_derivations_only_see_the_published_atoms() {
 
     let config = config_atoms();
     let tables: BTreeSet<&String> = config.iter().filter(|atom| atom.starts_with("config-table:")).collect();
-    assert_eq!(tables.len(), 12, "ROOT_KEYS changed shape: {tables:?}");
+    assert_eq!(tables.len(), 13, "ROOT_KEYS changed shape: {tables:?}");
+    assert!(config.contains("config-key:workspace.versioning"));
     assert!(config.contains("config-key:git.tag_prefix"));
     assert!(config.contains("config-key:permissions.filesystem"));
 }
@@ -303,6 +304,7 @@ fn quoted_strings(text: &str) -> Vec<String> {
 fn table_of(const_name: &str) -> Option<&'static str> {
     match const_name {
         "VERSION_KEYS" => Some("version"),
+        "WORKSPACE_KEYS" => Some("workspace"),
         "MANIFEST_KEYS" => Some("manifest"),
         "CHANGELOG_KEYS" => Some("changelog"),
         "GIT_KEYS" => Some("git"),

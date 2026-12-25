@@ -14,6 +14,73 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Classifies pull request diffs so documentation-only pull requests never reserve scarce hosted
+  # macOS or Windows runners. `pull_request:` stays bare on purpose: `paths-ignore` would prevent
+  # `CI gate` from reporting at all, stalling the `main` ruleset permanently.
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: classify
+        shell: bash
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
+          if [ -z "$files" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$files" | grep -vqE '^(docs/.*|README\.md|CONTRIBUTING\.md|CONTRACT\.md|\.github/releases/.*|CHANGELOG\.md)$'; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Always runs on every pull request and push. CONTRACT.md:140 sets a hard ceiling of 200 lines
+  # per document; on docs-only PRs this job also runs the contract and documentation test suites so
+  # `CI gate` remains meaningful without booting macOS or Windows runners.
+  docs:
+    name: Documentation & contract checks
+    needs: [changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Documentation line budget
+        run: |
+          status=0
+          # CONTRACT.md is exempt by name and the exemption lives in the test that mirrors this loop,
+          # so it reads as a decision instead of as an omission from this glob.
+          for file in README.md CONTRIBUTING.md $(find docs -type f -name '*.md' | sort); do
+            lines=$(wc -l < "$file" | tr -d ' ')
+            if [ "$lines" -gt 200 ]; then
+              echo "::error file=$file::$file has $lines lines; the ceiling is 200 (CONTRACT.md:140)"
+              status=1
+            fi
+          done
+          exit $status
+      - name: Lock/manifest agreement
+        if: needs.changes.outputs.docs_only == 'true'
+        shell: bash
+        run: sh scripts/lock-agreement.sh
+      - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.docs_only == 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: needs.changes.outputs.docs_only == 'true'
+      - name: Contract and documentation tests
+        if: needs.changes.outputs.docs_only == 'true'
+        run: cargo test --locked --test freeze_scope_list --test ci_workflow_contract --test documentation_examples
+
   # Runs WITHOUT `--features plugins` on purpose: this job is the Pillar VI.4
   # guard that the lean build (no Extism, no WASM dependency tree) keeps
   # compiling, linting and passing. Keep that guard on every OS — the plugins
@@ -23,6 +90,8 @@ jobs:
   # resolved graph.
   test:
     name: Test (${{ matrix.label }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -89,23 +158,6 @@ jobs:
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
-      # CONTRACT.md:140 sets a hard ceiling of 200 lines per document; nothing
-      # failed closed on it, so the entry point drifted past it. Runs here rather
-      # than as its own job so the `gate` wiring keeps its exact three legs.
-      - name: Documentation line budget
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          status=0
-          # CONTRACT.md is exempt by name and the exemption lives in the test that mirrors this loop,
-          # so it reads as a decision instead of as an omission from this glob.
-          for file in README.md CONTRIBUTING.md $(find docs -type f -name '*.md' | sort); do
-            lines=$(wc -l < "$file" | tr -d ' ')
-            if [ "$lines" -gt 200 ]; then
-              echo "::error file=$file::$file has $lines lines; the ceiling is 200 (CONTRACT.md:140)"
-              status=1
-            fi
-          done
-          exit $status
 
   # Covers the `plugins` feature: Extism, the WASM driver, and the seven
   # `#[cfg(feature = "plugins")]` sites under src/. Without this job the whole
@@ -122,6 +174,8 @@ jobs:
   # consumes, and these runners already are the declared triples.
   test-plugins:
     name: Test with plugins feature (${{ matrix.os }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -148,6 +202,8 @@ jobs:
 
   publish-dry-run:
     name: Publish dry-run
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -174,18 +230,29 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [test, test-plugins, publish-dry-run]
+    needs: [changes, docs, test, test-plugins, publish-dry-run]
     runs-on: ubuntu-latest
     steps:
       - name: Every build, test, lint and package leg succeeded
         env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.docs.result }}
           TEST: ${{ needs.test.result }}
           TEST_PLUGINS: ${{ needs.test-plugins.result }}
           PUBLISH_DRY_RUN: ${{ needs.publish-dry-run.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
         run: |
           set -eu
-          printf 'test=%s test-plugins=%s publish-dry-run=%s\n' \
-            "$TEST" "$TEST_PLUGINS" "$PUBLISH_DRY_RUN"
-          test "$TEST" = success
-          test "$TEST_PLUGINS" = success
-          test "$PUBLISH_DRY_RUN" = success
+          printf 'changes=%s docs=%s docs_only=%s test=%s test-plugins=%s publish-dry-run=%s\n' \
+            "$CHANGES" "$DOCS" "$DOCS_ONLY" "$TEST" "$TEST_PLUGINS" "$PUBLISH_DRY_RUN"
+          test "$CHANGES" = success
+          test "$DOCS" = success
+          if [ "$DOCS_ONLY" = true ]; then
+            test "$TEST" = skipped
+            test "$TEST_PLUGINS" = skipped
+            test "$PUBLISH_DRY_RUN" = skipped
+          else
+            test "$TEST" = success
+            test "$TEST_PLUGINS" = success
+            test "$PUBLISH_DRY_RUN" = success
+          fi

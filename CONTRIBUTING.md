@@ -147,8 +147,9 @@ them lives outside this repository, which is why the names are pinned by exact s
 `tests/ci_workflow_contract.rs` — rename one side alone and every pull request waits forever on a check that
 never reports.
 
-`CI gate` collapses three legs (`test`, `test-plugins`, `publish-dry-run`) into one status, so a new job in
-`ci.yml` must be added to the gate's `needs` and to that test's `LEGS`, or its failures block nothing.
+`CI gate` collapses five legs (`changes`, `docs`, `test`, `test-plugins`, `publish-dry-run`) into one status,
+so a new job in `ci.yml` must be added to the gate's `needs` and to that test's `LEGS`, or its failures block
+nothing. Pull requests that only touch documentation run `changes` and `docs` and skip the three heavy OS legs.
 
 **The label trap:** the check requires *exactly one* `type:*` label, and it answers `opened` as well as
 `labeled`. On `opened` the labels are read from the event payload, and on a brand-new pull request there are

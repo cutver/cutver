@@ -352,8 +352,8 @@ fn every_job_that_runs_a_locked_command_runs_the_gate_first() {
         );
     }
     assert_eq!(
-        checked, 3,
-        "the workflow has three jobs that run cargo with `--locked` (`test`, `test-plugins`, \
+        checked, 4,
+        "the workflow has four jobs that run cargo with `--locked` (`docs`, `test`, `test-plugins`, \
          `publish-dry-run`); found {checked}. A new leg needs its own gate step, then this number"
     );
 }

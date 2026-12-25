@@ -69,6 +69,10 @@ jobs:
             fi
           done
           exit $status
+      - name: Lock/manifest agreement
+        if: needs.changes.outputs.docs_only == 'true'
+        shell: bash
+        run: sh scripts/lock-agreement.sh
       - uses: dtolnay/rust-toolchain@stable
         if: needs.changes.outputs.docs_only == 'true'
       - uses: Swatinem/rust-cache@v2

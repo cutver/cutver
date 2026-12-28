@@ -1,4 +1,4 @@
-//! JSON Schema tool definitions for the 10 mutating MCP tools (`#324` T5, S2, S8).
+//! JSON Schema tool definitions for the 11 mutating MCP tools (`#324` T5, S2, S8).
 //!
 //! Every mutating tool sets `additionalProperties: false` and exposes zero approval, confirmation,
 //! or token parameters so a model cannot self-authorize.

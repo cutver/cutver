@@ -112,36 +112,30 @@ is evidence, not a report of something that happened.
   "artifacts": [{ "glob": "dist/*.tar.gz", "at_least": 8, "description": "release archives", "matched": 8 }],
   "gates": [{ "name": "ci", "conclusion": "success", "commit": "abc1234", "verified_at": "2026-11-18", "run": null }],
   "needs": [{ "phase": "publish", "kind": "env", "name": "CARGO_REGISTRY_TOKEN", "status": "unmet" }],
-  "blockers": []
+  "blockers": [], "releasable": true, "tag_prefix": "v", "notes_path": null
 }
 ```
 
 `read_only` is always `true` — a property of the command, not of the invocation. `commit` is `HEAD`,
 the commit the release would be cut from; `branch` is the checked-out branch, `null` on a detached `HEAD`.
 
-- `notes` is the **rendered** entry the release would prepend, produced without writing the changelog.
-  A plan that cannot render it fails with exit `1` and a `plan` envelope; it never emits `"notes": null`.
+- `notes` is the **rendered** entry the release would prepend, produced without writing the changelog;
+  a plan that cannot render it fails with exit `1` and a `plan` envelope instead of `"notes": null`.
 - `phases` is the release in order — `validate` (`mutates: false`), `mutate` and `publish` (`mutates:
-  true`) — one step per thing the run would do, derived from the same computation `bump` runs, so it
-  cannot describe a pipeline that does not exist.
-- `artifacts` carries one entry per declared `[[artifact]]`: `glob`, `at_least`, `description` (only
-  when set) and `matched`, the number of files the glob matches right now. It is a count, never a
-  verdict: a plan never blocks on a missing artifact, because the assets are built after it plans.
-- `gates` carries one entry per gate the release requires — `[gates] require` in union with
-  `--require-gate` — in declaration order: `name`, `conclusion` (`"success"`, `"failure"`) and the
-  `commit`, `verified_at` and `run` an attestation recorded. All four are `null` together when no
-  attestation covers the commit this plan reports, because one recorded for another commit is not
-  this release's, and a file that does not parse is not an attestation. A gate is data here, like a
-  blocker: `publish` is where a verdict refuses a release.
-- `needs` is the array the `doctor --json` section describes, read by the same resolver, so a CI job
-  preflights a phase without running it. It is **absent** — not empty — when the document declares no
-  `[needs.<phase>]` table, which keeps an undeclared project's object byte-identical to the one it
-  printed before the table existed.
-- `blockers` lists the guards that would abort a real `bump` — a dirty tree under
-  `[git] require_clean_tree`, a `[git] require_branch` that does not match, a release tag that already
-  exists locally or on the remote, an invalid tag name — one self-contained line each, naming what to
-  fix. **A blocked plan still exits `0`**: the release decision belongs to the consumer, and exit `1`
-  keeps its single meaning, "no plan could be computed".
+  true`) — derived from the same computation `bump` runs, so it cannot describe a different pipeline.
+- `artifacts` lists each declared `[[artifact]]`: `glob`, `at_least`, `description` (when set) and
+  `matched`, the files matching now. It is a count, never a blocker: assets are built after planning.
+- `gates` lists each required gate (`[gates] require` plus `--require-gate`) in declaration order:
+  `name`, `conclusion` (`"success"`, `"failure"`), `commit`, `verified_at` and `run`. All four are
+  `null` when no valid attestation covers `commit`; `publish` is where a verdict refuses a release.
+- `needs` mirrors `doctor --json` via the same resolver, so CI preflights a phase without running it.
+  It is **absent** (not empty) when no `[needs.<phase>]` table is declared, preserving prior bytes.
+- `blockers` lists guards that would abort a real `bump` — dirty tree (`[git] require_clean_tree`),
+  wrong `[git] require_branch`, local/remote tag collision, invalid tag name — one line each with a fix.
+  **A blocked plan still exits `0`**: exit `1` means "no plan could be computed".
+- `releasable` is `false` on a no-op or when the `current_version` tag exists with no commits since it
+  (unless `--first-release` or promote-only); `tag_prefix` mirrors `[git] tag_prefix`; `notes_path` is
+  the declared `[release_notes]` path for `tag`, or `null` when `[release_notes]` is undeclared.
 
 ## `changelog latest --json`
 

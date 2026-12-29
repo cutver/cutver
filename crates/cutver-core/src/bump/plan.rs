@@ -51,7 +51,7 @@ use self::document::{serialize_preflight, serialize_version};
 pub use self::finish::{PlanArtifact, PlanGate};
 use self::guards::{branch_blocker, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility};
 pub(crate) use self::request::{ComputeRequest, PlanMode};
-use self::resolve::{floating_tag, resolve_next_version};
+use self::resolve::{floating_tag, is_releasable, resolve_next_version};
 /// Everything one release decides, plus the document `cutver plan` prints.
 ///
 /// The keys and their order are the contract of `cutver plan --json` (#326 S2); the fields below the
@@ -108,6 +108,12 @@ pub struct ReleasePlan {
     /// One self-contained reason per guard a real run would abort on. A blocked plan still exits `0`
     /// (#326 S4, L6).
     pub blockers: Vec<String>,
+    /// Whether this release has work to cut (#535).
+    pub releasable: bool,
+    /// Configured `[git] tag_prefix` used to build `tag` (#535).
+    pub tag_prefix: String,
+    /// Declared release-notes path for `tag`, or `None` when `[release_notes]` is undeclared (#535).
+    pub notes_path: Option<String>,
     // ---- below here: the run's own state, never part of the document ----
     #[serde(skip)]
     pub(crate) source: String,
@@ -323,6 +329,10 @@ impl ReleasePlan {
         // The declared needs travel with the plan whatever else it settles: a no-op plan reports them
         // too, and a document that declares none reports no key at all (#326 gap 8, S5).
         let needs = (!config.needs.is_empty()).then(|| config.needs.resolve(repo));
+        let releasable = is_releasable(config, repo, &current, &next, request)?;
+        let tag_prefix = config.git.tag_prefix.clone();
+        let notes = &config.release_notes;
+        let notes_path = notes.declared.then(|| notes.path_for(&tag));
 
         Ok(Self {
             read_only: true,
@@ -346,6 +356,9 @@ impl ReleasePlan {
             gates: Vec::new(),
             needs,
             blockers,
+            releasable,
+            tag_prefix,
+            notes_path,
             source: source_entry.path.clone(),
             root_dir: repo.clone(),
             rationale,

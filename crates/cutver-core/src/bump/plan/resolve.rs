@@ -82,6 +82,28 @@ pub(super) fn floating_tag(config: &Config, next: &Version, no_op: bool) -> Floa
     }
 }
 
+/// Whether the release described by this plan has work to cut (#535).
+///
+/// A no-op (`!first_release && next == current`) is never releasable. A first release or promotion
+/// is always releasable. Otherwise, if the tag for `current` already exists and no commits follow
+/// it, there is nothing new to release.
+pub(super) fn is_releasable(
+    config: &Config,
+    repo: &std::path::Path,
+    current: &Version,
+    next: &Version,
+    request: ComputeRequest<'_>,
+) -> Result<bool, Error> {
+    if !request.first_release && next == current {
+        return Ok(false);
+    }
+    if request.first_release || request.promote_only {
+        return Ok(true);
+    }
+    let current_tag = git::tag_name(&config.git.tag_prefix, &current.to_string());
+    Ok(!(git::tag_exists(repo, &current_tag)? && git::commits_since(repo, Some(&current_tag))?.is_empty()))
+}
+
 /// The version the run cuts: the level (or the plugin) decides the base, and a channel the caller
 /// named decides what the workspace is on top of it (#326 S1, D1). A caller that named no channel
 /// keeps the version the level and the manifests already decided.

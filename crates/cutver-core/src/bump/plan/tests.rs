@@ -51,6 +51,9 @@ fn document() -> ReleasePlan {
         gates: Vec::new(),
         needs: None,
         blockers: vec!["release tag already exists locally (points at abc1234); delete it".into()],
+        releasable: true,
+        tag_prefix: "v".into(),
+        notes_path: None,
         source: "Cargo.toml".into(),
         root_dir: PathBuf::from("/workspace"),
         rationale: None,
@@ -81,7 +84,7 @@ fn the_document_carries_exactly_the_documented_keys_in_order() {
     // The order is read from the rendered bytes, not from a `Value`: `serde_json::Value` sorts
     // its object's keys, so it cannot witness an order at all.
     let json = serde_json::to_string(&document()).expect("the plan serializes");
-    const KEYS: [&str; 17] = [
+    const KEYS: [&str; 20] = [
         "read_only",
         "level",
         "current_version",
@@ -99,6 +102,9 @@ fn the_document_carries_exactly_the_documented_keys_in_order() {
         "artifacts",
         "gates",
         "blockers",
+        "releasable",
+        "tag_prefix",
+        "notes_path",
     ];
     let mut positions: Vec<(usize, &str)> = KEYS
         .iter()

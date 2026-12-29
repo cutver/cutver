@@ -1291,9 +1291,10 @@ fn the_promotion_publishes_by_channel() {
     );
 }
 
-/// The guard every package-manager step carries: the channel `cutver release bump` reported decides, and a
-/// missing token still skips the step instead of failing it.
-const STABLE_ONLY_PACKAGING: &str = "if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')";
+/// The guard every package-manager step carries: the channel `cutver release bump` reported decides,
+/// scoped to the org-owned `cutver` GitHub App token so neither target falls back to `Row0902`.
+const STABLE_ONLY_PACKAGING: &str =
+    "if: needs.version.outputs.channel == 'stable' && steps.bot-token.outputs.token != ''";
 
 /// The winget step's guard, which is the same channel rule without the token escape hatch.
 ///
@@ -1320,8 +1321,8 @@ fn script_code(path: &str) -> String {
 
 /// The two steps that write to a tap or a bucket, each with the `git clone` that proves it is one.
 const PACKAGE_MANAGER_STEPS: [(&str, &str); 2] = [
-    ("Update Homebrew tap formula", "homebrew-tap.git\" tap\n"),
-    ("Update Scoop bucket manifest", "scoop-bucket.git\" scoop\n"),
+    ("Update Homebrew tap formula", "cutver/homebrew-tap.git\" tap\n"),
+    ("Update Scoop bucket manifest", "cutver/scoop-bucket.git\" scoop\n"),
 ];
 
 /// D3/S8: the tap and the bucket are stable-only, and a prerelease says it skipped them. A
@@ -1332,6 +1333,15 @@ const PACKAGE_MANAGER_STEPS: [(&str, &str); 2] = [
 fn the_package_manager_steps_publish_only_on_a_stable_channel() {
     let workflow = repo_text(".github/workflows/release.yml");
     let publish = job(&workflow, "publish");
+
+    let dist_token = step_containing(publish, "Generate distribution bot token");
+    for expected in ["id: bot-token", "owner: cutver", "homebrew-tap", "scoop-bucket"] {
+        assert!(
+            dist_token.contains(expected),
+            "`Generate distribution bot token` must stay scoped to `cutver/homebrew-tap` and \
+             `cutver/scoop-bucket` (missing `{expected}`): {dist_token}"
+        );
+    }
 
     // A third `git clone` added without a gate is the regression no per-step assertion can see. The
     // winget step below submits through the REST API, so it is a third surface and still not a third
@@ -1859,11 +1869,7 @@ fn the_plain_package_installs_the_plugin_enabled_build() {
         brew.matches("grep \"cutver-plugins-${VERSION}-").count() == 4,
         "the sums come from the `cutver-plugins-` lines of SHA256SUMS: {brew}"
     );
-    for kept in [
-        "bin.install \"cutver\"",
-        "conflicts_with \"cutver-plugins\"",
-        "assert_match \"cutver #{version}\"",
-    ] {
+    for kept in ["bin.install \"cutver\"", "assert_match \"cutver #{version}\""] {
         assert!(
             brew.contains(kept),
             "the formula must keep `{kept}`: the asset changed, not the package"
@@ -1907,6 +1913,7 @@ fn the_cutver_plugins_shims_are_retired() {
     for retired in [
         "Update Homebrew tap plugin formula",
         "Formula/cutver-plugins.rb",
+        "conflicts_with \"cutver-plugins\"",
         "Generate Scoop bucket plugin manifest",
         "bucket/cutver-plugins.json",
     ] {

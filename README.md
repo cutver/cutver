@@ -53,7 +53,7 @@ Package managers and containers ship the plugin-enabled build (`cutver-plugins-<
 | :--- | :--- |
 | Windows (winget) | `winget install cutver.cutver` |
 | Windows (Scoop) | `scoop install cutver` |
-| macOS / Linux (Homebrew) | `brew install Row0902/tap/cutver` |
+| macOS / Linux (Homebrew) | `brew install cutver/tap/cutver` |
 | Rust (Cargo) | `cargo install cutver --features plugins` |
 | Containers | `docker pull ghcr.io/cutver/cutver:latest` (`:plugins` is the same image) |
 

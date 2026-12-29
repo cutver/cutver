@@ -773,7 +773,10 @@ jobs:
         with:
           app-id: ${{ secrets.CUTVER_APP_ID }}
           private-key: ${{ secrets.CUTVER_APP_PRIVATE_KEY }}
-          owner: Row0902
+          owner: cutver
+          repositories: |
+            homebrew-tap
+            scoop-bucket
         env:
           CUTVER_APP_ID: ${{ secrets.CUTVER_APP_ID }}
           CUTVER_APP_PRIVATE_KEY: ${{ secrets.CUTVER_APP_PRIVATE_KEY }}
@@ -791,10 +794,9 @@ jobs:
         # D3: the tap is stable-only. A prerelease publishes no formula at all, and the notice step
         # above says so; the token guard stays beside the channel one so a missing secret still skips
         # this step instead of failing the release.
-        if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')
+        if: needs.version.outputs.channel == 'stable' && steps.bot-token.outputs.token != ''
         env:
-          DIST_TOKEN: ${{ steps.bot-token.outputs.token || secrets.HOMEBREW_TAP_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          DIST_TOKEN: ${{ steps.bot-token.outputs.token }}
         run: |
           TAG="${{ needs.version.outputs.tag }}"
           VERSION="${TAG#v}"
@@ -813,7 +815,7 @@ jobs:
             exit 1
           fi
 
-          git clone "https://x-access-token:${DIST_TOKEN}@github.com/Row0902/homebrew-tap.git" tap
+          git clone "https://x-access-token:${DIST_TOKEN}@github.com/cutver/homebrew-tap.git" tap
           cd tap
 
           cat <<EOF > Formula/cutver.rb
@@ -844,8 +846,6 @@ jobs:
               end
             end
 
-            conflicts_with "cutver-plugins", because: "both install the cutver binary"
-
             def install
               bin.install "cutver"
               bin.install "cutver-mcp"
@@ -868,15 +868,14 @@ jobs:
           else
             git commit -m "feat(cutver): bump cutver to ${TAG}"
             git push origin main
-            echo "Successfully updated Formula/cutver.rb to ${TAG} in Row0902/homebrew-tap."
+            echo "Successfully updated Formula/cutver.rb to ${TAG} in cutver/homebrew-tap."
           fi
 
       - name: Update Scoop bucket manifest
         # D3: the bucket is stable-only, exactly like the tap above.
-        if: needs.version.outputs.channel == 'stable' && (steps.bot-token.outputs.token != '' || env.HOMEBREW_TAP_TOKEN != '')
+        if: needs.version.outputs.channel == 'stable' && steps.bot-token.outputs.token != ''
         env:
-          DIST_TOKEN: ${{ steps.bot-token.outputs.token || secrets.HOMEBREW_TAP_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          DIST_TOKEN: ${{ steps.bot-token.outputs.token }}
         run: |
           TAG="${{ needs.version.outputs.tag }}"
           VERSION="${TAG#v}"
@@ -891,7 +890,7 @@ jobs:
             exit 1
           fi
 
-          git clone "https://x-access-token:${DIST_TOKEN}@github.com/Row0902/scoop-bucket.git" scoop
+          git clone "https://x-access-token:${DIST_TOKEN}@github.com/cutver/scoop-bucket.git" scoop
           cd scoop
 
           python3 -c "
@@ -939,7 +938,7 @@ jobs:
           else
             git commit -m "cutver: Update to version ${VERSION}"
             git push origin master
-            echo "Successfully updated bucket/cutver.json to ${VERSION} in Row0902/scoop-bucket."
+            echo "Successfully updated bucket/cutver.json to ${VERSION} in cutver/scoop-bucket."
           fi
 
       - name: Publish the winget manifest

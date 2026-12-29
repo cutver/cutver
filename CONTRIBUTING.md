@@ -116,7 +116,9 @@ committed before the dispatch rather than after it. `[release_notes] since = "v0
 `cutver.toml` is the adoption floor: the four tags from there on carry a file, and anything older predates the
 convention. `cutver doctor --check-notes` runs the same check locally, and the weekly
 `release-notes-audit.yml` reports the tags in scope that have no notes file — everything below the floor is
-out of scope by definition — instead of failing a release for history.
+out of scope by definition — instead of failing a release for history. See the
+[Ecosystem Versioning Policy](docs/reference/versioning-policy.md) for major, minor, and patch rules across
+all Cutver repositories.
 
 ## The engine comes first
 

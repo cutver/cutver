@@ -2611,3 +2611,31 @@ fn build_plugins_packages_and_smokes_cutver_mcp_beside_cutver() {
         "run-plugins.sh must verify the sibling `cutver-mcp` binary answers `initialize`"
     );
 }
+
+#[test]
+fn release_commits_and_tags_require_ssh_signing_before_mutating() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let required = [
+        "RELEASE_SSH_SIGNING_KEY",
+        "ssh-keygen -y -f",
+        "git config --global gpg.format ssh",
+        "git config --global commit.gpgsign true",
+        "git config --global tag.gpgsign true",
+    ];
+
+    for (job_id, gate) in [
+        ("version", "cutver release bump \"${{ inputs.bump || 'auto' }}\""),
+        ("publish", "cutver release publish --tag"),
+    ] {
+        let body = code(job(&workflow, job_id));
+        let gate_at = body
+            .find(gate)
+            .unwrap_or_else(|| panic!("job `{job_id}` must run `{gate}`"));
+        for needle in required {
+            let at = body
+                .find(needle)
+                .unwrap_or_else(|| panic!("job `{job_id}` must configure `{needle}`"));
+            assert!(at < gate_at, "`{needle}` must run before `{gate}` in job `{job_id}`");
+        }
+    }
+}

@@ -7,8 +7,9 @@ use std::sync::Arc;
 
 use semver::Version;
 
-use super::checks::{WorkspaceDiagnostics, evaluate};
+use super::checks::{WorkspaceDiagnostics, evaluate_scoped};
 use super::model::{DeclaredDependencies, InternalDependency, LockfileEntry, WorkspaceGraph, WorkspacePackage};
+use super::req::normalize_pkg_alias;
 use crate::bump::Error;
 use crate::bump::exec::read_effective_manifest;
 use crate::config::{Config, Manifest, VersioningMode};
@@ -57,6 +58,8 @@ pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<
     let mut packages = Vec::new();
     let mut raw_deps: Vec<(String, String, DeclaredDependencies)> = Vec::new();
     let mut lockfile_readers: BTreeMap<String, &dyn ManifestEditor> = BTreeMap::new();
+    let mut lockfile_owners: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut alias_map: BTreeMap<String, String> = BTreeMap::new();
 
     for entry in loaded {
         let rel_path = relative_path(entry.manifest.path.as_str(), root_dir);
@@ -67,20 +70,31 @@ pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<
                 path: entry.manifest.path.to_string(),
                 source,
             })?;
-        for lock_rel in entry.editor.lockfile_paths() {
-            lockfile_readers.entry(lock_rel).or_insert(entry.editor);
-        }
-        let Some(declared) = declared else {
-            continue;
-        };
         let pkg_id = entry
             .manifest
             .package
             .as_ref()
             .map(|p| p.as_str().to_string())
-            .or_else(|| declared.package_id.clone());
+            .or_else(|| declared.as_ref().and_then(|d| d.package_id.clone()));
+        for lock_rel in entry.editor.lockfile_paths() {
+            lockfile_readers.entry(lock_rel.clone()).or_insert(entry.editor);
+            if let Some(id) = &pkg_id {
+                lockfile_owners.entry(lock_rel).or_default().insert(id.clone());
+            }
+        }
+        let Some(declared) = declared else {
+            continue;
+        };
         let source_label = pkg_id.clone().unwrap_or_else(|| rel_path.clone());
         if let Some(id) = pkg_id {
+            alias_map.entry(id.clone()).or_insert_with(|| id.clone());
+            alias_map.entry(normalize_pkg_alias(&id)).or_insert_with(|| id.clone());
+            if let Some(declared_id) = &declared.package_id {
+                alias_map.entry(declared_id.clone()).or_insert_with(|| id.clone());
+                alias_map
+                    .entry(normalize_pkg_alias(declared_id))
+                    .or_insert_with(|| id.clone());
+            }
             packages.push(WorkspacePackage {
                 id,
                 manifest_path: rel_path.clone(),
@@ -91,17 +105,21 @@ pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<
         raw_deps.push((source_label, rel_path, declared));
     }
 
-    let package_ids: BTreeSet<&str> = packages.iter().map(|pkg| pkg.id.as_str()).collect();
     let mut edges = Vec::new();
     for (from, from_manifest, declared) in raw_deps {
         for dep in declared.dependencies {
-            if !package_ids.contains(dep.name.as_str()) {
+            let target = alias_map
+                .get(&dep.name)
+                .or_else(|| alias_map.get(&normalize_pkg_alias(&dep.name)));
+            let Some(canonical_to) = target else {
                 continue;
-            }
+            };
+            let declared_to = (dep.name != *canonical_to).then_some(dep.name);
             edges.push(InternalDependency {
                 from: from.clone(),
                 from_manifest: from_manifest.clone(),
-                to: dep.name,
+                to: canonical_to.clone(),
+                declared_to,
                 requirement: dep.requirement,
                 kind: dep.kind,
                 optional: dep.optional,
@@ -109,9 +127,19 @@ pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<
         }
     }
 
-    let lockfiles = read_lockfiles(root_dir, &lockfile_readers)?;
+    let mut lockfiles = read_lockfiles(root_dir, &lockfile_readers)?;
+    for (_path, entries) in &mut lockfiles {
+        for entry in entries {
+            if let Some(canonical) = alias_map
+                .get(&entry.package)
+                .or_else(|| alias_map.get(&normalize_pkg_alias(&entry.package)))
+            {
+                entry.package = canonical.clone();
+            }
+        }
+    }
     let graph = WorkspaceGraph::new(packages, edges);
-    Ok(evaluate(graph, &lockfiles))
+    Ok(evaluate_scoped(graph, &lockfiles, &lockfile_owners))
 }
 
 fn read_lockfiles(

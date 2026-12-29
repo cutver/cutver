@@ -17,7 +17,15 @@ pub fn editor_for_with_manager(
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<Box<dyn ManifestEditor>, Error> {
     match &entry.kind {
-        config::ManifestKind::Json { field } => Ok(Box::new(json::JsonEditor::new(field.clone()))),
+        config::ManifestKind::Json { field } => {
+            let is_package_json = entry
+                .path
+                .as_str()
+                .rsplit(['/', '\\'])
+                .next()
+                .is_some_and(|name| name == "package.json");
+            Ok(Box::new(json::JsonEditor::new_for_path(field.clone(), is_package_json)))
+        }
         config::ManifestKind::CargoPackage => Ok(Box::new(cargo_toml::CargoEditor)),
         config::ManifestKind::Gradle {
             version_name_field,

@@ -151,7 +151,7 @@ fn apply_cascade_with_bumped(
                 .editor
                 .write_dependency_requirement(
                     &current_content,
-                    &update.to_package,
+                    update.declared_name(),
                     update.kind,
                     &update.current_requirement,
                     &update.next_requirement,

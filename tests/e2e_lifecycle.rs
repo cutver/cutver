@@ -703,8 +703,8 @@ post_bump = "echo bun-lock >> bun.lock && echo uv-lock >> uv.lock && echo pdm-lo
 "#;
     fixture.write("package.json", PACKAGE_JSON);
     fixture.write("cutver.toml", toml);
-    fixture.write("bun.lock", "bun-lock-initial\n");
-    fixture.write("uv.lock", "uv-lock-initial\n");
+    fixture.write("bun.lock", BUN_LOCK);
+    fixture.write("uv.lock", UV_LOCK);
     fixture.write("pdm.lock", "pdm-lock-initial\n");
     init_git_repo(fixture);
     initial_commit(fixture);

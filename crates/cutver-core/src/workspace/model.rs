@@ -41,9 +41,17 @@ pub struct InternalDependency {
     pub from: String,
     pub from_manifest: String,
     pub to: String,
+    pub declared_to: Option<String>,
     pub requirement: Option<String>,
     pub kind: DependencyKind,
     pub optional: bool,
+}
+
+impl InternalDependency {
+    /// Returns the exact dependency name spelled in the dependent manifest.
+    pub fn declared_name(&self) -> &str {
+        self.declared_to.as_deref().unwrap_or(&self.to)
+    }
 }
 
 /// One resolved entry extracted from a workspace lockfile.

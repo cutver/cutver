@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use semver::{Version, VersionReq};
+use semver::Version;
 use thiserror::Error;
 
 use super::model::{DependencyKind, WorkspaceGraph};
+use super::req::{compute_next_requirement, requirement_matches};
 
 /// One surgical dependency requirement rewrite computed for a reverse dependent.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -13,9 +14,17 @@ pub struct CascadeUpdate {
     pub from_manifest: String,
     pub kind: DependencyKind,
     pub to_package: String,
+    pub declared_to: Option<String>,
     pub current_requirement: String,
     pub next_requirement: String,
     pub from_package: String,
+}
+
+impl CascadeUpdate {
+    /// Returns the exact dependency name spelled in the dependent manifest.
+    pub fn declared_name(&self) -> &str {
+        self.declared_to.as_deref().unwrap_or(&self.to_package)
+    }
 }
 
 /// Failure returned when a dependency requirement cannot be updated deterministically.
@@ -53,7 +62,7 @@ pub fn plan_cascade(
         };
         if edge.kind == DependencyKind::Dev
             && edge.optional
-            && VersionReq::parse(current_req).is_ok_and(|req| req.matches(next_version))
+            && requirement_matches(current_req, next_version).unwrap_or(false)
         {
             continue;
         }
@@ -73,6 +82,7 @@ pub fn plan_cascade(
             from_manifest: edge.from_manifest.clone(),
             kind: edge.kind,
             to_package: edge.to.clone(),
+            declared_to: edge.declared_to.clone(),
             current_requirement: current_req.to_string(),
             next_requirement: next_req,
             from_package: edge.from.clone(),
@@ -81,63 +91,4 @@ pub fn plan_cascade(
     updates.sort();
     updates.dedup();
     Ok(updates)
-}
-
-fn compute_next_requirement(current: &str, next_version: &Version) -> Result<Option<String>, ()> {
-    let trimmed = current.trim();
-    if is_compound_or_wildcard(trimmed) {
-        return check_satisfied_only(trimmed, next_version);
-    }
-    let (prefix, version_part) = split_simple_operator(trimmed);
-    if Version::parse(version_part).is_ok() {
-        let candidate = format!("{prefix}{next_version}");
-        return Ok((candidate != trimmed).then_some(candidate));
-    }
-    if is_partial_semver(version_part) && prefix != "=" {
-        if VersionReq::parse(trimmed).is_ok_and(|req| req.matches(next_version)) {
-            return Ok(None);
-        }
-        let dots = version_part.matches('.').count();
-        let candidate = match dots {
-            0 => format!("{prefix}{}", next_version.major),
-            _ => format!("{prefix}{}.{}", next_version.major, next_version.minor),
-        };
-        return Ok((candidate != trimmed).then_some(candidate));
-    }
-    check_satisfied_only(trimmed, next_version)
-}
-
-fn is_compound_or_wildcard(req: &str) -> bool {
-    req.contains(',')
-        || req.contains(char::is_whitespace)
-        || req == "*"
-        || req.starts_with(">=")
-        || req.starts_with("<=")
-        || req.starts_with('>')
-        || req.starts_with('<')
-}
-
-fn split_simple_operator(req: &str) -> (&str, &str) {
-    for op in ["^", "~", "="] {
-        if let Some(rest) = req.strip_prefix(op) {
-            return (op, rest);
-        }
-    }
-    ("", req)
-}
-
-fn is_partial_semver(part: &str) -> bool {
-    let segments: Vec<&str> = part.split('.').collect();
-    matches!(segments.len(), 1 | 2)
-        && segments
-            .iter()
-            .all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_digit()))
-}
-
-fn check_satisfied_only(req_str: &str, next_version: &Version) -> Result<Option<String>, ()> {
-    let parsed = VersionReq::parse(req_str).map_err(|_| ())?;
-    if parsed.matches(next_version) {
-        return Ok(None);
-    }
-    Err(())
 }

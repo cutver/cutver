@@ -207,6 +207,22 @@ name = "cutver-e2e"
 version = "1.2.3"
 "#;
 
+pub const BUN_LOCK: &str = r#"{
+  "lockfileVersion": 1,
+  "workspaces": {
+    "": { "name": "cutver-e2e", "version": "1.2.3" }
+  }
+}
+"#;
+
+pub const UV_LOCK: &str = r#"version = 1
+
+[[package]]
+name = "cutver-e2e"
+version = "1.2.3"
+source = { editable = "." }
+"#;
+
 pub const GRADLE_KTS: &str = r#"plugins {
     id("com.android.application")
 }

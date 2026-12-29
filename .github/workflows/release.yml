@@ -103,10 +103,33 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.release-token.outputs.token }}
 
-      - name: Setup Git bot credentials
+      # GitHub Apps cannot own SSH Signing Keys, and GitHub only marks an SSH-signed commit or
+      # annotated tag `Verified` when the committer/tagger email matches a verified email on the
+      # account that owns the signing key. The push and GitHub Release creation still authenticate
+      # with `cutver-release[bot]`'s app token above.
+      - name: Setup Git signing identity
         run: |
-          git config --global user.name "cutver-release[bot]"
-          git config --global user.email "${{ secrets.CUTVER_APP_ID || 'github-actions' }}+cutver-release[bot]@users.noreply.github.com"
+          git config --global user.name "Row0902"
+          git config --global user.email "167712855+Row0902@users.noreply.github.com"
+
+      - name: Configure SSH commit and tag signing
+        env:
+          RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_SSH_SIGNING_KEY" ]; then
+            echo "::error::RELEASE_SSH_SIGNING_KEY secret is missing; refusing to create unsigned release commits or tags."
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/release_signing_key"
+          umask 077
+          printf '%s\n' "$RELEASE_SSH_SIGNING_KEY" > "$key_path"
+          chmod 600 "$key_path"
+          ssh-keygen -y -f "$key_path" > /dev/null
+          git config --global gpg.format ssh
+          git config --global user.signingkey "$key_path"
+          git config --global commit.gpgsign true
+          git config --global tag.gpgsign true
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -565,14 +588,33 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.release-token.outputs.token }}
 
-      # The tag `cutver release publish` creates is annotated, and this job is a fresh runner that inherits
-      # no global git config: without an identity `git tag -a` fails with "unable to auto-detect
-      # email address", after the bump push and before the release exists. Same bot identity as the
-      # version job, so the tag carries the #166 attribution instead of the runner's.
-      - name: Setup Git bot credentials
+      # The tag `cutver release publish` creates is annotated, and this job is a fresh runner that
+      # inherits no global git config: configure the same SSH signing identity and dedicated CI
+      # signing key as the version job so the tag carries a GitHub `Verified` signature while the
+      # push and GitHub Release stay authenticated as `cutver-release[bot]`.
+      - name: Setup Git signing identity
         run: |
-          git config --global user.name "cutver-release[bot]"
-          git config --global user.email "${{ secrets.CUTVER_APP_ID || 'github-actions' }}+cutver-release[bot]@users.noreply.github.com"
+          git config --global user.name "Row0902"
+          git config --global user.email "167712855+Row0902@users.noreply.github.com"
+
+      - name: Configure SSH commit and tag signing
+        env:
+          RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_SSH_SIGNING_KEY" ]; then
+            echo "::error::RELEASE_SSH_SIGNING_KEY secret is missing; refusing to create unsigned release commits or tags."
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/release_signing_key"
+          umask 077
+          printf '%s\n' "$RELEASE_SSH_SIGNING_KEY" > "$key_path"
+          chmod 600 "$key_path"
+          ssh-keygen -y -f "$key_path" > /dev/null
+          git config --global gpg.format ssh
+          git config --global user.signingkey "$key_path"
+          git config --global commit.gpgsign true
+          git config --global tag.gpgsign true
 
       # Same rationale as the version job: the CLI that publishes is the one built from this
       # commit, never the previously published binary. The plugin-enabled variant is required, or

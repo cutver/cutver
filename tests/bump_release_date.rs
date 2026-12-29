@@ -164,6 +164,7 @@ tag_prefix = "v"
             dry_run: true,
             resume: false,
             release_date: SECOND_DATE.to_string(),
+            package: None,
         },
     )
     .expect("a dry-run publish of a declared version must plan");

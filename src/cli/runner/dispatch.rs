@@ -77,6 +77,7 @@ pub fn run(args: Cli) -> i32 {
                 no_push,
                 json,
                 report,
+                package,
             } => {
                 if no_push && !defer_publish {
                     print_error(
@@ -100,7 +101,11 @@ pub fn run(args: Cli) -> i32 {
                     dry_run,
                     &skip_preflight,
                     first_release,
-                    BumpMode { defer_publish, channel },
+                    BumpMode {
+                        defer_publish,
+                        channel,
+                        package,
+                    },
                     BumpOutput { json, report },
                 )
             }
@@ -112,6 +117,7 @@ pub fn run(args: Cli) -> i32 {
                 no_push,
                 json,
                 report,
+                package,
             } => {
                 if no_push && !defer_publish {
                     print_error(
@@ -133,6 +139,7 @@ pub fn run(args: Cli) -> i32 {
                     dry_run,
                     &skip_preflight,
                     defer_publish,
+                    package.as_deref(),
                     BumpOutput { json, report },
                 )
             }
@@ -142,12 +149,21 @@ pub fn run(args: Cli) -> i32 {
                 json,
                 skip_preflight,
                 first_release,
+                package,
             } => {
                 let config = match load_config(&warnings, root, args.global.config) {
                     Ok(c) => c,
                     Err(code) => return code,
                 };
-                run_plan(&config, level, &skip_preflight, first_release, channel, json)
+                run_plan(
+                    &config,
+                    level,
+                    &skip_preflight,
+                    first_release,
+                    channel,
+                    package.as_deref(),
+                    json,
+                )
             }
             ReleaseCommands::Publish {
                 tag,
@@ -157,6 +173,7 @@ pub fn run(args: Cli) -> i32 {
                 dry_run,
                 resume,
                 json,
+                package,
             } => {
                 let config = match load_config(&warnings, root, args.global.config) {
                     Ok(c) => c,
@@ -179,6 +196,7 @@ pub fn run(args: Cli) -> i32 {
                         dry_run,
                         resume,
                         release_date: super::release_date(),
+                        package,
                     },
                     json,
                 )

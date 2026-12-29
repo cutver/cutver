@@ -24,7 +24,7 @@ pub(super) const ROOT_KEYS: &[&str] = &[
     "needs",
 ];
 pub(super) const VERSION_KEYS: &[&str] = &["current_source", "strategy", "plugin"];
-pub(super) const WORKSPACE_KEYS: &[&str] = &["versioning"];
+pub(super) const WORKSPACE_KEYS: &[&str] = &["versioning", "release_units", "tag_template"];
 /// Union of every `ManifestKind` variant's keys. The flattened enum owns these,
 /// so the schema pass cannot know which kind a given table declares without
 /// duplicating serde's tag dispatch; the union keeps every valid key accepted.
@@ -34,6 +34,7 @@ pub(super) const MANIFEST_KEYS: &[&str] = &[
     "package",
     "primary",
     "versioning",
+    "changelog",
     "kind",
     "field",
     "version_name_field",

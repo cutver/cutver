@@ -1,10 +1,5 @@
-use std::path::Path;
-
-use semver::Version;
-
 use crate::bump::exec::changelog::apply_changelog;
-use crate::bump::exec::guard::bump_level_name;
-use crate::bump::exec::hooks::{run_post_bump_hook, run_pre_bump_hook};
+use crate::bump::exec::hooks::{run_plugin_post_bump, run_plugin_pre_bump, run_post_bump_hook, run_pre_bump_hook};
 use crate::bump::exec::manifest::apply;
 use crate::bump::exec::needs;
 use crate::bump::exec::notes;
@@ -16,8 +11,6 @@ use crate::bump::{Error, Summary};
 use crate::changelog;
 use crate::config::Config;
 use crate::git;
-use crate::plugin::PluginManager;
-use crate::plugin::dto::{PostBumpPayload, PreBumpPayload};
 use crate::preflight;
 use crate::semver_bump::Channel;
 
@@ -35,6 +28,55 @@ pub fn run(
     release_date: &str,
 ) -> Result<Summary, Error> {
     run_with_first_release(config, bump_kind, dry_run, skip_preflight, false, channel, release_date)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_for_package(
+    config: &Config,
+    bump_kind: impl Into<BumpLevel>,
+    dry_run: bool,
+    skip_preflight: &[String],
+    first_release: bool,
+    defer_publish: bool,
+    channel: Option<Channel>,
+    package: Option<&str>,
+    release_date: &str,
+) -> Result<Summary, Error> {
+    run_staged(
+        config,
+        bump_kind,
+        dry_run,
+        skip_preflight,
+        first_release,
+        false,
+        defer_publish,
+        channel,
+        package,
+        release_date,
+    )
+}
+
+pub fn run_promote_for_package(
+    config: &Config,
+    channel: Channel,
+    dry_run: bool,
+    skip_preflight: &[String],
+    defer_publish: bool,
+    package: Option<&str>,
+    release_date: &str,
+) -> Result<Summary, Error> {
+    run_staged(
+        config,
+        BumpLevel::Auto,
+        dry_run,
+        skip_preflight,
+        false,
+        true,
+        defer_publish,
+        Some(channel),
+        package,
+        release_date,
+    )
 }
 
 pub fn run_with_first_release(
@@ -55,6 +97,7 @@ pub fn run_with_first_release(
         false,
         false,
         channel,
+        None,
         release_date,
     )
 }
@@ -80,6 +123,7 @@ pub fn run_deferred_publish(
         false,
         true,
         channel,
+        None,
         release_date,
     )
 }
@@ -105,6 +149,7 @@ pub fn run_promote(
         true,
         defer_publish,
         Some(channel),
+        None,
         release_date,
     )
 }
@@ -121,6 +166,7 @@ fn run_staged(
     promote_only: bool,
     defer_publish: bool,
     channel: Option<Channel>,
+    package: Option<&str>,
     release_date: &str,
 ) -> Result<Summary, Error> {
     let repo = &config.root_dir;
@@ -131,6 +177,7 @@ fn run_staged(
         channel: channel.as_ref(),
         promote_only,
         defer_publish,
+        package,
         mode: if dry_run { PlanMode::DryRun } else { PlanMode::Write },
     };
     // Stage 1 of the one computation (`crates/cutver-core/src/bump/plan.rs`): the guards, the versions, the tag, the
@@ -181,11 +228,12 @@ fn run_staged(
         .expect("a release run loads its plugin manager before the guards run");
     // The entry the host just rendered, not a second derivation: a plugin publishes exactly what
     // the changelog says, heading included. `None` when the project declares no changelog.
+    let tag_prefix = git::TagPrefix::new(&plan.tag_prefix);
     let release_notes = changelog_plan
         .update
         .as_ref()
         .and_then(|update| update.updated.as_deref())
-        .and_then(changelog::release_notes);
+        .and_then(|rendered| changelog::extract_latest_with_prefix(rendered, true, &tag_prefix));
     let mut transaction = MutationTransaction::new(repo);
     // Every fallible step from here to `transaction.commit()` routes its error through
     // `transaction.abort`, which rolls back now and folds any rollback failure into the returned
@@ -268,6 +316,7 @@ fn run_staged(
             tag: &plan.tag,
             commit: &release_commit,
             notes: release_notes.as_deref(),
+            package: plan.package_name.as_deref(),
             dry_run,
             defer_publish,
             phase: Phase::Inline,
@@ -282,7 +331,7 @@ fn run_staged(
         dry_run,
         preflight: preflight_plan,
         touched,
-        changelog: config.changelog.path.clone(),
+        changelog: plan.package_changelog_path.or_else(|| config.changelog.path.clone()),
         commit_message: plan.commit_message,
         commit: release_commit.clone(),
         tag: plan.tag,
@@ -298,56 +347,4 @@ fn run_staged(
         rationale: plan.rationale,
         root_dir: Some(config.root_dir.clone()),
     })
-}
-
-fn run_plugin_pre_bump(
-    manager: &PluginManager,
-    repo: &Path,
-    current: &Version,
-    next: &Version,
-    bump_level: BumpLevel,
-    tag: &str,
-    dry_run: bool,
-) -> Result<(), Error> {
-    let payload = PreBumpPayload {
-        root_dir: repo.to_string_lossy().replace('\\', "/"),
-        current_version: current.to_string(),
-        next_version: next.to_string(),
-        bump_level: bump_level_name(bump_level).to_string(),
-        tag_name: tag.to_string(),
-        dry_run,
-    };
-    for plugin_name in manager.plugins_for_event("on_pre_bump") {
-        let res = manager.dispatch_pre_bump(plugin_name, &payload)?;
-        if !res.allow {
-            return Err(Error::PreBumpRejected {
-                plugin: plugin_name.clone(),
-                reason: res.reason.unwrap_or_else(|| "pre-bump checks failed".to_string()),
-            });
-        }
-    }
-    Ok(())
-}
-
-fn run_plugin_post_bump(
-    manager: &PluginManager,
-    repo: &Path,
-    current: &Version,
-    next: &Version,
-    tag: &str,
-    modified_files: &[String],
-    dry_run: bool,
-) -> Result<(), Error> {
-    let payload = PostBumpPayload {
-        root_dir: repo.to_string_lossy().replace('\\', "/"),
-        current_version: current.to_string(),
-        next_version: next.to_string(),
-        tag_name: tag.to_string(),
-        modified_files: modified_files.to_vec(),
-        dry_run,
-    };
-    for plugin_name in manager.plugins_for_event("on_post_bump") {
-        manager.dispatch_post_bump(plugin_name, &payload)?;
-    }
-    Ok(())
 }

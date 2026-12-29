@@ -30,6 +30,7 @@ pub fn load(path: impl AsRef<Path>) -> Result<Config, ConfigError> {
         let resolved = resolve(&config.root_dir, m.path.as_str());
         m.path = ManifestPath::parse(resolved)?;
     }
+    super::workspace::resolve_manifest_changelogs(&mut config);
     if let Some(ref mut p) = config.changelog.path {
         *p = resolve(&config.root_dir, p);
     }
@@ -38,9 +39,7 @@ pub fn load(path: impl AsRef<Path>) -> Result<Config, ConfigError> {
     }
     resolve_plugin_filesystem(&mut config)?;
     validate(&config)?;
-    // A template sink's `template` is validated as repository-relative and then must stop being relative:
-    // `crates/cutver-core/src/manifest/dispatch.rs` hands the string to `TemplateEditor`, which reads it against the process
-    // CWD. Resolved after `validate` on purpose — validation must see the spelling the user wrote (#287).
+    // `template` is validated repo-relative, then resolved against `root_dir` after `validate` (#287).
     for m in &mut config.manifest {
         if let ManifestKind::Template {
             template: Some(template),
@@ -145,7 +144,7 @@ pub(crate) fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
-fn resolve(root: &Path, path: &str) -> String {
+pub(crate) fn resolve(root: &Path, path: &str) -> String {
     let p = Path::new(path);
     let resolved = if p.is_absolute() {
         strip_verbatim_prefix(p.to_path_buf())

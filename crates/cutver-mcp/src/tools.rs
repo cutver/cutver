@@ -28,7 +28,12 @@ pub fn tools_list_result() -> Value {
                         "description": "Target channel (alpha, beta, rc, stable, or any valid lowercase SemVer prerelease identifier such as dev, canary, preview)."
                     },
                     "first_release": { "type": "boolean" },
-                    "skip_preflight": { "type": "array", "items": { "type": "string" } }
+                    "skip_preflight": { "type": "array", "items": { "type": "string" } },
+                    "package": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target one package in an independent workspace ([workspace] release_units = \"independent\")."
+                    }
                 }
             }),
             false,
@@ -177,6 +182,10 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
             if let Some(ch) = optional_str(args, "channel")? {
                 argv.push("--channel".to_string());
                 argv.push(ch.to_string());
+            }
+            if let Some(pkg) = optional_str(args, "package")? {
+                argv.push("--package".to_string());
+                argv.push(pkg.to_string());
             }
             if optional_bool(args, "first_release")? {
                 argv.push("--first-release".to_string());

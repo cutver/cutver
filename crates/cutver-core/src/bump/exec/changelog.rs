@@ -17,18 +17,16 @@ pub(crate) struct ChangelogPlanParams<'a> {
     pub(crate) current: &'a Version,
     pub(crate) next: &'a Version,
     pub(crate) tag: &'a str,
-    /// The date this release stamps, `YYYY-MM-DD`, settled by the caller (#288 S2).
-    ///
-    /// Threaded rather than read here: the entry a bump writes must carry the date the same run
-    /// reported, which a second reading of the wall clock can no longer guarantee across midnight.
     pub(crate) release_date: &'a str,
     pub(crate) auto_commits: Option<Vec<conventional::ConventionalCommit>>,
     pub(crate) dry_run: bool,
     pub(crate) first_release: bool,
     pub(crate) plugin_manager: Option<&'a crate::plugin::PluginManager>,
-    /// Release scope assembled before manifest compute, so template sinks can render with the same
-    /// context the changelog uses. `None` on a dry run, where nothing is rendered.
     pub(crate) scope: Option<ReleaseScope>,
+    pub(crate) prev_tag_override: Option<&'a str>,
+    pub(crate) changelog_path_override: Option<&'a str>,
+    pub(crate) tag_prefix: &'a str,
+    pub(crate) flat_package_body: bool,
 }
 
 /// Everything one release needs from Git, assembled once per run.
@@ -49,6 +47,8 @@ pub(crate) fn assemble_scope(params: &ChangelogPlanParams<'_>) -> Result<Release
     let mut warnings = Vec::new();
     let latest_tag = if params.first_release {
         None
+    } else if let Some(prev) = params.prev_tag_override {
+        Some(prev.to_string())
     } else {
         git::latest_tag(params.repo, Some(&params.config.git.tag_prefix))?
     };
@@ -148,9 +148,6 @@ fn first_time_contributors_or_warn(result: io::Result<Vec<String>>, warnings: &m
 }
 
 /// Declared workspace packages as `(name, manifest path)` in declaration order.
-///
-/// The changelog only enters per-package routing when this is non-empty, so a configuration that
-/// never declares `package` never asks git for path-filtered selection at all (S2).
 fn declared_packages(config: &Config) -> Vec<(&str, &Path)> {
     config
         .manifest
@@ -170,12 +167,7 @@ fn parse_messages(commits: &[git::RawCommit]) -> Vec<conventional::ConventionalC
     conventional::parse_and_deduce_bump(&messages).1
 }
 
-/// Render the changelog body, routing grouped package sections only when a package is declared
-/// and the mode can express them (S3, S5, S6, S7).
-///
-/// This function is the single gate for per-package selection: with no declared package it calls
-/// the flat renderer and never touches [`git::commits_by_package`]. Plugin and custom-template
-/// modes keep today's flat rendering even when packages are declared.
+/// Render the changelog body, routing grouped package sections when packages are declared.
 fn render_changelog_body(
     config: &Config,
     repo: &Path,
@@ -230,28 +222,30 @@ fn render_changelog_body(
 
 pub(crate) fn prepare_changelog(params: ChangelogPlanParams<'_>) -> Result<ChangelogPlan, Error> {
     let mut params = params;
-    let Some(cl_path) = &params.config.changelog.path else {
+    let Some(cl_path) = params
+        .changelog_path_override
+        .or(params.config.changelog.path.as_deref())
+    else {
         return Ok(ChangelogPlan::none());
     };
+    let cl_path = cl_path.to_string();
     let mut warnings = Vec::new();
     if params.dry_run {
-        // A rehearsal records the path it would prepend to and renders nothing: `apply_changelog`
-        // never writes on a dry run, so the bytes it would have written are never needed.
         return Ok(ChangelogPlan {
             update: Some(ChangelogUpdate {
-                path: cl_path.clone(),
+                path: cl_path,
                 original: None,
                 updated: None,
             }),
             warnings,
         });
     }
-    let original = read_existing(cl_path)?;
+    let original = read_existing(&cl_path)?;
     let (updated, scope_warnings) = render_entry(&mut params, original.as_deref().unwrap_or_default())?;
     warnings.extend(scope_warnings);
     Ok(ChangelogPlan {
         update: Some(ChangelogUpdate {
-            path: cl_path.clone(),
+            path: cl_path,
             original,
             updated,
         }),
@@ -259,30 +253,23 @@ pub(crate) fn prepare_changelog(params: ChangelogPlanParams<'_>) -> Result<Chang
     })
 }
 
-/// The rendered entry the release would prepend, computed without writing the changelog (#326 S3).
-///
-/// `cutver plan` cannot show notes a real run would not write, so this renders the same entry
-/// [`prepare_changelog`] prepends and returns its newest section. It reads the changelog through the
-/// same [`read_existing`], so an absent file renders against empty content exactly as the run that
-/// would create it does: a plan must not refuse what the bump would do (#289 S1b). `Ok(None)` means
-/// no entry could be rendered — the configuration declares no changelog, the changelog already
-/// carries this version (`compute_update` returns `None`), or the rendered changelog holds no
-/// section to extract. The caller fails closed on it rather than printing a plan that claims notes
-/// it never rendered.
+/// Renders the entry the release would prepend without writing the changelog (#326 S3).
 pub(crate) fn preview_notes(params: ChangelogPlanParams<'_>) -> Result<Option<String>, Error> {
     let mut params = params;
-    let Some(cl_path) = &params.config.changelog.path else {
+    let Some(cl_path) = params
+        .changelog_path_override
+        .or(params.config.changelog.path.as_deref())
+    else {
         return Ok(None);
     };
     let content = read_existing(cl_path)?;
     let (updated, _warnings) = render_entry(&mut params, content.as_deref().unwrap_or_default())?;
-    Ok(updated.as_deref().and_then(changelog::release_notes))
+    let prefix = git::TagPrefix::new(params.tag_prefix);
+    Ok(updated
+        .as_deref()
+        .and_then(|rendered| changelog::extract_latest_with_prefix(rendered, true, &prefix)))
 }
 
-/// Renders the changelog content one release would produce from `content`, in memory.
-///
-/// The single render authority: [`prepare_changelog`] writes what it returns, [`preview_notes`]
-/// reads the entry out of it, and neither can drift from the other.
 fn render_entry(params: &mut ChangelogPlanParams<'_>, content: &str) -> Result<(Option<String>, Vec<String>), Error> {
     let scope = match params.scope.take() {
         Some(s) => s,
@@ -295,15 +282,25 @@ fn render_entry(params: &mut ChangelogPlanParams<'_>, content: &str) -> Result<(
         context,
         warnings,
     } = scope;
-    let body = render_changelog_body(
-        params.config,
-        params.repo,
-        latest_tag.as_deref(),
-        &commits,
-        raw_commits.as_deref(),
-        &context,
-        params.plugin_manager,
-    )?;
+    let body = if params.flat_package_body {
+        changelog::render_body_with_plugin_at(
+            &params.config.changelog,
+            &commits,
+            &context,
+            params.plugin_manager,
+            &params.config.root_dir,
+        )?
+    } else {
+        render_changelog_body(
+            params.config,
+            params.repo,
+            latest_tag.as_deref(),
+            &commits,
+            raw_commits.as_deref(),
+            &context,
+            params.plugin_manager,
+        )?
+    };
     let updated = changelog::compute_update(
         content,
         params.tag,
@@ -325,10 +322,7 @@ pub(crate) fn apply_changelog(
         return Ok(());
     };
     if !dry_run && let Some(new_content) = update.updated {
-        // Unconditional: `None` is the state "this file did not exist when the run started", which
-        // rollback restores by removing it (#289). Recording only an existing file made a changelog
-        // the run created impossible to undo — the remaining half of the fail-closed transaction
-        // #261 fixed for a manifest sink.
+        // Record `None` too so rollback deletes a changelog created by this run (#289, #261).
         transaction.record_backup(update.path.clone(), update.original.clone());
         if let Err(e) = atomic::write_atomic(&update.path, &new_content) {
             return Err(Error::Changelog(changelog::Error::Write {
@@ -360,6 +354,7 @@ mod tests {
                     package: Some(crate::config::PackageName::parse("alpha").unwrap()),
                     primary: false,
                     versioning: None,
+                    changelog: None,
                     kind: crate::config::ManifestKind::CargoPackage,
                 },
                 crate::config::Manifest {
@@ -367,6 +362,7 @@ mod tests {
                     package: None,
                     primary: false,
                     versioning: None,
+                    changelog: None,
                     kind: crate::config::ManifestKind::Json {
                         field: "version".into(),
                     },

@@ -37,6 +37,8 @@ surface = "[workspace]"
 covers = [
   "config-table:workspace",
   "config-key:workspace.versioning",
+  "config-key:workspace.release_units",
+  "config-key:workspace.tag_template",
 ]
 evidence = "tests/unknown_config_keys.rs::workspace_table_accepts_versioning_and_rejects_unknown_key"
 
@@ -54,6 +56,7 @@ covers = [
   "config-key:manifest.package",
   "config-key:manifest.primary",
   "config-key:manifest.versioning",
+  "config-key:manifest.changelog",
   "config-key:manifest.kind",
   "config-key:manifest.field",
   "config-key:manifest.version_name_field",

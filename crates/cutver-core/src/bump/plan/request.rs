@@ -45,5 +45,6 @@ pub(crate) struct ComputeRequest<'a> {
     /// `prepare` reads it to know which phases the invocation really runs, so an unmet
     /// `[needs.publish]` is not refused by a rehearsal that will never publish (#326 gap 8).
     pub(crate) defer_publish: bool,
+    pub(crate) package: Option<&'a str>,
     pub(crate) mode: PlanMode,
 }

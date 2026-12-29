@@ -385,6 +385,7 @@ mod dashboard {
                 package: None,
                 primary: true,
                 versioning: None,
+                changelog: None,
                 kind: ManifestKind::CargoPackage,
             }],
             preflight: vec![(

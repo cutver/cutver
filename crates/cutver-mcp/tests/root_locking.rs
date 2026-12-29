@@ -11,7 +11,7 @@
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -377,4 +377,184 @@ fn two_distinct_roots_run_in_parallel_and_complete_independently() {
     assert_eq!(resp_a["id"], 10);
     assert_eq!(resp_a["result"]["isError"], false, "repo A: {resp_a}");
     assert!(repo_a.read("cutver.toml").contains("\"alpha\""));
+}
+
+struct ProcessHarness {
+    child: Option<Child>,
+    stdin: Option<ChildStdin>,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl ProcessHarness {
+    fn spawn() -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_cutver-mcp"))
+            .arg("--cutver")
+            .arg(cutver_binary())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .expect("spawn cutver-mcp");
+        let stdin = child.stdin.take().expect("child stdin");
+        let stdout = BufReader::new(child.stdout.take().expect("child stdout"));
+        let mut h = Self {
+            child: Some(child),
+            stdin: Some(stdin),
+            stdout,
+        };
+        h.send(&json!({
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": { "elicitation": {} },
+                "clientInfo": { "name": "cross-process-lock-test", "version": "1.0.0" }
+            }
+        }));
+        let init = h.recv();
+        assert_eq!(init["id"], 0);
+        h.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        h
+    }
+
+    fn send(&mut self, msg: &Value) {
+        let stdin = self.stdin.as_mut().expect("child stdin open");
+        writeln!(stdin, "{}", serde_json::to_string(msg).expect("json")).expect("write");
+        stdin.flush().expect("flush");
+    }
+
+    fn recv(&mut self) -> Value {
+        let mut line = String::new();
+        let n = self.stdout.read_line(&mut line).expect("read");
+        assert!(n > 0, "unexpected EOF from cutver-mcp child process");
+        serde_json::from_str(line.trim()).expect("valid JSON-RPC line")
+    }
+
+    fn kill_and_wait(&mut self) {
+        self.stdin.take();
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+impl Drop for ProcessHarness {
+    fn drop(&mut self) {
+        self.stdin.take();
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+#[test]
+fn separate_mcp_processes_enforce_cross_process_lock_and_recover_after_crash() {
+    let repo_a = TempRepo::new("xproc-a");
+    let repo_b = TempRepo::new("xproc-b");
+    let mut proc1 = ProcessHarness::spawn();
+    let mut proc2 = ProcessHarness::spawn();
+
+    // 1. Process 1 starts a mutating call on repo_a and blocks on elicitation while holding the lock.
+    proc1.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "gate_add", "arguments": { "root": repo_a.root_str(), "name": "lint" } }
+    }));
+    let elicit_1 = proc1.recv();
+    assert_eq!(elicit_1["method"], "elicitation/create", "proc1 elicit: {elicit_1}");
+
+    // 2. Process 2 attempts a mutating call on repo_a using an alias spelling (`<root>/.`).
+    //    It must refuse immediately with `busy` instead of racing or queueing.
+    let alias_a = repo_a.dir.join(".").to_string_lossy().to_string();
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": { "name": "gate_add", "arguments": { "root": alias_a, "name": "sec" } }
+    }));
+    let busy_resp = proc2.recv();
+    assert_eq!(
+        busy_resp["id"], 2,
+        "proc2 must answer busy immediately, got: {busy_resp}"
+    );
+    assert_eq!(
+        busy_resp["result"]["isError"], true,
+        "proc2 must return an error, got: {busy_resp}"
+    );
+    assert_eq!(
+        busy_resp["result"]["structuredContent"]["error"]["code"], "busy",
+        "proc2 must return typed `busy` refusal, got: {busy_resp}"
+    );
+
+    // 3. Read-only calls on repo_a from process 2 remain non-blocking.
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": { "name": "gate_list", "arguments": { "root": repo_a.root_str() } }
+    }));
+    let ro_resp = proc2.recv();
+    assert_eq!(ro_resp["id"], 3);
+    assert_eq!(ro_resp["result"]["isError"], false, "read-only call: {ro_resp}");
+
+    // 4. Process 2 mutating a distinct repository (repo_b) proceeds concurrently.
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": { "name": "gate_add", "arguments": { "root": repo_b.root_str(), "name": "beta" } }
+    }));
+    let elicit_b = proc2.recv();
+    assert_eq!(elicit_b["method"], "elicitation/create", "repo_b elicit: {elicit_b}");
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": elicit_b["id"],
+        "result": { "action": "accept", "content": { "approved": true } }
+    }));
+    let resp_b = proc2.recv();
+    assert_eq!(resp_b["id"], 4);
+    assert_eq!(resp_b["result"]["isError"], false, "repo_b mutation: {resp_b}");
+    assert!(repo_b.read("cutver.toml").contains("\"beta\""));
+
+    // 5. No lockfile is created inside the repository working tree.
+    let status = Command::new("git")
+        .current_dir(&repo_a.dir)
+        .args(["status", "--porcelain"])
+        .output()
+        .expect("git status");
+    assert!(status.status.success());
+    assert!(
+        String::from_utf8_lossy(&status.stdout).trim().is_empty(),
+        "repo_a working tree must stay clean while locked: {}",
+        String::from_utf8_lossy(&status.stdout)
+    );
+
+    // 6. Abruptly kill process 1 while it still holds the lock; OS must release the lock automatically.
+    proc1.kill_and_wait();
+
+    // 7. Process 2 can now acquire the lock on repo_a and complete the mutation.
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": { "name": "gate_add", "arguments": { "root": repo_a.root_str(), "name": "lint" } }
+    }));
+    let elicit_5 = proc2.recv();
+    assert_eq!(
+        elicit_5["method"], "elicitation/create",
+        "post-crash lock must be free: {elicit_5}"
+    );
+    proc2.send(&json!({
+        "jsonrpc": "2.0",
+        "id": elicit_5["id"],
+        "result": { "action": "accept", "content": { "approved": true } }
+    }));
+    let ok_resp = proc2.recv();
+    assert_eq!(ok_resp["id"], 5);
+    assert_eq!(ok_resp["result"]["isError"], false, "post-crash mutation: {ok_resp}");
+    assert!(repo_a.read("cutver.toml").contains("\"lint\""));
 }

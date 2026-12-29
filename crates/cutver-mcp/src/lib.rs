@@ -19,7 +19,8 @@
 //!   `config_init`, `gate_attest`, `gate_add`, `gate_remove`, `plugin_add`, `plugin_update`,
 //!   `plugin_remove`, `plugin_restore`)
 //! - Per-root non-blocking mutation locking (`S6`): distinct canonical roots run in parallel while
-//!   a second mutating call on the same repository answers `busy` immediately without queueing
+//!   a second mutating call on the same repository (within this server or in another `cutver-mcp`
+//!   process) answers `busy` immediately without queueing
 //! - Server-to-client `elicitation/create` enforcing `Planned -> Authorized -> Applied` with a
 //!   bound, single-use, expiring nonce (S2, S4, S4a, S5)
 //! - `resources/list` and `resources/read` (`cutver://server/info`)

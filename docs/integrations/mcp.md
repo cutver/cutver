@@ -86,8 +86,11 @@ directory. Every tool call requires an explicit `root` path, canonicalized once:
 - **Distinct roots run in parallel**: concurrent `tools/call` requests on different repositories
   execute simultaneously across scoped worker threads.
 - **Same-root mutations never queue**: a second mutating call targeting the same canonical `root`
-  immediately receives `error.code == "busy"` (`isError: true`) while the active mutation is
-  planning, awaiting elicitation, or applying.
+  (within the same server or in a separate `cutver-mcp` process on the same host) immediately
+  receives `error.code == "busy"` (`isError: true`) while the active mutation is planning, awaiting
+  elicitation, or applying. Cross-process coordination uses non-blocking OS file locks
+  (`File::try_lock()`) under `<temp_dir>/cutver-mcp-locks/`, leaving the repository working tree
+  clean and releasing automatically if a process exits or crashes.
 - **Read-only calls stay non-blocking**: `doctor`, `release_plan`, `gate_list`, etc. run even while
   a mutating call holds the lock on that root.
 

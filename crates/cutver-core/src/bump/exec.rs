@@ -1,4 +1,4 @@
-mod cascade;
+pub(crate) mod cascade;
 mod changelog;
 mod command;
 mod doctor;
@@ -7,6 +7,7 @@ mod hooks;
 mod manifest;
 pub(crate) mod needs;
 mod notes;
+pub(crate) mod package;
 mod pipeline;
 mod publish;
 mod transaction;
@@ -27,7 +28,9 @@ pub(crate) use manifest::{compute, current_source, read_effective_manifest};
 pub(crate) use command::{is_known_lockfile, run_publish_command};
 pub use doctor::{DoctorDiagnosis, doctor, doctor_changelog, doctor_full};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
-pub use pipeline::{run, run_deferred_publish, run_promote, run_with_first_release};
+pub use pipeline::{
+    run, run_deferred_publish, run_for_package, run_promote, run_promote_for_package, run_with_first_release,
+};
 pub use publish::{PublishRequest, PublishSummary, run_publish};
 #[allow(unused_imports)]
 pub use transaction::MutationTransaction;

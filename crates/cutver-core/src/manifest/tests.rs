@@ -10,6 +10,7 @@ fn pyproject_entry(table: Option<&str>) -> Manifest {
         package: None,
         primary: true,
         versioning: None,
+        changelog: None,
         kind: ManifestKind::Pyproject {
             table: table.map(str::to_string),
         },

@@ -76,6 +76,9 @@ fn document() -> ReleasePlan {
         first_release: false,
         release_date: "2031-07-04".into(),
         warnings: Vec::new(),
+        package_name: None,
+        package_changelog_path: None,
+        prev_tag: None,
         plugin_manager: None,
     }
 }

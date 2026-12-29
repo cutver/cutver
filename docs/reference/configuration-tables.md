@@ -12,6 +12,8 @@ Controls how non-primary workspace members relate to the repository's primary ve
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `versioning` | `string` | `"lockstep"` | `"lockstep"` bumps and drift-checks members against the primary version; `"independent"` validates members while keeping their own versions untouched. |
+| `release_units` | `string` | `"lockstep"` | `"lockstep"` cuts one shared repository release; `"independent"` enables per-package releases via `--package <NAME>` (ADR-0017 Phase 3). |
+| `tag_template` | `string` | `None` | Optional tag format for `release_units = "independent"` requiring `{package}` and `{version}` placeholders (default `"{package}-{tag_prefix}{version}"`). |
 
 ## `[version]`
 
@@ -35,6 +37,7 @@ Declares one target file to update. Multiple `[[manifest]]` blocks can be specif
 | `kind` | `string` | Yes | Parser kind: `"cargo-package"`, `"json"`, `"pyproject"`, `"gradle"`, `"regex"`, `"plugin"`, or `"template"`. |
 | `primary` | `bool` | No | When `true`, designates this manifest as primary source of truth. |
 | `versioning` | `string` | No | Overrides `[workspace] versioning` (`"lockstep"` or `"independent"`). Disallowed as `"independent"` on the primary source or template sinks. |
+| `changelog` | `string` | No | Optional per-package changelog path used when releasing this package independently (`--package <NAME>`). |
 | `field` | `string` | For `json` | Dotted field path to version string (e.g. `"version"`). Required for `json`. |
 | `table` | `string` | No | For `pyproject`: TOML table holding the version (`"project"` for PEP 621, `"tool.poetry"` for Poetry). Auto-detected when omitted. |
 | `version_name_field` | `string` | For `gradle` | Field name updated to target SemVer string. Required for `gradle`. |

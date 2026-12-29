@@ -153,3 +153,30 @@ pub(super) fn check_workspace_graph(
     }
     Err(Error::WorkspaceGraph(diag.render_summary()))
 }
+
+/// Refuses the configurations a plugin-free plan cannot compute (#326 S1).
+///
+/// The alternative is dispatching third-party code inside the one command that promises to change
+/// nothing, so the plan fails closed and names the surfaces it cannot read instead.
+pub(super) fn reject_plugin_dependencies(config: &Config) -> Result<(), Error> {
+    let manifest_plugin = config
+        .manifest
+        .iter()
+        .any(|manifest| matches!(manifest.kind, crate::config::ManifestKind::Plugin { .. }));
+    let what = if config.version.strategy == "plugin" {
+        "the next version comes from a plugin (`[version] strategy = \"plugin\"`)"
+    } else if config.changelog.format == "plugin" {
+        "the changelog entry comes from a plugin (`[changelog] format = \"plugin\"`)"
+    } else if manifest_plugin {
+        "a manifest is read and written by a plugin (`kind = \"plugin\"`)"
+    } else {
+        return Ok(());
+    };
+    Err(Error::PlanNeedsPlugin {
+        what: what.to_string(),
+        fix: "run `cutver release bump --dry-run` to rehearse a plugin-driven release, or move the surface \
+              this configuration names onto a built-in kind so `cutver release plan` can compute it without \
+              dispatching a plugin."
+            .to_string(),
+    })
+}

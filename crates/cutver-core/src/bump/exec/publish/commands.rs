@@ -33,7 +33,7 @@ pub(super) fn run(scope: &PublicationScope<'_>) -> Result<Ran, Error> {
     // entry nothing attests. Every other phase starts at the first entry.
     let total = scope.config.publish.commands.len();
     let from = match scope.phase {
-        Phase::Resuming => resume::first_unattested(scope.config, scope.commit),
+        Phase::Resuming => resume::first_unattested(scope.config, scope.commit, scope.package)?,
         Phase::Inline | Phase::Closing => 1,
     };
     let mut ran = Ran {
@@ -58,7 +58,7 @@ pub(super) fn run(scope: &PublicationScope<'_>) -> Result<Ran, Error> {
             })?;
             // Written before the next entry starts, and only for an entry that exited 0: the failure
             // above returns first, so nothing attests an entry that did not finish (S2).
-            resume::record_command(scope.config, scope.commit, position)?;
+            resume::record_command(scope.config, scope.commit, position, scope.package)?;
             ran.executed += 1;
         }
         ran.results.push(PublishCommand {

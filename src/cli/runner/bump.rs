@@ -30,6 +30,7 @@ pub struct BumpOutput {
 pub struct BumpMode {
     pub defer_publish: bool,
     pub channel: Option<Channel>,
+    pub package: Option<String>,
 }
 
 pub fn run_bump(
@@ -43,27 +44,17 @@ pub fn run_bump(
 ) -> i32 {
     let channel = mode.channel;
     let release_date = super::release_date();
-    let outcome = if mode.defer_publish {
-        bump::run_deferred_publish(
-            config,
-            level,
-            dry_run,
-            skip_preflight,
-            first_release,
-            channel,
-            &release_date,
-        )
-    } else {
-        bump::run_with_first_release(
-            config,
-            level,
-            dry_run,
-            skip_preflight,
-            first_release,
-            channel,
-            &release_date,
-        )
-    };
+    let outcome = bump::run_for_package(
+        config,
+        level,
+        dry_run,
+        skip_preflight,
+        first_release,
+        mode.defer_publish,
+        channel,
+        mode.package.as_deref(),
+        &release_date,
+    );
     match outcome {
         Ok(summary) => match emit(&summary, &output, crate::cli::ci::on_bump_success) {
             Ok(()) => 0,
@@ -85,10 +76,19 @@ pub fn run_promote_cmd(
     dry_run: bool,
     skip_preflight: &[String],
     defer_publish: bool,
+    package: Option<&str>,
     output: BumpOutput,
 ) -> i32 {
     let release_date = super::release_date();
-    match bump::run_promote(config, channel, dry_run, skip_preflight, defer_publish, &release_date) {
+    match bump::run_promote_for_package(
+        config,
+        channel,
+        dry_run,
+        skip_preflight,
+        defer_publish,
+        package,
+        &release_date,
+    ) {
         Ok(summary) => match emit(&summary, &output, crate::cli::ci::on_promote_success) {
             Ok(()) => 0,
             Err(e) => {

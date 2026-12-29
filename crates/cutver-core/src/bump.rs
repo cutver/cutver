@@ -8,8 +8,8 @@ mod tests;
 pub mod types;
 
 pub use exec::{
-    DoctorDiagnosis, doctor, doctor_changelog, doctor_full, run, run_deferred_publish, run_promote, run_publish,
-    run_with_first_release,
+    DoctorDiagnosis, doctor, doctor_changelog, doctor_full, run, run_deferred_publish, run_for_package, run_promote,
+    run_promote_for_package, run_publish, run_with_first_release,
 };
 pub use exec::{NotesDrift, UnreferencedBreaking, doctor_notes};
 pub use exec::{PublishRequest, PublishSummary};

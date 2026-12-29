@@ -26,6 +26,52 @@ pub(crate) struct LoadedComputeEntry<'a> {
     pub change: Option<Change>,
 }
 
+/// Computes changes for one independently released package plus its reverse-dependent cascades.
+pub(crate) fn compute_for_package(
+    config: &Config,
+    target_manifest: &Manifest,
+    target_package_id: &str,
+    next: &Version,
+    plugin_manager: Option<&std::sync::Arc<crate::plugin::PluginManager>>,
+) -> Result<ComputedManifests, Error> {
+    use crate::bump::exec::manifest::read_effective_manifest;
+    use crate::config::ManifestKind;
+
+    let mut loaded = Vec::with_capacity(config.manifest.len());
+    for m in &config.manifest {
+        if matches!(m.kind, ManifestKind::Template { .. }) {
+            continue;
+        }
+        let (editor, content, version, _inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+        let change = if m.path == target_manifest.path {
+            let new = editor.write_version(&content, next).map_err(|source| Error::Manifest {
+                path: m.path.to_string(),
+                source,
+            })?;
+            let changed = content != new;
+            Some(Change {
+                path: m.path.to_string(),
+                old: version.clone(),
+                original: Some(content.clone()),
+                new,
+                changed,
+            })
+        } else {
+            None
+        };
+        loaded.push(LoadedComputeEntry {
+            manifest: m,
+            editor,
+            content,
+            version,
+            versioning: config.manifest_versioning(m),
+            change,
+        });
+    }
+    let bumped = BTreeMap::from([(target_package_id.to_string(), next.clone())]);
+    apply_cascade_with_bumped(config, next, loaded, Vec::new(), &bumped)
+}
+
 /// Applies ADR-0017 Phase 2 dependency constraint cascades across already-loaded manifests.
 ///
 /// Reuses the exact editors and file bytes `compute` already loaded so no manifest or process
@@ -33,7 +79,7 @@ pub(crate) struct LoadedComputeEntry<'a> {
 pub(crate) fn apply_cascade(
     config: &Config,
     next: &Version,
-    mut loaded: Vec<LoadedComputeEntry<'_>>,
+    loaded: Vec<LoadedComputeEntry<'_>>,
     template_changes: Vec<Change>,
 ) -> Result<ComputedManifests, Error> {
     let loaded_refs: Vec<LoadedManifest<'_>> = loaded
@@ -54,7 +100,28 @@ pub(crate) fn apply_cascade(
         .filter(|pkg| pkg.versioning == VersioningMode::Lockstep && pkg.version != *next)
         .map(|pkg| (pkg.id.clone(), next.clone()))
         .collect();
-    let updates = plan_cascade(&diag.graph, &bumped).map_err(|err| Error::WorkspaceGraph(err.to_string()))?;
+    apply_cascade_with_bumped(config, next, loaded, template_changes, &bumped)
+}
+
+fn apply_cascade_with_bumped(
+    config: &Config,
+    next: &Version,
+    mut loaded: Vec<LoadedComputeEntry<'_>>,
+    template_changes: Vec<Change>,
+    bumped: &BTreeMap<String, Version>,
+) -> Result<ComputedManifests, Error> {
+    let loaded_refs: Vec<LoadedManifest<'_>> = loaded
+        .iter()
+        .map(|entry| LoadedManifest {
+            manifest: entry.manifest,
+            editor: entry.editor.as_ref(),
+            content: entry.content.as_str(),
+            version: &entry.version,
+            versioning: entry.versioning,
+        })
+        .collect();
+    let diag = analyze_loaded(&config.root_dir, &loaded_refs)?;
+    let updates = plan_cascade(&diag.graph, bumped).map_err(|err| Error::WorkspaceGraph(err.to_string()))?;
 
     let mut grouped: BTreeMap<String, Vec<CascadeUpdate>> = BTreeMap::new();
     for update in updates {

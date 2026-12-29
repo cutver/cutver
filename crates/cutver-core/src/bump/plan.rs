@@ -41,6 +41,7 @@ use crate::semver_bump::Channel;
 mod document;
 mod finish;
 mod guards;
+mod package;
 mod request;
 mod resolve;
 
@@ -51,10 +52,10 @@ pub use self::document::{PackagePlan, PlanChangelog, PlanManifest, PlanPhase};
 use self::document::{serialize_preflight, serialize_version};
 pub use self::finish::{PlanArtifact, PlanGate};
 use self::guards::{
-    branch_blocker, check_workspace_graph, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility,
+    branch_blocker, check_workspace_graph, collision_blocker, dirty_tree_blocker, one_line, reject_plugin_dependencies,
+    undeclared_compatibility,
 };
 pub(crate) use self::request::{ComputeRequest, PlanMode};
-use self::resolve::{floating_tag, is_releasable, resolve_next_version};
 /// Everything one release decides, plus the document `cutver plan` prints.
 ///
 /// The keys and their order are the contract of `cutver plan --json` (#326 S2); the fields below the
@@ -138,9 +139,13 @@ pub struct ReleasePlan {
     #[serde(skip)]
     pub(crate) release_date: String,
     #[serde(skip)]
-    /// Warnings the plan collected while planning. The caller decides how to surface them; the
-    /// engine no longer prints.
     pub warnings: Vec<String>,
+    #[serde(skip)]
+    pub(crate) package_name: Option<String>,
+    #[serde(skip)]
+    pub(crate) package_changelog_path: Option<String>,
+    #[serde(skip)]
+    pub(crate) prev_tag: Option<String>,
     /// Plugin manager loaded after guards succeed; `None` in read-only `cutver plan` (#326 L5).
     #[serde(skip)]
     plugin_manager: Option<Arc<PluginManager>>,
@@ -155,6 +160,27 @@ pub fn read_only(
     channel: Option<Channel>,
     release_date: &str,
 ) -> Result<ReleasePlan, Error> {
+    read_only_for_package(
+        config,
+        level,
+        skip_preflight,
+        first_release,
+        channel,
+        None,
+        release_date,
+    )
+}
+
+/// Computes a read-only release plan, optionally scoped to one independent package (`--package`).
+pub fn read_only_for_package(
+    config: &Config,
+    level: BumpLevel,
+    skip_preflight: &[String],
+    first_release: bool,
+    channel: Option<Channel>,
+    package: Option<&str>,
+    release_date: &str,
+) -> Result<ReleasePlan, Error> {
     reject_plugin_dependencies(config)?;
     let request = ComputeRequest {
         level,
@@ -162,44 +188,15 @@ pub fn read_only(
         first_release,
         channel: channel.as_ref(),
         promote_only: false,
-        // A plan describes the whole release, so it reports the needs of every phase it covers.
         defer_publish: false,
+        package,
         mode: PlanMode::Preview,
     };
     let plan = ReleasePlan::prepare(config, request, release_date)?;
-    // A no-op settles before stage 2: it has no release scope, no manifest change and no entry, and
-    // computing them would render a changelog entry the run never writes (#326 D1, D1a).
-    if plan.no_op() {
+    if plan.no_op() && plan.packages.is_none() {
         return Ok(plan);
     }
     plan.finish(config, request)
-}
-
-/// Refuses the configurations a plugin-free plan cannot compute (#326 S1).
-///
-/// The alternative is dispatching third-party code inside the one command that promises to change
-/// nothing, so the plan fails closed and names the surfaces it cannot read instead.
-fn reject_plugin_dependencies(config: &Config) -> Result<(), Error> {
-    let manifest_plugin = config
-        .manifest
-        .iter()
-        .any(|manifest| matches!(manifest.kind, crate::config::ManifestKind::Plugin { .. }));
-    let what = if config.version.strategy == "plugin" {
-        "the next version comes from a plugin (`[version] strategy = \"plugin\"`)"
-    } else if config.changelog.format == "plugin" {
-        "the changelog entry comes from a plugin (`[changelog] format = \"plugin\"`)"
-    } else if manifest_plugin {
-        "a manifest is read and written by a plugin (`kind = \"plugin\"`)"
-    } else {
-        return Ok(());
-    };
-    Err(Error::PlanNeedsPlugin {
-        what: what.to_string(),
-        fix: "run `cutver release bump --dry-run` to rehearse a plugin-driven release, or move the surface \
-              this configuration names onto a built-in kind so `cutver release plan` can compute it without \
-              dispatching a plugin."
-            .to_string(),
-    })
 }
 
 impl ReleasePlan {
@@ -240,26 +237,21 @@ impl ReleasePlan {
         let (source_entry, _editor, current) = current_source(config, plugin_manager.as_ref())?;
         let mut warnings = Vec::new();
         check_workspace_graph(config, plugin_manager.as_ref(), read_only, &mut blockers, &mut warnings)?;
-        let (next, prev_tag, auto_commits, rationale) =
-            resolve_next_version(config, repo, &current, request, plugin_manager.as_ref())?;
-        // #326 D1a: the request can settle on the version the workspace already carries. Stage 2
-        // computes a release scope, manifest changes and a changelog entry, and a no-op has none of
-        // them — so it settles here, with every one of those empty, instead of being computed and
-        // discarded. This is also the only way the plan reports `notes` without a real release.
-        let no_op = next == current && !request.first_release;
-        // The level the release cuts, resolved before the guard that reads it. `initial` is reported
-        // for `auto` on a first release and for nothing else: an explicitly named level is reported
-        // as named, and the guard exempts a first release on its missing previous tag instead.
-        let level = match (&rationale, request.level) {
+        let target = package::resolve_prepared_target(
+            config,
+            repo,
+            &source_entry.path,
+            current,
+            request,
+            read_only,
+            plugin_manager.as_ref(),
+        )?;
+        let no_op = target.next == target.current && !request.first_release;
+        let level = match (&target.rationale, request.level) {
             (_, BumpLevel::Auto) if request.first_release => "initial".to_string(),
             (Some(deduced), BumpLevel::Auto) => bump_level_name(deduced.level.into()).to_string(),
             (_, level) => bump_level_name(level).to_string(),
         };
-        let tag = git::tag_name(&config.git.tag_prefix, &next.to_string());
-        // #326 gap 8: the needs of the phases this invocation will run, answered before the first
-        // irreversible step of any of them — which for a `cutver bump` is the commit below — and at the
-        // site every one of those phases is answered from. A no-op releases nothing and a dry run
-        // performs none of those steps, so neither owes a declaration anything (S7, S8).
         if !no_op && request.mode != PlanMode::DryRun {
             let phases = needs::phases(config, request.defer_publish);
             match needs::unmet(config, &phases, needs::Stage::Unwritten) {
@@ -268,97 +260,86 @@ impl ReleasePlan {
                 Some(refusal) => return Err(refusal.into_error()),
             }
         }
-        // #307: a non-patch release declares what it does about compatibility before anything is
-        // written — a breaking change, or the reviewed-none footer.
-        match undeclared_compatibility(repo, &level, prev_tag.as_deref(), auto_commits.as_deref()) {
+        match undeclared_compatibility(repo, &level, target.prev_tag.as_deref(), target.auto_commits.as_deref()) {
             Ok(()) => {}
-            // A no-op releases nothing, so there is no compatibility decision it could owe.
             Err(_) if no_op => {}
             Err(err) if read_only => blockers.push(one_line(&err.to_string())),
             Err(err) => return Err(err),
         }
-        // Phase 1: the tag name is validated before anything is written. `git::tag_name` only
-        // concatenates, so an invalid `tag_prefix` used to surface when `git tag` ran — after the
-        // release commit existed (#265, finding F-09). The check reuses the `TagName` invariants rather
-        // than a second rule (finding F-15: `TagPrefix::format_tag` still returns an unvalidated name),
-        // and it runs on a dry run too, so a rehearsal cannot approve a prefix a real run would refuse.
-        match validate_tag_name(&config.git.tag_prefix, &tag) {
+        match validate_tag_name(&target.tag_prefix, &target.tag) {
             Ok(()) => {}
             Err(err) if read_only => blockers.push(one_line(&err.to_string())),
             Err(err) => return Err(err),
         }
         let interp_ctx = build_context(
             repo,
-            &current,
-            &next,
-            &tag,
-            prev_tag.as_deref(),
+            &target.current,
+            &target.next,
+            &target.tag,
+            target.prev_tag.as_deref(),
             request.level,
             request.first_release,
             release_date,
         );
-        let commit_message =
-            changelog::interpolate_string(&config.git.commit_message, &interp_ctx).map_err(Error::Changelog)?;
-        // A no-op creates no tag, so there is nothing to collide with and no remote to ask: the
-        // release tag of the version the workspace is on is exactly the state it reports.
+        let commit_message = target
+            .package_name
+            .as_deref()
+            .and_then(|_| crate::bump::exec::package::package_commit_message(&config.git.commit_message, &target.tag))
+            .map(Ok)
+            .unwrap_or_else(|| {
+                changelog::interpolate_string(&config.git.commit_message, &interp_ctx).map_err(Error::Changelog)
+            })?;
         let collision = if no_op {
             None
         } else {
-            find_tag_collision(repo, &tag, config.publish.push)?
+            find_tag_collision(repo, &target.tag, config.publish.push)?
         };
         match collision {
             None => {}
             Some(collision) if read_only => blockers.push(collision_blocker(&collision)),
-            Some(collision) => return Err(collision.into_error(&tag)),
+            Some(collision) => return Err(collision.into_error(&target.tag)),
         }
-
         let preflight = preflight::plan(&config.preflight, request.skip_preflight);
-        // Read only when the document will report them: a `bump` never prints either, and a failing
-        // `git rev-parse HEAD` must not start a release run that used to succeed.
         let (commit, branch) = if read_only {
             (git::rev_parse(repo, "HEAD")?, interp_ctx.branch.clone())
         } else {
             (String::new(), None)
         };
-        let floating = floating_tag(config, &next, no_op);
-        // The declared needs travel with the plan whatever else it settles: a no-op plan reports them
-        // too, and a document that declares none reports no key at all (#326 gap 8, S5).
         let needs = (!config.needs.is_empty()).then(|| config.needs.resolve(repo));
-        let releasable = is_releasable(config, repo, &current, &next, request)?;
-        let tag_prefix = config.git.tag_prefix.clone();
-        let notes = &config.release_notes;
-        let notes_path = notes.declared.then(|| notes.path_for(&tag));
+        let notes_path = config
+            .release_notes
+            .declared
+            .then(|| config.release_notes.path_for(&target.tag));
 
         Ok(Self {
             read_only: true,
             level,
-            current_version: current,
-            next_version: next,
-            tag,
-            floating_tag: floating.tag,
-            floating_tag_skipped: floating.skipped,
+            current_version: target.current,
+            next_version: target.next,
+            tag: target.tag,
+            floating_tag: target.floating.tag,
+            floating_tag_skipped: target.floating.skipped,
             commit,
             branch,
             commit_message,
             notes: String::new(),
             changelog: None,
             manifests: Vec::new(),
-            // Reserved and inert: nothing computes per-package plans yet (#449 S1).
-            packages: None,
+            packages: target.packages,
             preflight,
             phases: Vec::new(),
             artifacts: Vec::new(),
             gates: Vec::new(),
             needs,
             blockers,
-            releasable,
-            tag_prefix,
+            releasable: target.releasable,
+            tag_prefix: target.tag_prefix,
             notes_path,
-            source: source_entry.path.clone(),
+            source: target.source_path,
             root_dir: repo.clone(),
-            rationale,
+            rationale: target.rationale,
             interp_ctx,
-            auto_commits,
+            auto_commits: target.auto_commits,
             changes: Vec::new(),
             target_versions: BTreeMap::new(),
             changelog_plan: None,
@@ -367,6 +348,9 @@ impl ReleasePlan {
             first_release: request.first_release,
             release_date: release_date.to_string(),
             warnings,
+            package_name: target.package_name,
+            package_changelog_path: target.package_changelog_path,
+            prev_tag: target.prev_tag,
             plugin_manager,
         })
     }

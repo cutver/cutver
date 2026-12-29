@@ -35,8 +35,8 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
     // the condition is what a rehearsal stands in for: the entries it reports it would run are the
     // ones the real run attests before it gets here.
     if let Phase::Resuming = scope.phase
-        && (resume::post_release_attested(scope.config, scope.commit)
-            || !(scope.dry_run || resume::all_commands_attested(scope.config, scope.commit)))
+        && (resume::post_release_attested(scope.config, scope.commit, scope.package)?
+            || !(scope.dry_run || resume::all_commands_attested(scope.config, scope.commit, scope.package)?))
     {
         return Ok(left_alone(scope, event));
     }
@@ -76,7 +76,7 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
     // S3: the record the next resume reads. A rehearsal records nothing — it ran no dispatch — and a
     // workspace that declares no plugin has no dispatch to attest.
     if !scope.dry_run && !dispatched.is_empty() {
-        resume::record_post_release(scope.config, scope.commit)?;
+        resume::record_post_release(scope.config, scope.commit, scope.package)?;
     }
     Ok(Dispatch {
         dispatched,

@@ -428,7 +428,7 @@ command = "{}"
 capabilities = ["manifest.v1"]
 operations = ["read", "write", "read_dependencies", "read_lockfile"]
 lockfiles = ["custom.lock"]
-manifest_match = ["packages/*/pkg.custom"]
+manifest_match = ["**/packages/*/pkg.custom"]
 "#,
             plugin_path.to_string_lossy().replace('\\', "/")
         ),

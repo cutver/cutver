@@ -200,6 +200,13 @@ version = "1.2.3"
 edition = "2024"
 "#;
 
+pub const CARGO_LOCK: &str = r#"version = 4
+
+[[package]]
+name = "cutver-e2e"
+version = "1.2.3"
+"#;
+
 pub const GRADLE_KTS: &str = r#"plugins {
     id("com.android.application")
 }

@@ -68,7 +68,7 @@ const PLAN_KEYS: [&str; 20] = [
 /// authorization source — that is `release plan --json`, whose `notes` carries the rendered entry
 /// (S4a) — so they name the same things the plan does (S4b): `manifests[]` as `{path, from, to}`,
 /// `changelog_path` for the plan's `changelog.path`, and `commit_message`.
-const BUMP_KEYS: [&str; 11] = [
+const BUMP_KEYS: [&str; 12] = [
     "released",
     "deferred",
     "version",
@@ -80,6 +80,7 @@ const BUMP_KEYS: [&str; 11] = [
     "manifests",
     "changelog_path",
     "commit_message",
+    "notes",
 ];
 
 /// The keys `cutver publish --json` must carry, and the same keys a `--dry-run` reports.

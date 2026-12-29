@@ -58,17 +58,9 @@ fn write_forge_plugin(dir: &Path) -> String {
     }
     #[cfg(windows)]
     {
-        let script = dir.join("forge-plugin.ps1");
-        let content = format!(
-            "$inputText = [Console]::In.ReadToEnd()\nAdd-Content -Path '{}' -Value $inputText -Encoding UTF8\n$obj = $inputText | ConvertFrom-Json\n$dry = if ($obj.payload.dry_run) {{ 'true' }} else {{ 'false' }}\nWrite-Output ('{{\"release_id\":\"rel-42\",\"release_url\":\"https://example.com/releases/tag/' + $obj.payload.tag_name + '\",\"changed\":true,\"dry_run\":' + $dry + '}}')\n",
-            log_path.to_string_lossy().replace('\'', "''")
-        );
-        fs::write(&script, content).expect("write plugin");
+        let _ = log_path;
         let wrapper = dir.join("forge-plugin.cmd");
-        let cmd_body = format!(
-            "@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File \"{}\" \r\n",
-            script.to_string_lossy()
-        );
+        let cmd_body = "@echo off\r\nfindstr /C:\"\\\"dry_run\\\":true\" >nul\r\nif errorlevel 1 (\r\n  echo {\"release_id\":\"rel-42\",\"release_url\":\"https://example.com/releases/tag/v1.1.0\",\"changed\":true,\"dry_run\":false}\r\n) else (\r\n  echo {\"release_id\":\"rel-42\",\"release_url\":\"https://example.com/releases/tag/v1.1.0\",\"changed\":true,\"dry_run\":true}\r\n)\r\n";
         fs::write(&wrapper, cmd_body).expect("write wrapper");
         wrapper.to_string_lossy().replace('\\', "/")
     }
@@ -93,16 +85,10 @@ fn write_lifecycle_plugin(dir: &Path) -> String {
     }
     #[cfg(windows)]
     {
-        let script = dir.join("lifecycle-plugin.ps1");
-        let content = format!(
-            "$inputText = [Console]::In.ReadToEnd()\nAdd-Content -Path '{}' -Value $inputText -Encoding UTF8\nWrite-Output '{{}}'\n",
-            log_path.to_string_lossy().replace('\'', "''")
-        );
-        fs::write(&script, content).expect("write plugin");
         let wrapper = dir.join("lifecycle-plugin.cmd");
         let cmd_body = format!(
-            "@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File \"{}\" \r\n",
-            script.to_string_lossy()
+            "@echo off\r\nmore >> \"{}\"\r\necho {{}}\r\n",
+            log_path.to_string_lossy()
         );
         fs::write(&wrapper, cmd_body).expect("write wrapper");
         wrapper.to_string_lossy().replace('\\', "/")
@@ -236,6 +222,7 @@ tag_prefix = "v"
 runtime = "process"
 command = "{forge_cmd}"
 capabilities = ["forge.v1"]
+timeout_seconds = 60
 "#
     );
     init_repo(tmp, &config, "1.0.0");

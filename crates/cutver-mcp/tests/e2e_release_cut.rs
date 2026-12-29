@@ -230,10 +230,10 @@ fn release_is_cut_end_to_end_through_cutver_mcp_binary_with_human_elicitation() 
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(init["result"]["serverInfo"]["name"], "cutver-mcp");
     assert!(
-        init["result"]["serverInfo"]["cutverVersion"]
+        init["result"]["serverInfo"]["description"]
             .as_str()
             .unwrap_or_default()
-            .starts_with("cutver ")
+            .contains("cutver ")
     );
     host.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
 

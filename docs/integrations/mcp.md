@@ -5,8 +5,10 @@ approval for every mutation.
 
 `cutver-mcp` is a sibling binary — never a built-in CLI subcommand and never a WASM plugin
 ([ADR-0010](../adr/0010-expose-cutver-through-a-sibling-mcp-binary.md)). It links neither
-`cutver-core` nor `clap` nor an async runtime: every tool call spawns the installed `cutver` binary
-with `--root <PATH> --no-ci` and returns its versioned `--json` contract (`schemaVersion: 1`).
+`cutver-core` nor `clap`, and uses the official `rmcp` Rust SDK (`3.17.1`, stdio only,
+[ADR-0020](../adr/0020-adopt-rmcp-sdk-for-cutver-mcp.md)) to serve dual-era MCP (`2026-07-28`,
+`2025-11-25`, and `2025-06-18`). Every tool call spawns the installed `cutver` binary with
+`--root <PATH> --no-ci` and returns its versioned `--json` contract (`schemaVersion: 1`).
 
 ---
 
@@ -60,8 +62,13 @@ Read-only tools run immediately. Every mutating tool is gated structurally insid
 
 1. **Plan first**: the server runs a read-only probe (`cutver release plan --json` for `release_bump`,
    which carries the rendered changelog `notes`, or `--dry-run` for publish/config/gate/plugin tools).
-2. **Elicit human approval**: the server sends a JSON-RPC `elicitation/create` request over stdio
-   containing the target `root`, a deterministic plan digest, and the rendered plan.
+2. **Elicit human approval**:
+   - In **`2026-07-28` (MRTR)**: the server returns an `InputRequiredResult`
+     (`resultType: "input_required"`, `inputRequests.approval`, and an opaque single-use 60 s
+     `requestState` bound to `(tool, canonical_root, args_digest, plan_digest, argv)`). The client
+     retries `tools/call` with `requestState` and `inputResponses.approval`.
+   - In **legacy `2025-11-25` / `2025-06-18`**: the server sends a JSON-RPC `elicitation/create`
+     request over stdio containing the target `root`, plan digest, and rendered plan.
 3. **Single-use bound nonce**: only `action: "accept"` with `content.approved: true` mints a 60 s
    single-use nonce bound to `(tool, canonical_root, plan_digest)` and runs the mutation once.
 
@@ -69,9 +76,9 @@ Fail-closed guarantees:
 
 - **No self-approval parameters**: every tool sets `additionalProperties: false` and exposes zero
   `approved`, `confirm`, or `token` arguments; forged keys fail with JSON-RPC `-32602`.
-- **No fallback**: clients that do not declare `capabilities.elicitation` during `initialize` receive
-  a typed `elicitation_unsupported` refusal on every mutating tool — no flag, environment variable,
-  or token override exists.
+- **No fallback**: clients without form-mode `elicitation` receive JSON-RPC `-32021`
+  (`MissingRequiredClientCapabilityError`) in `2026-07-28` or a typed `elicitation_unsupported`
+  refusal in legacy mode — no flag, environment variable, or token override exists.
 - **Decline, cancel, or EOF**: leaves disk and git untouched.
 - **Zero ambient secrets**: `cutver-mcp` forwards no extra environment variables, reads no `.env`,
   and passes `cutver`'s own typed `{code, exitCode, message}` errors through unchanged.
@@ -98,16 +105,26 @@ directory. Every tool call requires an explicit `root` path, canonicalized once:
 
 ## Protocol Conformance
 
-`cutver-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio (`protocolVersion: "2025-06-18"`):
+`cutver-mcp` is dual-era over newline-delimited JSON-RPC 2.0 stdio, powered by the official `rmcp`
+Rust SDK ([ADR-0020](../adr/0020-adopt-rmcp-sdk-for-cutver-mcp.md)):
+
+- **Modern (`2026-07-28`, default)**: stateless per-request `_meta`
+  (`io.modelcontextprotocol/protocolVersion`, `io.modelcontextprotocol/clientCapabilities`),
+  `resultType`, `CacheableResult` (`ttlMs` / `cacheScope`),
+  `server/discover` (carrying `_meta["io.modelcontextprotocol/serverInfo"]`), and MRTR (`input_required`).
+- **Legacy (`2025-11-25` and `2025-06-18`)**: `initialize` handshake, `ping`, server-initiated
+  `elicitation/create`, and `-32002` for unknown resource URIs.
 
 | Surface | Status | Notes |
 | :--- | :--- | :--- |
-| `initialize` | Implemented | Reports `cutver-mcp` version and driven `cutver --version`; captures `capabilities.elicitation`. |
-| `notifications/initialized`, `notifications/cancelled` | Implemented | Notifications emit no response; cancellation aborts pending elicitation. |
-| `ping` | Implemented | Returns `{}`. |
+| `server/discover` | Implemented | Advertises `["2026-07-28", "2025-11-25", "2025-06-18"]`, capabilities, and cache metadata. |
+| `initialize` | Implemented | Legacy handshake negotiating `2025-11-25` / `2025-06-18`; reports `cutver --version`. |
+| `notifications/initialized`, `notifications/cancelled` | Implemented | Notifications emit no response; cancellation aborts pending legacy elicitation. |
+| `ping` | Legacy only | Returns `{}` in legacy mode; returns `-32601` in `2026-07-28` (removed from spec). |
 | `tools/list`, `tools/call` | Implemented | 9 read-only + 11 mutating tools; see [MCP Tool Reference](../reference/mcp-tools.md). |
-| `elicitation/create` | Implemented | Server-to-client request gating every mutating tool. |
-| `resources/list`, `resources/read` | Implemented | Exposes `cutver://server/info` (versions and conformance matrix). |
+| MRTR (`input_required`) / `elicitation/create` | Implemented | Form-mode human authorization gating every mutating tool in both eras. |
+| `resources/list`, `resources/read` | Implemented | Exposes `cutver://server/info`; missing URI returns `-32602` (`2026-07-28`) or `-32002` (legacy). |
+| Protocol errors (`-32021`, `-32022`) | Implemented | Missing form-mode `elicitation` (`-32021`) and unsupported `_meta` version (`-32022`). |
 | HTTP/SSE, batch arrays, `prompts/*`, `sampling/*`, `logging/*` | Not implemented | Answered with JSON-RPC `-32601` (or `-32600` for batch arrays). |
 
 ---
@@ -117,4 +134,5 @@ directory. Every tool call requires an explicit `root` path, canonicalized once:
 - [MCP Tool Reference](../reference/mcp-tools.md): every read-only and mutating tool, refusal codes, and excluded commands.
 - [AI Coding Skills](agent-skills.md): skill bundle for assistants driving Cutver via shell.
 - [Machine Contract](../internals/machine-contract.md): the `--json` contract `cutver-mcp` decodes.
-- [ADR-0010](../adr/0010-expose-cutver-through-a-sibling-mcp-binary.md): architecture and rejected alternatives.
+- [ADR-0010](../adr/0010-expose-cutver-through-a-sibling-mcp-binary.md): sibling binary architecture and authorization boundary.
+- [ADR-0020](../adr/0020-adopt-rmcp-sdk-for-cutver-mcp.md): adopting the official `rmcp` Rust SDK for `2026-07-28` and legacy compatibility.

@@ -9,8 +9,11 @@ license = "MIT"
 repository = "https://github.com/cutver/cutver"
 publish = false
 
-# Intentionally links neither `cutver-core` nor `clap` nor an async runtime (ADR-0010, #324 S1/S3).
-# Both dependencies below are already present in the workspace `Cargo.lock`.
+# Links neither `cutver-core` nor `clap` (ADR-0010 Decision #1, `tests/engine_surface.rs`).
+# Protocol framing and dual-era `2026-07-28` / `2025-11-25` / `2025-06-18` handling use the
+# official `rmcp` Rust SDK over stdio only (ADR-0020, #531).
 [dependencies]
+rmcp = { version = "3.17.1", default-features = false, features = ["server", "transport-io", "elicitation"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "io-std", "io-util", "sync", "macros"] }

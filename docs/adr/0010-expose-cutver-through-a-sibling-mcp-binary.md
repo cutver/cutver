@@ -43,7 +43,7 @@ installed `cutver` through its documented machine contract.**
    one `--cutver <path>` names), reads `--json`, and returns the envelope as the tool result. It never
    imports `cutver-core` or `clap`, so it cannot drift from the CLI and cannot be compiled against an
    engine the CLI does not have.
-2. **No new runtime and no protocol SDK.** stdio MCP is newline-delimited JSON-RPC 2.0. The server
+2. **No new runtime and no protocol SDK.** *(Superseded by [ADR-0020](0020-adopt-rmcp-sdk-for-cutver-mcp.md), `#531`, which adopts the official `rmcp` Rust SDK solely inside `crates/cutver-mcp` for dual-era `2026-07-28` + `2025-11-25` / `2025-06-18` support.)* stdio MCP is newline-delimited JSON-RPC 2.0. The server
    implements the subset it uses — `initialize`, `tools/list`, `tools/call`, `resources/list`,
    `resources/read`, `elicitation/create` as a client-side request, and the error codes for each —
    in-house, with a conformance list in the crate's module comment naming what is *not* implemented.

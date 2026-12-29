@@ -8,12 +8,18 @@
 //! - [`Authorized`] carries a single-use, time-bounded [`Nonce`] bound to `(tool, canonical_root,
 //!   plan_digest)` and is consumed by value in [`Authorized::apply`], verified against [`NonceLedger`].
 
+mod mrtr;
+
+pub use mrtr::{digest_arguments, parse_mrtr_elicitation_result};
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+
+use mrtr::MrtrPendingRecord;
 
 use crate::runner::{ContractError, CutverRunner, RunOutcome};
 
@@ -98,6 +104,7 @@ struct NonceRecord {
 struct LedgerInner {
     seq: u64,
     records: HashMap<Nonce, NonceRecord>,
+    mrtr_pending: HashMap<String, MrtrPendingRecord>,
 }
 
 /// Thread-safe server-owned ledger that mints and verifies single-use authorization nonces without
@@ -220,6 +227,7 @@ impl Planned {
             self.plan_summary
         );
         json!({
+            "mode": "form",
             "message": message,
             "requestedSchema": {
                 "type": "object",
@@ -299,19 +307,7 @@ pub fn parse_elicitation_response(response: &Value) -> ElicitationAnswer {
     let Some(result) = response.get("result") else {
         return ElicitationAnswer::ProtocolError("missing `result` in elicitation/create response".to_string());
     };
-    match result.get("action").and_then(Value::as_str) {
-        Some("accept") => {
-            let approved = result
-                .get("content")
-                .and_then(|c| c.get("approved"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            ElicitationAnswer::Accepted { approved }
-        }
-        Some("decline") => ElicitationAnswer::Declined,
-        Some("cancel") => ElicitationAnswer::Cancelled,
-        other => ElicitationAnswer::ProtocolError(format!("unexpected elicitation action {other:?}")),
-    }
+    parse_mrtr_elicitation_result(result)
 }
 
 /// Deterministic 128-bit FNV-1a hex digest binding the nonce to tool, canonical root, plan text,

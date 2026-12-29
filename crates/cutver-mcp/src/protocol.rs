@@ -1,28 +1,31 @@
-//! JSON-RPC 2.0 and MCP message shapes over newline-delimited stdio (`#324` T4 / S11).
+//! Typed adapters between `cutver-mcp`'s tool/authorization model and the official `rmcp` SDK
+//! (ADR-0020, `#531`).
 //!
-//! Kept intentionally small and dependency-free beyond `serde` / `serde_json` (ADR-0010 Decision
-//! #2). Batch arrays, HTTP transport, prompts, sampling, and logging are deliberately unimplemented
-//! and answered with standard JSON-RPC error codes rather than silently ignored.
+//! All JSON-RPC framing, version negotiation, `server/discover`, `resultType`, cache hints, and
+//! bidirectional elicitation correlation are delegated to `rmcp`.
 
-use std::collections::HashMap;
-use std::io::{self, Write};
-use std::sync::{Mutex, mpsc};
+use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use rmcp::model::{
+    CallToolResult, ContentBlock, ElicitRequestParams, ElicitResult, ElicitationAction, ElicitationSchema, JsonObject,
+    Resource, Tool, ToolAnnotations,
+};
 use serde_json::{Value, json};
 
-use crate::auth::ElicitationAnswer;
+use crate::auth::{ElicitationAnswer, Planned};
+use crate::runner::RunOutcome;
+use crate::tools;
 
-/// JSON-RPC version string required on every request and response.
-pub const JSONRPC_VERSION: &str = "2.0";
-
-/// MCP protocol version advertised by this server during `initialize`.
-pub const MCP_PROTOCOL_VERSION: &str = "2025-06-18";
+/// Latest MCP protocol revision supported by this server (`2026-07-28`, stateless `_meta` + MRTR).
+pub const MCP_PROTOCOL_VERSION: &str = "2026-07-28";
 
 /// Server resource URI exposing server identity, driven CLI version, and conformance matrix.
 pub const SERVER_INFO_URI: &str = "cutver://server/info";
 
-/// Standard JSON-RPC 2.0 error codes plus MCP's resource-not-found code.
+/// All protocol versions advertised by `server/discover`, newest first.
+pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2026-07-28", "2025-11-25", "2025-06-18"];
+
+/// Standard JSON-RPC 2.0 and MCP error codes (mirrors `rmcp::model::ErrorCode`).
 pub mod error_code {
     pub const PARSE_ERROR: i64 = -32700;
     pub const INVALID_REQUEST: i64 = -32600;
@@ -30,128 +33,63 @@ pub mod error_code {
     pub const INVALID_PARAMS: i64 = -32602;
     pub const INTERNAL_ERROR: i64 = -32603;
     pub const RESOURCE_NOT_FOUND: i64 = -32002;
+    pub const MISSING_REQUIRED_CLIENT_CAPABILITY: i64 = -32021;
+    pub const UNSUPPORTED_PROTOCOL_VERSION: i64 = -32022;
 }
 
-/// Incoming JSON-RPC 2.0 message (request when `id` is `Some`, notification when `id` is `None`).
-#[derive(Debug, Deserialize)]
-pub struct RpcRequest {
-    pub jsonrpc: String,
-    #[serde(default)]
-    pub id: Option<Value>,
-    pub method: String,
-    #[serde(default)]
-    pub params: Option<Value>,
-}
-
-/// Outgoing server-to-client JSON-RPC 2.0 request (used for `elicitation/create`).
-#[derive(Debug, Serialize)]
-pub struct RpcServerRequest {
-    pub jsonrpc: &'static str,
-    pub id: Value,
-    pub method: &'static str,
-    pub params: Value,
-}
-
-impl RpcServerRequest {
-    pub fn new(id: Value, method: &'static str, params: Value) -> Self {
-        Self {
-            jsonrpc: JSONRPC_VERSION,
-            id,
-            method,
-            params,
-        }
-    }
-}
-
-/// Outgoing JSON-RPC 2.0 response envelope.
-#[derive(Debug, Serialize)]
-pub struct RpcResponse {
-    pub jsonrpc: &'static str,
-    pub id: Value,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub result: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<RpcError>,
-}
-
-/// Outgoing JSON-RPC 2.0 error object.
-#[derive(Debug, Serialize)]
-pub struct RpcError {
-    pub code: i64,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<Value>,
-}
-
-impl RpcResponse {
-    pub fn ok(id: Value, result: Value) -> Self {
-        Self {
-            jsonrpc: JSONRPC_VERSION,
-            id,
-            result: Some(result),
-            error: None,
-        }
-    }
-
-    pub fn err(id: Value, code: i64, message: impl Into<String>, data: Option<Value>) -> Self {
-        Self {
-            jsonrpc: JSONRPC_VERSION,
-            id,
-            result: None,
-            error: Some(RpcError {
-                code,
-                message: message.into(),
-                data,
-            }),
-        }
-    }
-}
-
-/// Builds the `initialize` response carrying server version and the driven `cutver --version`
-/// (`#324` S10: version skew is reported explicitly, never guessed).
-pub fn initialize_result(server_version: &str, cli_version: Option<&str>, cli_probe_error: Option<&str>) -> Value {
-    let mut server_info = json!({
-        "name": "cutver-mcp",
-        "version": server_version,
-        "cutverVersion": cli_version,
-    });
-    if let Some(err) = cli_probe_error
-        && let Some(obj) = server_info.as_object_mut()
-    {
-        obj.insert("cutverProbeError".to_string(), Value::String(err.to_string()));
-    }
-    json!({
-        "protocolVersion": MCP_PROTOCOL_VERSION,
-        "capabilities": {
-            "tools": { "listChanged": false },
-            "resources": { "subscribe": false, "listChanged": false }
-        },
-        "serverInfo": server_info,
-        "instructions": "Cutver MCP adapter over stdio. Every tool call requires an explicit workspace `root` path; the server never changes its working directory. Mutating tools require human approval via `elicitation/create` and refuse clients without `capabilities.elicitation`."
-    })
-}
-
-/// Lists the static server resources exposed by `resources/list`.
-pub fn resources_list_result() -> Value {
-    json!({
-        "resources": [
-            {
-                "uri": SERVER_INFO_URI,
-                "name": "Cutver MCP Server Info",
-                "description": "Server version, driven `cutver --version`, and MCP conformance summary.",
-                "mimeType": "application/json"
+/// Converts the static read-only + mutating tool catalog into typed `rmcp::model::Tool` values,
+/// preserving exact JSON schemas (`additionalProperties: false`) and annotations.
+pub fn build_rmcp_tools() -> Vec<Tool> {
+    let raw = tools::tools_list_result();
+    let Some(items) = raw.get("tools").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let name = item.get("name").and_then(Value::as_str)?.to_string();
+            let description = item
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let schema_map: JsonObject = item
+                .get("inputSchema")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut tool = Tool::new(name, description, Arc::new(schema_map));
+            if let Some(ann) = item.get("annotations").and_then(Value::as_object) {
+                tool = tool.with_annotations(ToolAnnotations::from_raw(
+                    ann.get("title").and_then(Value::as_str).map(String::from),
+                    ann.get("readOnlyHint").and_then(Value::as_bool),
+                    ann.get("destructiveHint").and_then(Value::as_bool),
+                    ann.get("idempotentHint").and_then(Value::as_bool),
+                    ann.get("openWorldHint").and_then(Value::as_bool),
+                ));
             }
-        ]
-    })
+            Some(tool)
+        })
+        .collect()
 }
 
-/// Builds the `resources/read` payload for [`SERVER_INFO_URI`].
-pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli_probe_error: Option<&str>) -> Value {
+/// Builds the static `resources/list` entries exposed by `cutver-mcp`.
+pub fn build_rmcp_resources() -> Vec<Resource> {
+    let mut resource = Resource::new(SERVER_INFO_URI, "Cutver MCP Server Info");
+    resource.description = Some("Server version, driven `cutver --version`, and MCP conformance summary.".to_string());
+    resource.mime_type = Some("application/json".to_string());
+    vec![resource]
+}
+
+/// Serializes the JSON payload served by `resources/read` for [`SERVER_INFO_URI`].
+pub fn server_info_json(server_version: &str, cli_version: Option<&str>, cli_probe_error: Option<&str>) -> String {
     let payload = json!({
         "server": {
             "name": "cutver-mcp",
             "version": server_version,
+            "sdk": format!("rmcp {}", env!("CARGO_PKG_VERSION")),
             "protocolVersion": MCP_PROTOCOL_VERSION,
+            "supportedProtocolVersions": SUPPORTED_PROTOCOL_VERSIONS,
         },
         "cutver": {
             "version": cli_version,
@@ -159,11 +97,14 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
         },
         "conformance": {
             "implemented": [
+                "server/discover",
                 "initialize",
                 "notifications/initialized",
-                "ping",
+                "notifications/cancelled",
+                "ping (legacy 2025-11-25/2025-06-18)",
                 "tools/list",
                 "tools/call",
+                "mrtr (input_required)",
                 "elicitation/create",
                 "resources/list",
                 "resources/read"
@@ -177,201 +118,72 @@ pub fn server_info_resource(server_version: &str, cli_version: Option<&str>, cli
             ]
         }
     });
-    let text = serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string());
-    json!({
-        "contents": [
-            {
-                "uri": SERVER_INFO_URI,
-                "mimeType": "application/json",
-                "text": text
-            }
-        ]
-    })
+    serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Decoded incoming JSON-RPC 2.0 frame on stdio.
-pub enum IncomingFrame {
-    /// Client response to a pending server-to-client request (`elicitation/create`).
-    ClientResponse(Value),
-    /// Client notification (no `id`; never emits a response).
-    Notification { method: String, params: Option<Value> },
-    /// Client request expecting a response with `id`.
-    Request {
-        id: Value,
-        method: String,
-        params: Option<Value>,
-    },
-    /// Protocol-level error response to send back immediately.
-    Error(RpcResponse),
-}
-
-/// Parses one trimmed JSON-RPC line into an [`IncomingFrame`].
-pub fn parse_incoming_line(line: &str) -> IncomingFrame {
-    let raw_value: Value = match serde_json::from_str(line) {
-        Ok(value) => value,
-        Err(err) => {
-            return IncomingFrame::Error(RpcResponse::err(
-                Value::Null,
-                error_code::PARSE_ERROR,
-                format!("invalid JSON: {err}"),
-                None,
-            ));
+/// Converts a CLI [`RunOutcome`] into an `rmcp` [`CallToolResult`], preserving `content`,
+/// `structuredContent`, and `isError`.
+pub fn outcome_to_call_tool_result(outcome: RunOutcome) -> CallToolResult {
+    match outcome {
+        RunOutcome::Json { exit_code, payload } => CallToolResult::structured(json!({
+            "exitCode": exit_code,
+            "data": payload,
+        })),
+        RunOutcome::Text { exit_code, text, field } => {
+            let mut obj = serde_json::Map::new();
+            obj.insert("exitCode".to_string(), json!(exit_code));
+            obj.insert(field.to_string(), Value::String(text.clone()));
+            let mut result = CallToolResult::structured(Value::Object(obj));
+            result.content = vec![ContentBlock::text(text)];
+            result
         }
-    };
-    if raw_value.is_array() {
-        return IncomingFrame::Error(RpcResponse::err(
-            Value::Null,
-            error_code::INVALID_REQUEST,
-            "JSON-RPC batching is not supported by cutver-mcp",
-            None,
-        ));
-    }
-    if raw_value.get("method").is_none() && raw_value.get("id").is_some() {
-        return IncomingFrame::ClientResponse(raw_value);
-    }
-    let req: RpcRequest = match serde_json::from_value(raw_value) {
-        Ok(req) => req,
-        Err(err) => {
-            return IncomingFrame::Error(RpcResponse::err(
-                Value::Null,
-                error_code::INVALID_REQUEST,
-                format!("invalid JSON-RPC request: {err}"),
-                None,
-            ));
-        }
-    };
-    if req.jsonrpc != JSONRPC_VERSION {
-        return match req.id {
-            Some(id) => IncomingFrame::Error(RpcResponse::err(
-                id,
-                error_code::INVALID_REQUEST,
-                format!("unsupported jsonrpc version '{}'", req.jsonrpc),
-                None,
-            )),
-            None => IncomingFrame::Notification {
-                method: String::new(),
-                params: None,
-            },
-        };
-    }
-    match req.id {
-        Some(id) => IncomingFrame::Request {
-            id,
-            method: req.method,
-            params: req.params,
-        },
-        None => IncomingFrame::Notification {
-            method: req.method,
-            params: req.params,
-        },
-    }
-}
-
-/// Serializes one JSON-RPC message as a single newline-delimited frame under a shared writer lock.
-pub fn write_json_line_locked<W: Write, T: Serialize>(writer: &Mutex<&mut W>, value: &T) -> io::Result<()> {
-    let encoded = serde_json::to_string(value).map_err(io::Error::other)?;
-    let mut guard = writer.lock().unwrap_or_else(|p| p.into_inner());
-    writeln!(guard, "{encoded}")?;
-    guard.flush()
-}
-
-#[derive(Default)]
-struct ElicitationState {
-    closed: bool,
-    pending: HashMap<String, mpsc::Sender<ElicitationAnswer>>,
-}
-
-/// Correlates concurrent server-to-client `elicitation/create` requests across worker threads
-/// sharing a single stdio transport (`#324` T6).
-#[derive(Default)]
-pub struct ElicitationHub {
-    state: Mutex<ElicitationState>,
-}
-
-impl ElicitationHub {
-    /// Registers a pending elicitation ID before emitting the request frame.
-    pub fn register(&self, req_id: String) -> Result<mpsc::Receiver<ElicitationAnswer>, ElicitationAnswer> {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        if state.closed {
-            return Err(ElicitationAnswer::ProtocolError(
-                "client closed stdio stream while awaiting elicitation/create response".to_string(),
-            ));
-        }
-        let (tx, rx) = mpsc::channel();
-        state.pending.insert(req_id, tx);
-        Ok(rx)
-    }
-
-    /// Delivers a client response matching `req_id` to its waiting worker thread.
-    pub fn resolve(&self, req_id: &str, answer: ElicitationAnswer) -> bool {
-        let tx = {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            state.pending.remove(req_id)
-        };
-        if let Some(sender) = tx {
-            let _ = sender.send(answer);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Cancels one pending elicitation (when `req_id` is `Some`) or all pending elicitations.
-    pub fn cancel(&self, req_id: Option<&str>) {
-        let targets: Vec<mpsc::Sender<ElicitationAnswer>> = {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            match req_id {
-                Some(id) => state.pending.remove(id).into_iter().collect(),
-                None => state.pending.drain().map(|(_, tx)| tx).collect(),
-            }
-        };
-        for tx in targets {
-            let _ = tx.send(ElicitationAnswer::Cancelled);
-        }
-    }
-
-    /// Removes a pending registration if writing the request frame failed.
-    pub fn discard(&self, req_id: &str) {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        state.pending.remove(req_id);
-    }
-
-    /// Marks the stdio input closed and fails closed every waiting worker thread.
-    pub fn close_all(&self) {
-        let waiting: Vec<mpsc::Sender<ElicitationAnswer>> = {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            state.closed = true;
-            state.pending.drain().map(|(_, tx)| tx).collect()
-        };
-        for tx in waiting {
-            let _ = tx.send(ElicitationAnswer::ProtocolError(
-                "client closed stdio stream while awaiting elicitation/create response".to_string(),
-            ));
+        RunOutcome::Failure(err) => {
+            let err_json = serde_json::to_value(&err).unwrap_or_else(|_| json!({ "message": err.message }));
+            let mut result = CallToolResult::structured_error(json!({ "error": err_json }));
+            result.content = vec![ContentBlock::text(
+                serde_json::to_string(&err_json).unwrap_or(err.message),
+            )];
+            result
         }
     }
 }
 
-/// Emits an `elicitation/create` request over the shared writer and blocks only the calling worker
-/// thread until the reader thread routes the matching JSON-RPC response (or EOF).
-pub fn request_elicitation<W: Write>(
-    hub: &ElicitationHub,
-    writer: &Mutex<&mut W>,
-    req_id: String,
-    params: Value,
-) -> ElicitationAnswer {
-    let rx = match hub.register(req_id.clone()) {
-        Ok(rx) => rx,
-        Err(err) => return err,
-    };
-    let request = RpcServerRequest::new(Value::String(req_id.clone()), "elicitation/create", params);
-    if let Err(err) = write_json_line_locked(writer, &request) {
-        hub.discard(&req_id);
-        return ElicitationAnswer::ProtocolError(format!("failed to write elicitation/create: {err}"));
+/// Converts a [`Planned`] mutation into typed form-mode [`ElicitRequestParams`].
+pub fn planned_to_elicit_params(planned: &Planned) -> ElicitRequestParams {
+    let raw = planned.elicitation_params();
+    let message = raw
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("Authorize cutver mutation")
+        .to_string();
+    let requested_schema = ElicitationSchema::builder()
+        .required_bool_with("approved", |s| {
+            s.title("Approve this cutver mutation")
+                .description("Confirm that you reviewed the plan above and authorize cutver to execute it.")
+        })
+        .build()
+        .expect("static approval elicitation schema is valid");
+    ElicitRequestParams::FormElicitationParams {
+        meta: None,
+        message,
+        requested_schema,
     }
-    match rx.recv() {
-        Ok(answer) => answer,
-        Err(_) => ElicitationAnswer::ProtocolError(
-            "client closed stdio stream while awaiting elicitation/create response".to_string(),
-        ),
+}
+
+/// Maps an `rmcp` [`ElicitResult`] into our internal [`ElicitationAnswer`].
+pub fn elicit_result_to_answer(result: &ElicitResult) -> ElicitationAnswer {
+    match result.action {
+        ElicitationAction::Accept => {
+            let approved = result
+                .content
+                .as_ref()
+                .and_then(|c| c.get("approved"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            ElicitationAnswer::Accepted { approved }
+        }
+        ElicitationAction::Decline => ElicitationAnswer::Declined,
+        ElicitationAction::Cancel => ElicitationAnswer::Cancelled,
+        _ => ElicitationAnswer::ProtocolError("unsupported elicitation action".to_string()),
     }
 }

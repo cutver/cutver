@@ -178,22 +178,8 @@ const PLUGIN_ENTRY_KEYS: [&str; 7] = [
 #[cfg(feature = "plugins")]
 const PLUGIN_RELEASE_KEYS: [&str; 3] = ["version", "url", "sha256"];
 
-/// The keys `cutver plugin search --json` must carry.
-///
-/// Source of truth: the wrapper `SearchJson` (`src/cli/runner/plugin/search.rs:19`), rendered by
-/// `render_search_json` as `to_string_pretty(&Versioned::new(&payload))` (`:23`). It is the same
-/// wrapper `plugin list` uses and it is
-/// kept as its own constant on purpose: each pin has to fail naming the surface it belongs to, and
-/// the two commands evolve in different files. Every object inside the array is a
-/// `RegistryEntryJson`, pinned by [`PLUGIN_ENTRY_KEYS`].
-#[cfg(feature = "plugins")]
-const PLUGIN_SEARCH_KEYS: [&str; 1] = ["plugins"];
-
-/// An index base on a closed loopback port, for the surfaces that fetch before they render.
-///
-/// `search_plugins` skips an entry it cannot fetch, so the command still exits 0 and renders its
-/// document with an empty list: the wrapper is observable without this suite ever reaching the
-/// network or resolving a name.
+/// An index base on a closed loopback port, proving `plugin search` fails closed when the registry
+/// index (`index.json`) cannot be reached.
 #[cfg(feature = "plugins")]
 const CLOSED_LOOPBACK_INDEX: &str = "https://127.0.0.1:1/";
 
@@ -1082,37 +1068,39 @@ fn plugin_info_keeps_every_entry_key_in_schema_version_one() {
     );
 }
 
-/// The search result: the wrapper the runner owns (`SearchJson`, private to it), over registry
-/// entries.
-///
-/// The command fetches every entry over https, but `search_plugins` skips an entry it cannot fetch,
-/// so an index base on a closed loopback port still renders the document — empty list, exit 0, no
-/// DNS and no egress. What that run cannot show is the objects inside the array, which are the
-/// `RegistryEntryJson` [`PLUGIN_ENTRY_KEYS`] pins above.
+/// `cutver plugin search --json` fails closed with the machine error envelope when `index.json`
+/// cannot be reached. (The success wrapper `{"schemaVersion": 1, "plugins": [...]}` is pinned by
+/// unit tests in `src/cli/runner/plugin/search.rs`.)
 #[cfg(feature = "plugins")]
 #[test]
-fn plugin_search_keeps_its_plugins_key_in_schema_version_one() {
+fn plugin_search_fails_closed_with_error_envelope_when_index_is_unreachable() {
     let guard = FixtureGuard::new("schema-plugin-search");
     let fixture = guard.fixture();
 
-    let document = stdout_of_success(
-        fixture,
-        &["plugin", "search", "--json", "--registry", CLOSED_LOOPBACK_INDEX],
-        "cutver plugin search --json",
+    let output = cutver_command(&fixture.dir)
+        .args(["plugin", "search", "--json", "--registry", CLOSED_LOOPBACK_INDEX])
+        .output()
+        .expect("failed to execute the cutver binary");
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "unreachable registry must fail closed with exit 1, stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
     );
-
-    assert_surface(
-        "`cutver plugin search --json`",
-        &document,
-        &PLUGIN_SEARCH_KEYS,
-        PRETTY_PREFIX,
-    );
-
-    let result: Value = serde_json::from_str(document.trim()).expect("the search result is one JSON object");
     assert!(
-        result["plugins"].is_array(),
-        "`plugins` stays the array a consumer iterates, never a bare array standing in for the whole \
-         document. Got: {document}"
+        output.stdout.is_empty(),
+        "a failure prints the envelope on stderr and nothing on stdout, got: {:?}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let envelope = String::from_utf8_lossy(&output.stderr).to_string();
+    assert_surface("the search error envelope", &envelope, &ERROR_KEYS, COMPACT_PREFIX);
+    let parsed: Value = serde_json::from_str(envelope.trim()).expect("stderr is the failure envelope");
+    assert_eq!(parsed["error"]["code"], "plugin");
+    assert_eq!(parsed["error"]["exitCode"], 1);
+    let message = parsed["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("index.json"),
+        "error message must name index.json, got: {message}"
     );
 }
 

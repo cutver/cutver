@@ -1,13 +1,72 @@
 //! Query operations for inspecting and searching registry plugin entries.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::plugin::error::PluginError;
-use crate::plugin::registry::{RegistryEntry, RegistryIndexUrl, Transport, resolve_entry_with};
+use crate::plugin::error::{PluginError, TransportError};
+use crate::plugin::registry::{MAX_ENTRY_BYTES, RegistryEntry, RegistryIndexUrl, Transport, resolve_entry_with};
 use crate::plugin::types::PluginName;
 
-/// Official canonical plugins published in the Cutver registry.
-pub const CANONICAL_PLUGINS: &[&str] = &["github-publish", "github-releases"];
+const INDEX_FILE: &str = "index.json";
+const EXPECTED_INDEX_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Deserialize)]
+struct RegistryIndex {
+    #[serde(rename = "schemaVersion")]
+    schema_version: u32,
+    plugins: Vec<String>,
+}
+
+/// Fetches and validates `<index_base>/index.json`, deduplicating names while preserving order.
+/// Fails closed with an actionable registry error when the index cannot be reached or decoded.
+fn fetch_index_plugin_names(index: &RegistryIndexUrl, transport: &dyn Transport) -> Result<Vec<String>, PluginError> {
+    let url = format!("{}{INDEX_FILE}", index.as_str());
+    let bytes = transport.fetch(&url, MAX_ENTRY_BYTES).map_err(|err| match err {
+        TransportError::TransportUnreachable { reason, .. } => PluginError::RegistryUnreachable {
+            name: INDEX_FILE.to_string(),
+            url: url.clone(),
+            reason,
+        },
+        TransportError::TransportHttpStatus { status, .. } => PluginError::RegistryHttpStatus {
+            name: INDEX_FILE.to_string(),
+            url: url.clone(),
+            status,
+        },
+        TransportError::TransportTooLarge { cap_bytes, .. } => PluginError::RegistryResponseTooLarge {
+            name: INDEX_FILE.to_string(),
+            url: url.clone(),
+            cap_bytes,
+        },
+    })?;
+
+    let text = String::from_utf8(bytes).map_err(|err| PluginError::RegistryMalformedEntry {
+        name: INDEX_FILE.to_string(),
+        reason: format!("registry index is not valid UTF-8: {err}"),
+    })?;
+
+    let parsed: RegistryIndex = serde_json::from_str(&text).map_err(|err| PluginError::RegistryMalformedEntry {
+        name: INDEX_FILE.to_string(),
+        reason: format!("invalid JSON: {err}"),
+    })?;
+
+    if parsed.schema_version != EXPECTED_INDEX_SCHEMA_VERSION {
+        return Err(PluginError::RegistryMalformedEntry {
+            name: INDEX_FILE.to_string(),
+            reason: format!(
+                "unsupported schemaVersion {}: expected {EXPECTED_INDEX_SCHEMA_VERSION}",
+                parsed.schema_version
+            ),
+        });
+    }
+
+    let mut names = Vec::new();
+    for name in parsed.plugins {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() && !names.iter().any(|existing: &String| existing == trimmed) {
+            names.push(trimmed.to_string());
+        }
+    }
+    Ok(names)
+}
 
 /// Serializable projection of a registry entry for JSON CLI outputs.
 #[derive(Debug, Clone, Serialize)]
@@ -73,8 +132,8 @@ pub fn search_plugins(
 
     let mut entries = Vec::new();
 
-    for plugin_name_str in CANONICAL_PLUGINS {
-        let name = match PluginName::new(*plugin_name_str) {
+    for plugin_name_str in fetch_index_plugin_names(index, transport)? {
+        let name = match PluginName::new(&plugin_name_str) {
             Ok(n) => n,
             Err(_) => continue,
         };
@@ -168,7 +227,12 @@ mod tests {
 
     #[test]
     fn search_plugins_filters_by_query() {
+        let index_json = r#"{"schemaVersion":1,"plugins":["github-publish","github-releases"]}"#;
         let transport = MockTransport::new()
+            .with(
+                "https://raw.githubusercontent.com/cutver/registry/main/plugins/index.json",
+                index_json,
+            )
             .with(
                 "https://raw.githubusercontent.com/cutver/registry/main/plugins/github-publish.toml",
                 sample_entry("github-publish", "Release publisher", "lifecycle.v1"),
@@ -193,5 +257,68 @@ mod tests {
 
         let non_matching = search_plugins(Some("nonexistent-token"), &index, &transport).unwrap();
         assert_eq!(non_matching.len(), 0);
+    }
+
+    #[test]
+    fn search_plugins_discovers_dynamic_plugins_from_index_json() {
+        let index_json = r#"{"schemaVersion":1,"plugins":["acme-plugin","github-releases","acme-plugin"]}"#;
+        let transport = MockTransport::new()
+            .with(
+                "https://raw.githubusercontent.com/cutver/registry/main/plugins/index.json",
+                index_json,
+            )
+            .with(
+                "https://raw.githubusercontent.com/cutver/registry/main/plugins/acme-plugin.toml",
+                sample_entry("acme-plugin", "Third-party manifest adapter", "manifest.v1"),
+            )
+            .with(
+                "https://raw.githubusercontent.com/cutver/registry/main/plugins/github-releases.toml",
+                sample_entry("github-releases", "Changelog renderer", "changelog.v1"),
+            );
+
+        let index = RegistryIndexUrl::default_index();
+        let all = search_plugins(None, &index, &transport).unwrap();
+        let names: Vec<&str> = all.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, vec!["acme-plugin", "github-releases"]);
+
+        let manifest_only = search_plugins(Some("manifest.v1"), &index, &transport).unwrap();
+        assert_eq!(manifest_only.len(), 1);
+        assert_eq!(manifest_only[0].name.as_str(), "acme-plugin");
+    }
+
+    #[test]
+    fn search_plugins_fails_closed_when_registry_is_unreachable_or_malformed() {
+        struct UnreachableTransport;
+        impl Transport for UnreachableTransport {
+            fn fetch(&self, url: &str, _cap_bytes: u64) -> Result<Vec<u8>, TransportError> {
+                Err(TransportError::TransportUnreachable {
+                    url: url.to_string(),
+                    reason: "dns lookup failed".to_string(),
+                })
+            }
+        }
+
+        let index = RegistryIndexUrl::default_index();
+
+        let err = search_plugins(None, &index, &UnreachableTransport).unwrap_err();
+        assert!(matches!(err, PluginError::RegistryUnreachable { ref name, .. } if name == "index.json"));
+
+        let empty_transport = MockTransport::new();
+        let err = search_plugins(None, &index, &empty_transport).unwrap_err();
+        assert!(matches!(err, PluginError::RegistryHttpStatus { status: 404, .. }));
+
+        let bad_json = MockTransport::new().with(
+            "https://raw.githubusercontent.com/cutver/registry/main/plugins/index.json",
+            "{not valid json",
+        );
+        let err = search_plugins(None, &index, &bad_json).unwrap_err();
+        assert!(matches!(err, PluginError::RegistryMalformedEntry { .. }));
+
+        let wrong_version = MockTransport::new().with(
+            "https://raw.githubusercontent.com/cutver/registry/main/plugins/index.json",
+            r#"{"schemaVersion":2,"plugins":["helm-chart"]}"#,
+        );
+        let err = search_plugins(None, &index, &wrong_version).unwrap_err();
+        assert!(matches!(err, PluginError::RegistryMalformedEntry { .. }));
     }
 }

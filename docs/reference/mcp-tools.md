@@ -62,6 +62,15 @@ guards emit the same envelope shape:
 | `invalid_root` | `root` does not exist or is not a directory. |
 | `contract_parse` / `spawn` | `cutver` could not be executed or emitted non-JSON stdout on a `--json` surface. |
 
+JSON-RPC protocol-level errors (`2026-07-28` and legacy):
+
+| Code | Meaning |
+| :--- | :--- |
+| `-32021` | `MissingRequiredClientCapabilityError`: modern mutating call omitted form-mode `elicitation` in `_meta["io.modelcontextprotocol/clientCapabilities"]`. |
+| `-32022` | `UnsupportedProtocolVersionError`: `_meta["io.modelcontextprotocol/protocolVersion"]` is not supported (returns `data.supported` and `data.requested`). |
+| `-32602` | Invalid params, unknown tool/parameter, or unknown resource URI in `2026-07-28`. |
+| `-32002` | Unknown resource URI in legacy `2025-11-25` / `2025-06-18` mode. |
+
 ---
 
 ## Deliberately Not Exposed

@@ -146,7 +146,16 @@ fn initialize_conformance_resources_and_unsupported_methods() {
     let responses = round_trip(
         &mut server,
         &[
-            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1.0.0" }
+                }
+            }),
             json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
             json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }),
             json!({ "jsonrpc": "2.0", "id": 3, "method": "prompts/list" }),
@@ -160,36 +169,41 @@ fn initialize_conformance_resources_and_unsupported_methods() {
     // Notification produced no response, so 8 input lines -> 7 responses.
     assert_eq!(responses.len(), 7, "notifications must emit no response");
 
-    // S10: initialize reports server version and driven `cutver --version`.
-    let init = &responses[0]["result"];
+    // S10: initialize reports server identity and driven `cutver --version` in description.
+    let init = &by_id(&responses, 1)["result"];
     assert_eq!(init["serverInfo"]["name"], "cutver-mcp");
-    let cli_ver = init["serverInfo"]["cutverVersion"]
+    let desc = init["serverInfo"]["description"]
         .as_str()
-        .expect("cutverVersion present");
+        .expect("serverInfo description present");
     assert!(
-        cli_ver.starts_with("cutver "),
-        "expected `cutver <ver>`, got {cli_ver:?}"
+        desc.contains("cutver "),
+        "expected driven `cutver <ver>` in description, got {desc:?}"
     );
 
     // Ping succeeds.
-    assert_eq!(responses[1]["id"], 2);
-    assert!(responses[1]["result"].is_object());
+    assert!(by_id(&responses, 2)["result"].is_object());
 
     // S11: unsupported methods answer JSON-RPC -32601 rather than being ignored.
-    assert_eq!(responses[2]["error"]["code"], error_code::METHOD_NOT_FOUND);
-    assert_eq!(responses[3]["error"]["code"], error_code::METHOD_NOT_FOUND);
+    assert_eq!(by_id(&responses, 3)["error"]["code"], error_code::METHOD_NOT_FOUND);
+    assert_eq!(by_id(&responses, 4)["error"]["code"], error_code::METHOD_NOT_FOUND);
 
     // Resources list and read.
-    let listed = responses[4]["result"]["resources"].as_array().expect("resources array");
+    let listed = by_id(&responses, 5)["result"]["resources"]
+        .as_array()
+        .expect("resources array");
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["uri"], SERVER_INFO_URI);
 
-    let read_text = responses[5]["result"]["contents"][0]["text"]
+    let read_text = by_id(&responses, 6)["result"]["contents"][0]["text"]
         .as_str()
         .expect("resource text");
     let parsed_info: Value = serde_json::from_str(read_text).expect("valid info JSON");
-    assert_eq!(parsed_info["cutver"]["version"], cli_ver);
-    assert_eq!(responses[6]["error"]["code"], error_code::RESOURCE_NOT_FOUND);
+    let cli_ver = parsed_info["cutver"]["version"].as_str().expect("cutver version");
+    assert!(
+        cli_ver.starts_with("cutver ") && desc.contains(cli_ver),
+        "expected `{cli_ver}` in description `{desc}`"
+    );
+    assert_eq!(by_id(&responses, 7)["error"]["code"], error_code::RESOURCE_NOT_FOUND);
 }
 
 #[test]
@@ -197,9 +211,22 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
     let mut server = Server::new(Some(cutver_binary()));
     let responses = round_trip(
         &mut server,
-        &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })],
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1.0.0" }
+                }
+            }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
+        ],
     );
-    let tools = responses[0]["result"]["tools"].as_array().expect("tools array");
+    let tools = by_id(&responses, 1)["result"]["tools"].as_array().expect("tools array");
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
     let expected_read_only = [
         "release_plan",
@@ -287,6 +314,17 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     let responses = round_trip(
         &mut server,
         &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1.0.0" }
+                }
+            }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
             json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "release_plan", "arguments": { "root": root } } }),
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "doctor", "arguments": { "root": root } } }),
             json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "changelog_show", "arguments": { "root": root, "version": "1.2.3" } } }),
@@ -355,13 +393,27 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     repo.git(&["tag", "-a", "v1.2.4", "-m", "Release 1.2.4"]);
     let drift_resp = round_trip(
         &mut server,
-        &[json!({
-            "jsonrpc": "2.0",
-            "id": 8,
-            "method": "tools/call",
-            "params": { "name": "doctor", "arguments": { "root": Path::new(&root).to_string_lossy(), "check_changelog": true } }
-        })],
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1.0.0" }
+                }
+            }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "tools/call",
+                "params": { "name": "doctor", "arguments": { "root": Path::new(&root).to_string_lossy(), "check_changelog": true } }
+            }),
+        ],
     );
-    assert_eq!(drift_resp[0]["result"]["isError"], false, "drift: {:?}", drift_resp[0]);
-    assert_eq!(drift_resp[0]["result"]["structuredContent"]["exitCode"], 2);
+    let r8 = by_id(&drift_resp, 8);
+    assert_eq!(r8["result"]["isError"], false, "drift: {r8:?}");
+    assert_eq!(r8["result"]["structuredContent"]["exitCode"], 2);
 }

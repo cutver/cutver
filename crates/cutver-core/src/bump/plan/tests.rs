@@ -69,6 +69,7 @@ fn document() -> ReleasePlan {
         ),
         auto_commits: None,
         changes: Vec::new(),
+        target_versions: BTreeMap::new(),
         changelog_plan: None,
         publish_push: true,
         publish_commands: vec!["cargo publish".into()],

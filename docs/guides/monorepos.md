@@ -33,6 +33,7 @@ versioning = "lockstep" # overrides [workspace] versioning
 - **Independent members:** `versioning = "independent"` validates members in `doctor` and `bump` without flagging drift or rewriting their version.
 - **Manifest globs:** `glob` expands deterministically inside the workspace; explicit `path` entries override matching globs.
 - **Workspace graph guards (ADR-0017 Phase 1):** `doctor`, `plan`, and `bump` validate internal dependency constraints, DAG cycles (`Normal`/`Build` fail, `Dev`-only warn), and lockfile agreement over built-in and opt-in `manifest.v1` adapters.
+- **Atomic dependency cascade (ADR-0017 Phase 2):** bumping a `lockstep` member updates matching internal constraints in reverse dependents (including `independent` members and `Dev`-only cycles) while preserving operators, comments, formatting, and atomic rollback inside one transaction. Compound ranges that exclude the next version fail closed before writing.
 
 When no `[workspace]` table or `versioning = "independent"` override is set, one bump writes the shared version into every declared `[[manifest]]` and cuts one shared tag. `primary = true` (or `[version] current_source`) selects the manifest supplying the current version.
 

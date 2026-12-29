@@ -5,12 +5,16 @@
 //! [`model`], and [`checks`] evaluates consistency, DAG cycles, and lockfile agreement purely in
 //! memory.
 
+mod cascade;
+#[cfg(test)]
+mod cascade_tests;
 mod checks;
 mod inspect;
 mod model;
 #[cfg(test)]
 mod tests;
 
+pub use cascade::{CascadeError, CascadeUpdate, plan_cascade};
 pub use checks::{ConstraintMismatch, DependencyCycle, LockfileMismatch, WorkspaceDiagnostics, evaluate};
 pub use inspect::{LoadedManifest, analyze_loaded, inspect_workspace};
 pub use model::{

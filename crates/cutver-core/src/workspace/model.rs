@@ -39,6 +39,7 @@ pub struct WorkspacePackage {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct InternalDependency {
     pub from: String,
+    pub from_manifest: String,
     pub to: String,
     pub requirement: Option<String>,
     pub kind: DependencyKind,

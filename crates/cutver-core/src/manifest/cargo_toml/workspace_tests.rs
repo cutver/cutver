@@ -83,3 +83,78 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
     assert_eq!(entries[1].package, "serde");
     assert!(!entries[1].local);
 }
+
+#[test]
+fn rewrites_cargo_dependency_requirement_surgically_preserving_comments_and_crlf() {
+    let original = concat!(
+        "[package]\r\n",
+        "name = \"app\"\r\n",
+        "version = \"2.0.0\" # keep\r\n",
+        "\r\n",
+        "[dependencies]\r\n",
+        "alpha = { version = \"0.9.0\", path = \"crates/alpha\" } # inline\r\n",
+        "alias = { package = \"beta\", version = \"^0.9.0\" }\r\n",
+        "serde = \"1\" # external\r\n",
+        "\r\n",
+        "[target.'cfg(unix)'.dependencies]\r\n",
+        "alpha = \"0.9.0\"\r\n",
+        "\r\n",
+        "[dev-dependencies.alpha]\r\n",
+        "version = \"0.9.0\"\r\n",
+        "path = \"crates/alpha\"\r\n",
+        "\r\n",
+        "[workspace.dependencies]\r\n",
+        "alpha = { version = \"0.9.0\", path = \"crates/alpha\" }\r\n",
+    );
+
+    let updated = CargoEditor
+        .write_dependency_requirement(
+            original,
+            "alpha",
+            crate::workspace::DependencyKind::Normal,
+            "0.9.0",
+            "0.10.0",
+        )
+        .unwrap();
+
+    assert!(updated.contains("version = \"2.0.0\" # keep\r\n"));
+    assert!(updated.contains("alpha = { version = \"0.10.0\", path = \"crates/alpha\" } # inline\r\n"));
+    assert!(updated.contains("alias = { package = \"beta\", version = \"^0.9.0\" }\r\n"));
+    assert!(updated.contains("serde = \"1\" # external\r\n"));
+    assert!(updated.contains("[target.'cfg(unix)'.dependencies]\r\nalpha = \"0.10.0\"\r\n"));
+    assert!(updated.contains("[dev-dependencies.alpha]\r\nversion = \"0.9.0\"\r\n"));
+    assert!(
+        updated.contains("[workspace.dependencies]\r\nalpha = { version = \"0.10.0\", path = \"crates/alpha\" }\r\n")
+    );
+
+    let alias_updated = CargoEditor
+        .write_dependency_requirement(
+            &updated,
+            "beta",
+            crate::workspace::DependencyKind::Normal,
+            "^0.9.0",
+            "^0.10.0",
+        )
+        .unwrap();
+    assert!(alias_updated.contains("alias = { package = \"beta\", version = \"^0.10.0\" }\r\n"));
+
+    let dev_updated = CargoEditor
+        .write_dependency_requirement(
+            &alias_updated,
+            "alpha",
+            crate::workspace::DependencyKind::Dev,
+            "0.9.0",
+            "0.10.0",
+        )
+        .unwrap();
+    assert!(dev_updated.contains("[dev-dependencies.alpha]\r\nversion = \"0.10.0\"\r\n"));
+
+    let missing = CargoEditor.write_dependency_requirement(
+        original,
+        "alpha",
+        crate::workspace::DependencyKind::Normal,
+        "0.8.0",
+        "0.10.0",
+    );
+    assert!(matches!(missing, Err(Error::TargetNotFound(_))));
+}

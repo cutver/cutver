@@ -85,7 +85,7 @@ impl ReleasePlan {
             self.phases = self.derive_phases(config)?;
         } else {
             let plan = prepare_changelog(cl_params)?;
-            self.warnings = plan.warnings.clone();
+            self.warnings.extend(plan.warnings.clone());
             self.changelog_plan = Some(plan);
         }
         Ok(self)

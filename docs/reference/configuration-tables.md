@@ -173,8 +173,9 @@ refuses. `network` is refused like any other unknown key.
 ## `[plugins.<name>]`
 
 Each plugin gets its own table, written by `cutver plugin add` rather than by hand. The keys
-(`runtime`, `source`, `hash`, `command`, `capabilities`, `events`, `manifest_match`, `permissions`,
-`timeout_seconds`, `config`) and the two digest gates are documented in the [plugin reference](plugins.md).
+(`runtime`, `source`, `hash`, `command`, `capabilities`, `operations`, `lockfiles`, `events`,
+`manifest_match`, `permissions`, `timeout_seconds`, `config`) and the two digest gates are
+documented in the [plugin reference](plugins.md).
 
 ## `[plugins.<name>.config]`
 

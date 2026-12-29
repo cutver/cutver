@@ -49,7 +49,9 @@ mod tests;
 pub use self::document::{PackagePlan, PlanChangelog, PlanManifest, PlanPhase};
 use self::document::{serialize_preflight, serialize_version};
 pub use self::finish::{PlanArtifact, PlanGate};
-use self::guards::{branch_blocker, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility};
+use self::guards::{
+    branch_blocker, check_workspace_graph, collision_blocker, dirty_tree_blocker, one_line, undeclared_compatibility,
+};
 pub(crate) use self::request::{ComputeRequest, PlanMode};
 use self::resolve::{floating_tag, is_releasable, resolve_next_version};
 /// Everything one release decides, plus the document `cutver plan` prints.
@@ -62,8 +64,7 @@ use self::resolve::{floating_tag, is_releasable, resolve_next_version};
 pub struct ReleasePlan {
     /// `true` for every plan: computing one dispatches nothing and writes nothing.
     pub read_only: bool,
-    /// The level the release cuts, resolved: `auto` reports the level the commits deduced, and a
-    /// `--first-release` plan reports `initial`.
+    /// Resolved bump level (`auto` reports deduced level; `--first-release` reports `initial`).
     pub level: String,
     #[serde(serialize_with = "serialize_version")]
     pub current_version: Version,
@@ -71,11 +72,8 @@ pub struct ReleasePlan {
     pub next_version: Version,
     pub tag: String,
     pub floating_tag: Option<String>,
-    /// Why this release deliberately moves no floating major tag, for the tree to print instead of a
-    /// line that disappears (#326 T6). Never serialized: `plan --json` keeps the key list it had.
+    /// Unused by `plan --json`; kept for the tree renderer (#326 T6).
     #[serde(skip)]
-    /// The floating major tag this release deliberately leaves where the last stable release put
-    /// it, when the release is a prerelease (#326 T6). `None` means nothing was skipped.
     pub floating_tag_skipped: Option<String>,
     /// The commit the release would be cut from, read from `HEAD`.
     pub commit: String,
@@ -245,6 +243,8 @@ impl ReleasePlan {
             Some(Arc::new(PluginManager::from_config(&config.plugins, &config.root_dir)?))
         };
         let (source_entry, _editor, current) = current_source(config, plugin_manager.as_ref())?;
+        let mut warnings = Vec::new();
+        check_workspace_graph(config, plugin_manager.as_ref(), read_only, &mut blockers, &mut warnings)?;
         let (next, prev_tag, auto_commits, rationale) =
             resolve_next_version(config, repo, &current, request, plugin_manager.as_ref())?;
         // #326 D1a: the request can settle on the version the workspace already carries. Stage 2
@@ -370,7 +370,7 @@ impl ReleasePlan {
             publish_commands: Vec::new(),
             first_release: request.first_release,
             release_date: release_date.to_string(),
-            warnings: Vec::new(),
+            warnings,
             plugin_manager,
         })
     }

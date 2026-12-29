@@ -1,10 +1,10 @@
 # ADR-0017: Reopen ADR-0002 — workspace dependency graph, cascade, and independent per-package releases
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-24
 **Owner**: repository maintainer
 **Reopens**: [ADR-0002](0002-shared-version-with-path-filtered-changelogs.md) (option (a), independent per-package releases)
-**Depends on**: ADR-0013 (`[workspace]` versioning, manifest globs, and Cargo workspace inheritance, pending PR #522)
+**Depends on**: ADR-0013 (`[workspace]` versioning, manifest globs, and Cargo workspace inheritance, shipped in `v2.3.0`)
 
 ## Context
 
@@ -17,8 +17,8 @@ repository and deferred independent per-package releases under an explicit reope
 
 That condition is now met by this repository itself. `cutver` ships a multi-crate Cargo workspace
 (`cutver` -> `cutver-core` -> `cutver-pdk` in `Cargo.toml:19-21`) where `cutver-core`
-(`0.7.0` -> `0.8.0`) and `cutver` (`2.2.0`) evolve on separate version cadences, and ADR-0013
-(pending PR #522) introduces `[workspace]` versioning modes (`lockstep` vs `independent`) so
+(`0.7.0` -> `0.8.0` -> `0.9.0`) and `cutver` (`2.2.0` -> `2.3.0`) evolve on separate version cadences, and ADR-0013
+(shipped in `v2.3.0`) introduces `[workspace]` versioning modes (`lockstep` vs `independent`) so
 independent sibling versions stop triggering false drift in `doctor`.
 
 Five load-bearing release-unit assumptions recorded in ADR-0002 still govern `cutver-core`:
@@ -106,6 +106,6 @@ Single-unit lockstep remains the default behavior so existing configurations sta
 
 - Reopens: [ADR-0002](0002-shared-version-with-path-filtered-changelogs.md)
 - Framework: [Pillar VII.1](../../CONTRACT.md)
-- Related pending decision: ADR-0013 (PR #522, `[workspace]` versioning, globs, and Cargo inheritance)
+- Related decision: ADR-0013 (`[workspace]` versioning, globs, and Cargo inheritance, shipped in `v2.3.0`)
 - Related remediation proposal: [ADR-0018](0018-transactional-doctor-fix-remediation.md)
 - Guide: [Monorepo Release Strategies Guide](../guides/monorepos.md)

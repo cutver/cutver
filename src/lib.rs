@@ -25,5 +25,6 @@ pub use cutver_core::preflight;
 pub use cutver_core::proc;
 pub use cutver_core::semver_bump;
 pub use cutver_core::warnings;
+pub use cutver_core::workspace;
 
 pub mod cli;

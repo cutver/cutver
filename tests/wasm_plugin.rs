@@ -138,6 +138,7 @@ fn test_plugin_manager_wasm_round_trip() {
         permissions: Default::default(),
         timeout_seconds: Some(5),
         config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();

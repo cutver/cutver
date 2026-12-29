@@ -5,9 +5,12 @@
 //! `crate::plugin::dto::*` caller resolving against the same path.
 pub use cutver_pdk::PROTOCOL_VERSION;
 pub use cutver_pdk::{
-    ChangelogRenderRequest, ChangelogRenderResponse, ManifestReadRequest, ManifestReadResponse, ManifestWriteRequest,
-    ManifestWriteResponse, PluginCommitEntry, PluginContributor, PluginInvocation, PostBumpPayload, PostReleasePayload,
-    PreBumpPayload, PreBumpResponse, VersioningComputeRequest, VersioningComputeResponse,
+    ChangelogRenderRequest, ChangelogRenderResponse, ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry,
+    ManifestReadDependenciesRequest, ManifestReadDependenciesResponse, ManifestReadLockfileRequest,
+    ManifestReadLockfileResponse, ManifestReadRequest, ManifestReadResponse, ManifestWriteDependencyRequest,
+    ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse, PluginCommitEntry, PluginContributor,
+    PluginInvocation, PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse, VersioningComputeRequest,
+    VersioningComputeResponse,
 };
 
 use serde::de::DeserializeOwned;

@@ -10,10 +10,12 @@ use crate::config::{Config, Need};
 mod needs;
 mod notes;
 mod plugins;
+mod workspace;
 
 pub use needs::render_need_rows;
 pub use notes::{BreakingJson, NotesDriftJson};
 pub use plugins::{EnvGrantJson, GrantJson, PluginJson, plugin_section};
+pub use workspace::{WorkspaceDriftJson, apply_workspace, render_workspace_drift};
 
 use plugins::{build_manager, render_plugin_rows};
 
@@ -46,6 +48,9 @@ pub struct DoctorReport {
     /// Why the plugin manager could not be built, else `null` (D1): the failure is reported, never
     /// discarded and never propagated, so `doctor` keeps reporting on a host that cannot build them.
     pub plugin_load_error: Option<String>,
+    /// Blocking ADR-0017 workspace graph drift; omitted when clean so existing JSON pins hold.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_drift: Option<WorkspaceDriftJson>,
 }
 
 impl DoctorReport {
@@ -90,6 +95,7 @@ impl DoctorReport {
             plugins: Vec::new(),
             needs: Vec::new(),
             plugin_load_error: None,
+            workspace_drift: None,
         }
     }
 }

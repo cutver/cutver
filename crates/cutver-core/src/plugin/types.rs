@@ -91,6 +91,9 @@ impl From<PluginName> for String {
 pub enum PluginCall {
     ManifestRead,
     ManifestWrite,
+    ManifestReadDependencies,
+    ManifestWriteDependencyRequirement,
+    ManifestReadLockfile,
     PreBump,
     PostBump,
     PostRelease,
@@ -102,7 +105,11 @@ impl PluginCall {
     /// Returns the capability this call targets.
     pub const fn capability(self) -> Capability {
         match self {
-            Self::ManifestRead | Self::ManifestWrite => Capability::ManifestV1,
+            Self::ManifestRead
+            | Self::ManifestWrite
+            | Self::ManifestReadDependencies
+            | Self::ManifestWriteDependencyRequirement
+            | Self::ManifestReadLockfile => Capability::ManifestV1,
             Self::PreBump | Self::PostBump | Self::PostRelease => Capability::LifecycleV1,
             Self::ChangelogRender => Capability::ChangelogV1,
             Self::VersioningCompute => Capability::VersioningV1,
@@ -114,6 +121,9 @@ impl PluginCall {
         match self {
             Self::ManifestRead => PluginOperation::Read,
             Self::ManifestWrite => PluginOperation::Write,
+            Self::ManifestReadDependencies => PluginOperation::ReadDependencies,
+            Self::ManifestWriteDependencyRequirement => PluginOperation::WriteDependencyRequirement,
+            Self::ManifestReadLockfile => PluginOperation::ReadLockfile,
             Self::PreBump => PluginOperation::OnPreBump,
             Self::PostBump => PluginOperation::OnPostBump,
             Self::PostRelease => PluginOperation::OnPostRelease,
@@ -203,6 +213,10 @@ pub struct PluginConfig {
     #[serde(default)]
     pub capabilities: Vec<Capability>,
     #[serde(default)]
+    pub operations: Vec<PluginOperation>,
+    #[serde(default)]
+    pub lockfiles: Vec<String>,
+    #[serde(default)]
     pub events: Vec<String>,
     #[serde(default)]
     pub manifest_match: Vec<String>,
@@ -213,6 +227,13 @@ pub struct PluginConfig {
     pub config: Option<toml::Table>,
 }
 
+impl PluginConfig {
+    /// Returns `true` when the plugin explicitly opted into `operation`.
+    pub fn supports_operation(&self, operation: PluginOperation) -> bool {
+        self.operations.contains(&operation)
+    }
+}
+
 impl Default for PluginConfig {
     fn default() -> Self {
         Self {
@@ -221,6 +242,8 @@ impl Default for PluginConfig {
             hash: None,
             command: None,
             capabilities: Vec::new(),
+            operations: Vec::new(),
+            lockfiles: Vec::new(),
             events: Vec::new(),
             manifest_match: Vec::new(),
             permissions: PermissionsConfig::default(),

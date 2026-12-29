@@ -82,6 +82,7 @@ fn a_plugin_render_advertises_the_root_it_was_given_instead_of_the_process_direc
             permissions: Default::default(),
             timeout_seconds: None,
             config: None,
+            ..Default::default()
         },
     );
     let manager = PluginManager::new(drivers, configs);

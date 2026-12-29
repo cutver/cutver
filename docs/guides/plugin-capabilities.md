@@ -11,6 +11,9 @@ author in any language can build the decoder from this page instead of from the 
 | :--- | :--- | :--- | :--- |
 | `manifest.v1` | `read` | `ManifestReadRequest` | `ManifestReadResponse` |
 | `manifest.v1` | `write` | `ManifestWriteRequest` | `ManifestWriteResponse` |
+| `manifest.v1` | `read_dependencies` | `ManifestReadDependenciesRequest` | `ManifestReadDependenciesResponse` |
+| `manifest.v1` | `write_dependency_requirement` | `ManifestWriteDependencyRequest` | `ManifestWriteDependencyResponse` |
+| `manifest.v1` | `read_lockfile` | `ManifestReadLockfileRequest` | `ManifestReadLockfileResponse` |
 | `changelog.v1` | `render` | `ChangelogRenderRequest` | `ChangelogRenderResponse` |
 | `versioning.v1` | `compute` | `VersioningComputeRequest` | `VersioningComputeResponse` |
 | `lifecycle.v1` | `on_pre_bump` | `PreBumpPayload` | `PreBumpResponse` |
@@ -61,6 +64,17 @@ and the ones marked present must be there even when empty.
 `path` is workspace-relative with forward slashes and `content` is the file's bytes as text, so a plugin
 never resolves a path against the caller's directory (`crates/cutver-pdk/src/manifest.rs:5-37`). The answer
 to `write` is the whole new file content, not a diff.
+
+Opt-in ADR-0017 workspace operations (`read_dependencies`, `write_dependency_requirement`,
+`read_lockfile`) are dispatched only when declared in `[plugins.<name>].operations`
+(`crates/cutver-pdk/src/manifest_workspace.rs`). Lockfile paths are declared in
+`[plugins.<name>].lockfiles`.
+
+| Operation | Request fields | Response fields |
+| :--- | :--- | :--- |
+| `read_dependencies` | `path`, `content` | `package_id` (optional), `dependencies` (`{ name, requirement?, kind, optional, path? }[]`) |
+| `write_dependency_requirement` | `path`, `content`, `dependency`, `kind`, `current_requirement`, `next_requirement` | `content` |
+| `read_lockfile` | `path`, `content` | `entries` (`{ package, version, local }[]`) |
 
 ## `changelog.v1`
 

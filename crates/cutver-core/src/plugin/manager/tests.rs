@@ -68,7 +68,7 @@ fn test_from_config_wasm_unsupported() {
         manifest_match: vec![],
         permissions: Default::default(),
         timeout_seconds: Some(10),
-        config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();
@@ -102,7 +102,7 @@ fn test_from_config_wasm_registers_driver() {
         manifest_match: vec![],
         permissions: Default::default(),
         timeout_seconds: Some(5),
-        config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();
@@ -134,8 +134,7 @@ fn test_from_config_keeps_declared_env_grants_unresolved() {
             env: vec![KEY.to_string()],
             ..Default::default()
         },
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();
@@ -166,8 +165,7 @@ fn test_from_config_missing_command() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();
@@ -198,7 +196,7 @@ fn test_from_config_multiple_plugins_success() {
         manifest_match: vec![],
         permissions: Default::default(),
         timeout_seconds: Some(5),
-        config: None,
+        ..Default::default()
     };
 
     let cfg2 = PluginConfig {
@@ -210,8 +208,7 @@ fn test_from_config_multiple_plugins_success() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut map = HashMap::new();
@@ -258,7 +255,7 @@ fn test_dispatch_missing_capability() {
         manifest_match: vec![],
         permissions: Default::default(),
         timeout_seconds: Some(5),
-        config: None,
+        ..Default::default()
     };
 
     let mut drivers: HashMap<PluginName, Box<dyn PluginDriver>> = HashMap::new();
@@ -309,7 +306,7 @@ fn test_dispatch_roundtrip_with_echo_driver() {
         manifest_match: vec![],
         permissions: Default::default(),
         timeout_seconds: Some(5),
-        config: None,
+        ..Default::default()
     };
 
     let mut drivers: HashMap<PluginName, Box<dyn PluginDriver>> = HashMap::new();
@@ -405,8 +402,7 @@ fn test_plugins_for_event() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_pre = PluginConfig {
@@ -418,8 +414,7 @@ fn test_plugins_for_event() {
         events: vec!["on_pre_bump".to_string()],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_post = PluginConfig {
@@ -431,8 +426,7 @@ fn test_plugins_for_event() {
         events: vec!["on_post_bump".to_string()],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_non_lc = PluginConfig {
@@ -444,8 +438,7 @@ fn test_plugins_for_event() {
         events: vec!["on_pre_bump".to_string()],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut configs = HashMap::new();
@@ -506,8 +499,7 @@ fn test_resolve_plugin_for_manifest() {
         events: vec![],
         manifest_match: vec!["Chart.yaml".into(), "charts/**/Chart.yaml".into()],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_k8s = PluginConfig {
@@ -519,8 +511,7 @@ fn test_resolve_plugin_for_manifest() {
         events: vec![],
         manifest_match: vec!["k8s/*.yaml".into(), "charts/**/Chart.yaml".into()],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_other = PluginConfig {
@@ -532,8 +523,7 @@ fn test_resolve_plugin_for_manifest() {
         events: vec![],
         manifest_match: vec!["other.yaml".into()],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut configs = HashMap::new();
@@ -582,8 +572,7 @@ fn test_resolve_changelog_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_extra = PluginConfig {
@@ -595,8 +584,7 @@ fn test_resolve_changelog_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_other = PluginConfig {
@@ -608,8 +596,7 @@ fn test_resolve_changelog_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut configs_empty = HashMap::new();
@@ -653,8 +640,7 @@ fn test_resolve_versioning_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_extra = PluginConfig {
@@ -666,8 +652,7 @@ fn test_resolve_versioning_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let cfg_other = PluginConfig {
@@ -679,8 +664,7 @@ fn test_resolve_versioning_plugin() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut configs_empty = HashMap::new();

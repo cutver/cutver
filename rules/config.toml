@@ -210,6 +210,8 @@ covers = [
   "config-key:plugins.hash",
   "config-key:plugins.command",
   "config-key:plugins.capabilities",
+  "config-key:plugins.operations",
+  "config-key:plugins.lockfiles",
   "config-key:plugins.events",
   "config-key:plugins.manifest_match",
   "config-key:plugins.permissions",

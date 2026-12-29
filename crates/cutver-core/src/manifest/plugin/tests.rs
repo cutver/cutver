@@ -72,6 +72,7 @@ fn test_plugin_manifest_editor_read_and_write() {
             permissions: Default::default(),
             timeout_seconds: None,
             config: None,
+            ..Default::default()
         },
     );
 

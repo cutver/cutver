@@ -28,3 +28,4 @@ pub mod preflight;
 pub mod proc;
 pub mod semver_bump;
 pub mod warnings;
+pub mod workspace;

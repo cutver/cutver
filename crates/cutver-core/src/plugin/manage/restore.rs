@@ -339,8 +339,7 @@ mod tests {
                 events: vec![],
                 manifest_match: vec![],
                 permissions: Default::default(),
-                timeout_seconds: None,
-                config: None,
+                ..Default::default()
             },
         );
 
@@ -387,8 +386,7 @@ mod tests {
                 events: vec![],
                 manifest_match: vec![],
                 permissions: Default::default(),
-                timeout_seconds: None,
-                config: None,
+                ..Default::default()
             },
         );
 

@@ -1,0 +1,1 @@
+{"protocol":"1","capability":"manifest.v1","operation":"read_lockfile","payload":{"content":"[]\n","path":"custom.lock"}}

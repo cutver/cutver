@@ -18,6 +18,8 @@ pub enum Error {
     EmptyNotesStream,
     #[error("{0}")]
     NotesGate(String),
+    #[error("workspace graph drift: {0}")]
+    WorkspaceGraph(String),
     #[error(
         "could not read '{path}' to record the bytes rollback would restore: {source}\n  Where: Phase 1, taking the pre-write snapshot, before anything was written\n  Fix: make the file readable again (its permissions, its encoding or the I/O path), then re-run. An unreadable target cannot be backed up, so nothing was written, staged, committed or tagged."
     )]

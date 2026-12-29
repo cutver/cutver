@@ -7,9 +7,11 @@ use super::factory::create_driver;
 use super::glob::glob_matches;
 use crate::plugin::driver::{EnvLookup, PluginDriver, process_env_lookup};
 use crate::plugin::dto::{
-    ChangelogRenderRequest, ChangelogRenderResponse, ManifestReadRequest, ManifestReadResponse, ManifestWriteRequest,
-    ManifestWriteResponse, PluginInvocation, PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse,
-    VersioningComputeRequest, VersioningComputeResponse,
+    ChangelogRenderRequest, ChangelogRenderResponse, ManifestReadDependenciesRequest, ManifestReadDependenciesResponse,
+    ManifestReadLockfileRequest, ManifestReadLockfileResponse, ManifestReadRequest, ManifestReadResponse,
+    ManifestWriteDependencyRequest, ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse,
+    PluginInvocation, PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse, VersioningComputeRequest,
+    VersioningComputeResponse,
 };
 use crate::plugin::error::PluginError;
 use crate::plugin::types::{Capability, PluginCall, PluginConfig, PluginName};
@@ -193,6 +195,33 @@ impl PluginManager {
         req: &ManifestWriteRequest,
     ) -> Result<ManifestWriteResponse, PluginError> {
         self.dispatch_raw(name, PluginCall::ManifestWrite, req)
+    }
+
+    /// Dispatches a `manifest.read_dependencies` request to the target plugin.
+    pub fn dispatch_manifest_read_dependencies(
+        &self,
+        name: &PluginName,
+        req: &ManifestReadDependenciesRequest,
+    ) -> Result<ManifestReadDependenciesResponse, PluginError> {
+        self.dispatch_raw(name, PluginCall::ManifestReadDependencies, req)
+    }
+
+    /// Dispatches a `manifest.write_dependency_requirement` request to the target plugin.
+    pub fn dispatch_manifest_write_dependency_requirement(
+        &self,
+        name: &PluginName,
+        req: &ManifestWriteDependencyRequest,
+    ) -> Result<ManifestWriteDependencyResponse, PluginError> {
+        self.dispatch_raw(name, PluginCall::ManifestWriteDependencyRequirement, req)
+    }
+
+    /// Dispatches a `manifest.read_lockfile` request to the target plugin.
+    pub fn dispatch_manifest_read_lockfile(
+        &self,
+        name: &PluginName,
+        req: &ManifestReadLockfileRequest,
+    ) -> Result<ManifestReadLockfileResponse, PluginError> {
+        self.dispatch_raw(name, PluginCall::ManifestReadLockfile, req)
     }
 
     /// Dispatches a lifecycle `pre_bump` check to the target plugin.

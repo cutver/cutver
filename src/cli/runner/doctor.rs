@@ -11,7 +11,8 @@ use std::path::Path;
 use crate::bump::NotesDrift;
 use crate::bump::{self, ChangelogDrift, Drift};
 use crate::cli::doctor::{
-    ChangelogDriftJson, DoctorReport, NotesDriftJson, VersionDriftJson, plugin_section, render_report_json,
+    ChangelogDriftJson, DoctorReport, NotesDriftJson, VersionDriftJson, apply_workspace, plugin_section,
+    render_report_json, render_workspace_drift,
 };
 use crate::cli::path::relativize_path;
 use crate::cli::style::Theme;
@@ -30,13 +31,15 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
     let err_theme = Theme::stderr();
     let out_theme = Theme::stdout();
 
-    let (version_drift, source_version) = match bump::doctor(config) {
+    let diagnosis = match bump::doctor_full(config) {
         Ok(diagnosis) => diagnosis,
         Err(e) => {
             print_error(FailureCode::Doctor, e);
             return 1;
         }
     };
+    let (version_drift, source_version, workspace_diag) =
+        (diagnosis.version_drift, diagnosis.source_version, diagnosis.workspace);
 
     let changelog_drift = if check_changelog {
         match bump::doctor_changelog(config) {
@@ -63,6 +66,7 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
     };
 
     let has_drift = !version_drift.is_empty()
+        || workspace_diag.has_blocking_drift()
         || changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty())
         || notes_drift.as_ref().is_some_and(|drift| !drift.is_empty());
 
@@ -86,6 +90,7 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
         // #326 gap 8: every declared need, with the status this host gives it. Always an array, so
         // the pinned key set has no conditional member.
         report.needs = config.needs.resolve(&config.root_dir);
+        apply_workspace(&mut report, &workspace_diag);
         match render_report_json(&report) {
             Ok(text) => println!("{text}"),
             Err(e) => {
@@ -104,6 +109,14 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
             "{}",
             render_version_drift(&version_drift, Some(&config.root_dir), &err_theme)
         );
+    }
+
+    for warning in workspace_diag.warnings() {
+        eprintln!("warning: {warning}");
+    }
+
+    if workspace_diag.has_blocking_drift() {
+        eprint!("{}", render_workspace_drift(&workspace_diag, &err_theme));
     }
 
     if let Some(drift) = &changelog_drift

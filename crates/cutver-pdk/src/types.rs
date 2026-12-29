@@ -69,6 +69,9 @@ impl std::error::Error for ParseCapabilityError {}
 pub enum PluginOperation {
     Read,
     Write,
+    ReadDependencies,
+    WriteDependencyRequirement,
+    ReadLockfile,
     OnPreBump,
     OnPostBump,
     OnPostRelease,
@@ -82,6 +85,9 @@ impl PluginOperation {
         match self {
             Self::Read => "read",
             Self::Write => "write",
+            Self::ReadDependencies => "read_dependencies",
+            Self::WriteDependencyRequirement => "write_dependency_requirement",
+            Self::ReadLockfile => "read_lockfile",
             Self::OnPreBump => "on_pre_bump",
             Self::OnPostBump => "on_post_bump",
             Self::OnPostRelease => "on_post_release",
@@ -104,6 +110,9 @@ impl FromStr for PluginOperation {
         match s {
             "read" => Ok(Self::Read),
             "write" => Ok(Self::Write),
+            "read_dependencies" => Ok(Self::ReadDependencies),
+            "write_dependency_requirement" => Ok(Self::WriteDependencyRequirement),
+            "read_lockfile" => Ok(Self::ReadLockfile),
             "on_pre_bump" => Ok(Self::OnPreBump),
             "on_post_bump" => Ok(Self::OnPostBump),
             "on_post_release" => Ok(Self::OnPostRelease),
@@ -122,7 +131,7 @@ impl fmt::Display for ParsePluginOperationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported operation '{}': expected one of read, write, on_pre_bump, on_post_bump, on_post_release, render, compute",
+            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute",
             self.0
         )
     }
@@ -153,6 +162,12 @@ mod tests {
         for (op, wire) in [
             (PluginOperation::Read, "read"),
             (PluginOperation::Write, "write"),
+            (PluginOperation::ReadDependencies, "read_dependencies"),
+            (
+                PluginOperation::WriteDependencyRequirement,
+                "write_dependency_requirement",
+            ),
+            (PluginOperation::ReadLockfile, "read_lockfile"),
             (PluginOperation::OnPreBump, "on_pre_bump"),
             (PluginOperation::OnPostBump, "on_post_bump"),
             (PluginOperation::OnPostRelease, "on_post_release"),
@@ -177,7 +192,7 @@ mod tests {
         let operation = "bogus".parse::<PluginOperation>().unwrap_err();
         assert_eq!(
             operation.to_string(),
-            "unsupported operation 'bogus': expected one of read, write, on_pre_bump, on_post_bump, on_post_release, render, compute"
+            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute"
         );
     }
 }

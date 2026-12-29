@@ -1,0 +1,1 @@
+{"protocol":"1","capability":"manifest.v1","operation":"write_dependency_requirement","payload":{"content":"{\"dependencies\":{\"core\":\"^1.0.0\"}}\n","current_requirement":"^1.0.0","dependency":"core","kind":"normal","next_requirement":"^1.1.0","path":"packages/app/package.json"}}

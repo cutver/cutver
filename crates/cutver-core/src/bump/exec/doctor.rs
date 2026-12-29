@@ -5,12 +5,21 @@ use std::sync::Arc;
 use rayon::prelude::*;
 
 use crate::bump::exec::command::read;
-use crate::bump::exec::manifest::{current_source, read_effective_manifest};
+use crate::bump::exec::manifest::{current_source_with_content, read_effective_manifest};
 use crate::bump::{ChangelogDrift, Drift, Error};
 use crate::changelog;
 use crate::config::{Config, VersioningMode};
 use crate::git;
+use crate::manifest::ManifestEditor;
 use crate::plugin::PluginManager;
+use crate::workspace::{LoadedManifest, WorkspaceDiagnostics, analyze_loaded};
+
+/// Complete read-only diagnosis returned by [`doctor_full`].
+pub struct DoctorDiagnosis {
+    pub version_drift: Vec<Drift>,
+    pub source_version: semver::Version,
+    pub workspace: WorkspaceDiagnostics,
+}
 
 /// The drift every manifest carries against the source of truth, and the version that source
 /// declares — one read of the workspace, handed to everything that reports on it.
@@ -21,37 +30,90 @@ use crate::plugin::PluginManager;
 /// and once to print the dashboard row (S6, #381). Nothing is cached here — the command asks once
 /// because it already holds the answer, not because a memo recognised the question.
 pub fn doctor(config: &Config) -> Result<(Vec<Drift>, semver::Version), Error> {
+    let diag = doctor_full(config)?;
+    Ok((diag.version_drift, diag.source_version))
+}
+
+/// Reads each manifest once to evaluate version drift and ADR-0017 workspace graph guards.
+pub fn doctor_full(config: &Config) -> Result<DoctorDiagnosis, Error> {
     let plugin_manager = Arc::new(PluginManager::from_config(&config.plugins, &config.root_dir)?);
-    let (source_entry, _editor, expected) = current_source(config, Some(&plugin_manager))?;
+    let (source_entry, source_editor, expected, source_content) =
+        current_source_with_content(config, Some(&plugin_manager))?;
     let template_context = once_cell_lazy_template_context(config, &expected);
-    let drifts: Vec<Option<Drift>> = config
+    let results: Vec<MemberRead<'_>> = config
         .manifest
         .par_iter()
         .filter(|m| m.path != source_entry.path)
-        .map(|m| match config.manifest_versioning(m) {
-            VersioningMode::Independent => {
-                let _ = read_effective_manifest(m, &config.root_dir, Some(&plugin_manager))?;
-                Ok(None)
-            }
-            VersioningMode::Lockstep => {
-                if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
-                    return template_sink_drift(m, template_context.as_ref(), &expected, Some(&plugin_manager));
-                }
-                let (_editor, _content, actual, _inherited) =
-                    read_effective_manifest(m, &config.root_dir, Some(&plugin_manager))?;
-                if actual != expected {
-                    return Ok(Some(Drift {
-                        path: m.path.to_string(),
-                        expected: expected.to_string(),
-                        actual: actual.to_string(),
-                    }));
-                }
-                Ok(None)
-            }
-        })
-        .collect::<Result<Vec<Option<Drift>>, Error>>()?;
+        .map(|m| check_member(config, m, template_context.as_ref(), &expected, &plugin_manager))
+        .collect::<Result<Vec<_>, Error>>()?;
 
-    Ok((drifts.into_iter().flatten().collect(), expected))
+    let mut version_drift = Vec::new();
+    let mut loaded_owned: Vec<OwnedManifest<'_>> = Vec::with_capacity(results.len() + 1);
+    loaded_owned.push((source_entry.manifest, source_editor, source_content, expected.clone()));
+    for (drift, owned) in results {
+        if let Some(d) = drift {
+            version_drift.push(d);
+        }
+        if let Some(item) = owned {
+            loaded_owned.push(item);
+        }
+    }
+
+    let loaded_refs: Vec<LoadedManifest<'_>> = loaded_owned
+        .iter()
+        .map(|(manifest, editor, content, version)| LoadedManifest {
+            manifest,
+            editor: editor.as_ref(),
+            content: content.as_str(),
+            version,
+            versioning: config.manifest_versioning(manifest),
+        })
+        .collect();
+    let workspace = analyze_loaded(&config.root_dir, &loaded_refs)?;
+
+    Ok(DoctorDiagnosis {
+        version_drift,
+        source_version: expected,
+        workspace,
+    })
+}
+
+type OwnedManifest<'a> = (
+    &'a crate::config::Manifest,
+    Box<dyn ManifestEditor>,
+    String,
+    semver::Version,
+);
+type MemberRead<'a> = (Option<Drift>, Option<OwnedManifest<'a>>);
+
+fn check_member<'a>(
+    config: &Config,
+    m: &'a crate::config::Manifest,
+    template_context: Option<&changelog::ReleaseContext>,
+    expected: &semver::Version,
+    plugin_manager: &Arc<PluginManager>,
+) -> Result<MemberRead<'a>, Error> {
+    match config.manifest_versioning(m) {
+        VersioningMode::Independent => {
+            let (editor, content, actual, _inherited) =
+                read_effective_manifest(m, &config.root_dir, Some(plugin_manager))?;
+            Ok((None, Some((m, editor, content, actual))))
+        }
+        VersioningMode::Lockstep => {
+            if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
+                let drift = template_sink_drift(m, template_context, expected, Some(plugin_manager))?;
+                return Ok((drift, None));
+            }
+            let (editor, content, actual, _inherited) =
+                read_effective_manifest(m, &config.root_dir, Some(plugin_manager))?;
+            let drift = (actual != *expected).then(|| Drift {
+                path: m.path.to_string(),
+                expected: expected.to_string(),
+                actual: actual.to_string(),
+            });
+            Ok((drift, Some((m, editor, content, actual))))
+        }
+    }
 }
 
 /// The context a template sink is verified against.

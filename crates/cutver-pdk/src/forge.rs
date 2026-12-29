@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Behavior when an uploaded release asset already exists with the same name.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ForgeAssetConflictMode {
     #[default]
@@ -11,6 +12,7 @@ pub enum ForgeAssetConflictMode {
 
 /// Request payload for `forge.v1` `upsert_release`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeUpsertReleaseRequest {
     pub root_dir: String,
     pub version: String,
@@ -28,6 +30,7 @@ pub struct ForgeUpsertReleaseRequest {
 
 /// Response payload for `forge.v1` `upsert_release`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeUpsertReleaseResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_id: Option<String>,
@@ -40,6 +43,7 @@ pub struct ForgeUpsertReleaseResponse {
 
 /// Request payload for `forge.v1` `sync_notes`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeSyncNotesRequest {
     pub root_dir: String,
     pub version: String,
@@ -53,6 +57,7 @@ pub struct ForgeSyncNotesRequest {
 
 /// Response payload for `forge.v1` `sync_notes`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeSyncNotesResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_id: Option<String>,
@@ -64,6 +69,7 @@ pub struct ForgeSyncNotesResponse {
 
 /// Request payload for `forge.v1` `upload_asset`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeUploadAssetRequest {
     pub root_dir: String,
     pub tag_name: String,
@@ -76,6 +82,7 @@ pub struct ForgeUploadAssetRequest {
 
 /// Response payload for `forge.v1` `upload_asset`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ForgeUploadAssetResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asset_id: Option<String>,

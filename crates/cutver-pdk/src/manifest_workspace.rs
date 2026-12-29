@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Dependency edge classification reported by a manifest adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ManifestDependencyKind {
     Normal,
@@ -22,6 +23,7 @@ impl ManifestDependencyKind {
 
 /// One declared dependency edge extracted from a manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestDependency {
     /// Target package identifier declared by the dependency entry.
     pub name: String,
@@ -40,6 +42,7 @@ pub struct ManifestDependency {
 
 /// One resolved package entry extracted from a workspace lockfile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestLockfileEntry {
     /// Package identifier recorded in the lockfile.
     pub package: String,
@@ -51,6 +54,7 @@ pub struct ManifestLockfileEntry {
 
 /// Request payload sent to a plugin for reading a manifest's declared dependencies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestReadDependenciesRequest {
     /// Workspace-relative path to the manifest file (strictly normalized forward slashes).
     pub path: String,
@@ -60,6 +64,7 @@ pub struct ManifestReadDependenciesRequest {
 
 /// Response payload returned by a plugin after reading a manifest's dependencies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestReadDependenciesResponse {
     /// Declared package identifier of the manifest, if the manifest defines one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -71,6 +76,7 @@ pub struct ManifestReadDependenciesResponse {
 
 /// Request payload sent to a plugin for rewriting one dependency requirement in a manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestWriteDependencyRequest {
     /// Workspace-relative path to the manifest file (strictly normalized forward slashes).
     pub path: String,
@@ -88,6 +94,7 @@ pub struct ManifestWriteDependencyRequest {
 
 /// Response payload returned by a plugin after rewriting a dependency requirement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestWriteDependencyResponse {
     /// Updated manifest content with surgical edits preserved.
     pub content: String,
@@ -95,6 +102,7 @@ pub struct ManifestWriteDependencyResponse {
 
 /// Request payload sent to a plugin for reading local package entries from a lockfile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestReadLockfileRequest {
     /// Workspace-relative path to the lockfile (strictly normalized forward slashes).
     pub path: String,
@@ -104,6 +112,7 @@ pub struct ManifestReadLockfileRequest {
 
 /// Response payload returned by a plugin after reading a lockfile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ManifestReadLockfileResponse {
     /// Entries recorded in the lockfile.
     #[serde(default)]

@@ -4,6 +4,7 @@ use std::str::FromStr;
 
 /// Canonical capabilities supported by the Cutver Microkernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Capability {
     #[serde(rename = "manifest.v1")]
     ManifestV1,
@@ -69,6 +70,7 @@ impl std::error::Error for ParseCapabilityError {}
 
 /// Canonical operation within a capability. Wire form is snake_case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum PluginOperation {
     Read,

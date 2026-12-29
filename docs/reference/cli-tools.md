@@ -103,6 +103,12 @@ cutver plugin search [QUERY] [--registry <BASE>] [--json]
 cutver plugin remove <NAME> [--keep-artifact]
 ```
 
+```bash
+cutver plugin schema
+```
+
+`cutver plugin schema` prints canonical JSON Schema (Draft 2020-12) covering the invocation envelope and all five capability families (`manifest.v1`, `lifecycle.v1`, `changelog.v1`, `versioning.v1`, `forge.v1`) for polyglot plugin authors and validators.
+
 `plugin` exits `1` on any failure: an unresolvable cache root, an unreachable registry, a digest mismatch, an unknown capability, or a declaration that already exists. The install flow, the digest trust model, the cache layout and the `[plugins.<name>]` keys live in the [plugin reference](plugins.md). Every `plugin` JSON surface opens with `schemaVersion`; `list` and `search` wrap their entries in `{"schemaVersion": 1, "plugins": [...]}`, because a bare array has no room for a version.
 
 ---

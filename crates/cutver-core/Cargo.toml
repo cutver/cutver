@@ -31,7 +31,7 @@ sha2 = { version = "0.11", optional = true }
 
 [features]
 default = []
-plugins = ["dep:extism", "dep:ureq", "dep:sha2"]
+plugins = ["dep:extism", "dep:ureq", "dep:sha2", "cutver-pdk/schema"]
 
 [dev-dependencies]
 # Unit tests inside the engine build temporary repositories and manifests. `tempfile` is already in

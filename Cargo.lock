@@ -594,8 +594,13 @@ dependencies = [
 name = "cutver-pdk"
 version = "0.3.0"
 dependencies = [
+ "quote",
+ "schemars",
  "serde",
  "serde_json",
+ "syn 3.0.10",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

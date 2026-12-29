@@ -1,10 +1,12 @@
 use rayon::prelude::*;
 use semver::Version;
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
 use crate::atomic;
+use crate::bump::exec::cascade::{ComputedManifests, LoadedComputeEntry, apply_cascade};
 use crate::bump::exec::command::{read, read_existing};
 use crate::bump::exec::transaction::MutationTransaction;
 use crate::bump::{Change, Error, Touched};
@@ -136,46 +138,81 @@ pub(crate) fn compute(
     next: &Version,
     context: Option<&changelog::ReleaseContext>,
     plugin_manager: Option<&Arc<PluginManager>>,
-) -> Result<Vec<Change>, Error> {
-    let computed: Vec<Option<Change>> = config
+) -> Result<ComputedManifests, Error> {
+    let computed: Vec<ComputeItem<'_>> = config
         .manifest
         .par_iter()
         .map(|m| compute_one(config, m, next, context, plugin_manager))
         .collect::<Result<Vec<_>, Error>>()?;
-    Ok(computed.into_iter().flatten().collect())
+    let mut loaded = Vec::new();
+    let mut templates = Vec::new();
+    for item in computed {
+        match item {
+            ComputeItem::Loaded(entry) => loaded.push(entry),
+            ComputeItem::Template(change) => templates.push(change),
+        }
+    }
+    apply_cascade(config, next, loaded, templates)
 }
 
-fn compute_one(
+enum ComputeItem<'a> {
+    Loaded(LoadedComputeEntry<'a>),
+    Template(Change),
+}
+
+fn compute_one<'a>(
     config: &Config,
-    m: &crate::config::Manifest,
+    m: &'a crate::config::Manifest,
     next: &Version,
     context: Option<&changelog::ReleaseContext>,
     plugin_manager: Option<&Arc<PluginManager>>,
-) -> Result<Option<Change>, Error> {
-    match config.manifest_versioning(m) {
+) -> Result<ComputeItem<'a>, Error> {
+    let versioning = config.manifest_versioning(m);
+    match versioning {
         VersioningMode::Independent => {
-            let _ = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
-            Ok(None)
+            let (editor, content, version, _inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+            Ok(ComputeItem::Loaded(LoadedComputeEntry {
+                manifest: m,
+                editor,
+                content,
+                version,
+                versioning,
+                change: None,
+            }))
         }
         VersioningMode::Lockstep => {
             if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
-                return compute_template_sink(m, next, context, plugin_manager).map(Some);
+                return compute_template_sink(m, next, context, plugin_manager).map(ComputeItem::Template);
             }
             let (editor, content, old, inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
             if inherited {
-                return Ok(None);
+                return Ok(ComputeItem::Loaded(LoadedComputeEntry {
+                    manifest: m,
+                    editor,
+                    content,
+                    version: old,
+                    versioning,
+                    change: None,
+                }));
             }
             let new = editor.write_version(&content, next).map_err(|e| Error::Manifest {
                 path: m.path.to_string(),
                 source: e,
             })?;
             let changed = content != new;
-            Ok(Some(Change {
-                path: m.path.to_string(),
-                old,
-                original: Some(content),
-                new,
-                changed,
+            Ok(ComputeItem::Loaded(LoadedComputeEntry {
+                manifest: m,
+                editor,
+                content: content.clone(),
+                version: old.clone(),
+                versioning,
+                change: Some(Change {
+                    path: m.path.to_string(),
+                    old,
+                    original: Some(content),
+                    new,
+                    changed,
+                }),
             }))
         }
     }
@@ -230,6 +267,7 @@ fn compute_template_sink(
 
 pub(crate) fn apply(
     computed: &[Change],
+    target_versions: &BTreeMap<String, Version>,
     next: &Version,
     dry_run: bool,
     transaction: &mut MutationTransaction<'_>,
@@ -237,10 +275,11 @@ pub(crate) fn apply(
     let mut touched = Vec::new();
     let mut paths = Vec::new();
     for c in computed {
+        let target = target_versions.get(&c.path).unwrap_or(next);
         touched.push(Touched {
             path: c.path.clone(),
             old: c.old.to_string(),
-            new: next.to_string(),
+            new: target.to_string(),
         });
         if !c.changed {
             continue;

@@ -16,6 +16,7 @@ fn pkg(id: &str, version: &str, versioning: VersioningMode) -> WorkspacePackage 
 fn edge(from: &str, to: &str, req: Option<&str>, kind: DependencyKind, optional: bool) -> InternalDependency {
     InternalDependency {
         from: from.to_string(),
+        from_manifest: format!("packages/{from}/manifest"),
         to: to.to_string(),
         requirement: req.map(str::to_string),
         kind,

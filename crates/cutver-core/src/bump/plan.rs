@@ -16,6 +16,7 @@
 //! `[hooks]`, no `[preflight]` and no `[publish] commands`, and opens no transaction, so the guards a
 //! real run aborts on become `blockers` instead (#326 S1, S4, S5).
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -62,9 +63,9 @@ use self::resolve::{floating_tag, is_releasable, resolve_next_version};
 /// `pub` so a consumer outside this crate reads a release plan without parsing stdout (#438 S6).
 #[derive(Serialize)]
 pub struct ReleasePlan {
-    /// `true` for every plan: computing one dispatches nothing and writes nothing.
+    /// `true` for every plan: no writes, no plugin dispatch.
     pub read_only: bool,
-    /// Resolved bump level (`auto` reports deduced level; `--first-release` reports `initial`).
+    /// Resolved bump level (`initial` for `--first-release`).
     pub level: String,
     #[serde(serialize_with = "serialize_version")]
     pub current_version: Version,
@@ -84,9 +85,7 @@ pub struct ReleasePlan {
     pub notes: String,
     pub changelog: Option<PlanChangelog>,
     pub manifests: Vec<PlanManifest>,
-    /// One entry per package a multi-package release covers. `None` — the key absent from the
-    /// document — for a repository with a single manifest, which is every plan the tool writes today,
-    /// so the bytes of an existing plan and `schemaVersion` both stay as they are (#449 S1).
+    /// Per-package plans when multi-package; absent for single-manifest repos (#449 S1).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub packages: Option<Vec<PackagePlan>>,
     #[serde(serialize_with = "serialize_preflight")]
@@ -98,13 +97,10 @@ pub struct ReleasePlan {
     /// One entry per gate the release requires, with the conclusion an attestation covers for the
     /// commit this plan reports (#326 S11).
     pub gates: Vec<PlanGate>,
-    /// One entry per declared `[needs.<phase>]` need, with the status this host gives it (#326 gap 8),
-    /// so a CI job preflights a phase without running it. `None` — the key absent from the document —
-    /// when nothing is declared, so an undeclared project's object keeps its bytes and its key list.
+    /// Declared `[needs.<phase>]` statuses; absent when undeclared (#326 gap 8).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub needs: Option<Vec<Need>>,
-    /// One self-contained reason per guard a real run would abort on. A blocked plan still exits `0`
-    /// (#326 S4, L6).
+    /// One-line guard failures a real run aborts on; blocked plans still exit `0` (#326 S4, L6).
     pub blockers: Vec<String>,
     /// Whether this release has work to cut (#535).
     pub releasable: bool,
@@ -126,6 +122,8 @@ pub struct ReleasePlan {
     #[serde(skip)]
     changes: Vec<Change>,
     #[serde(skip)]
+    target_versions: BTreeMap<String, Version>,
+    #[serde(skip)]
     changelog_plan: Option<ChangelogPlan>,
     #[serde(skip)]
     pub(crate) publish_push: bool,
@@ -143,10 +141,7 @@ pub struct ReleasePlan {
     /// Warnings the plan collected while planning. The caller decides how to surface them; the
     /// engine no longer prints.
     pub warnings: Vec<String>,
-    /// The manager a real run dispatches through, loaded by [`ReleasePlan::prepare`] *after* the
-    /// guards succeed, so a broken plugin configuration still reports the guard that failed first
-    /// exactly like it always did. `None` is `cutver plan`: no plugin is loaded and none is
-    /// dispatched (#326 L5).
+    /// Plugin manager loaded after guards succeed; `None` in read-only `cutver plan` (#326 L5).
     #[serde(skip)]
     plugin_manager: Option<Arc<PluginManager>>,
 }
@@ -365,6 +360,7 @@ impl ReleasePlan {
             interp_ctx,
             auto_commits,
             changes: Vec::new(),
+            target_versions: BTreeMap::new(),
             changelog_plan: None,
             publish_push: config.publish.push,
             publish_commands: Vec::new(),
@@ -378,6 +374,10 @@ impl ReleasePlan {
     /// The available manifest changes, in declaration order.
     pub fn changes(&self) -> &[Change] {
         &self.changes
+    }
+
+    pub(crate) fn target_versions(&self) -> &BTreeMap<String, Version> {
+        &self.target_versions
     }
 
     /// The planned changelog update, for the run that writes it.

@@ -72,6 +72,141 @@ pub(super) fn read_lockfile(content: &str) -> Result<Vec<LockfileEntry>, Error> 
         .collect())
 }
 
+/// Surgically rewrites matching dependency requirement strings in a `Cargo.toml` document.
+pub(super) fn write_dependency_requirement(
+    content: &str,
+    dependency: &str,
+    kind: DependencyKind,
+    current_requirement: &str,
+    next_requirement: &str,
+) -> Result<String, Error> {
+    let mut doc = content.parse::<DocumentMut>().map_err(|e| Error::Parse {
+        kind: "cargo-toml",
+        detail: e.to_string(),
+    })?;
+    let section = section_name(kind);
+    let mut updated = 0usize;
+
+    if let Some(table) = doc.get_mut(section).and_then(Item::as_table_like_mut) {
+        updated += rewrite_table(table, dependency, current_requirement, next_requirement);
+    }
+
+    if let Some(targets) = doc.get_mut("target").and_then(Item::as_table_like_mut) {
+        for (_target, entry) in targets.iter_mut() {
+            if let Some(target_table) = entry.as_table_like_mut()
+                && let Some(deps) = target_table.get_mut(section).and_then(Item::as_table_like_mut)
+            {
+                updated += rewrite_table(deps, dependency, current_requirement, next_requirement);
+            }
+        }
+    }
+
+    if kind == DependencyKind::Normal
+        && let Some(ws_deps) = doc
+            .get_mut("workspace")
+            .and_then(|ws| ws.get_mut("dependencies"))
+            .and_then(Item::as_table_like_mut)
+    {
+        updated += rewrite_table(ws_deps, dependency, current_requirement, next_requirement);
+    }
+
+    if updated == 0 {
+        return Err(Error::TargetNotFound(format!(
+            "{section}.{dependency} = \"{current_requirement}\""
+        )));
+    }
+    let rendered = doc.to_string();
+    if content.contains("\r\n") && !rendered.contains("\r\n") {
+        return Ok(rendered.replace('\n', "\r\n"));
+    }
+    Ok(rendered)
+}
+
+fn section_name(kind: DependencyKind) -> &'static str {
+    match kind {
+        DependencyKind::Normal => "dependencies",
+        DependencyKind::Build => "build-dependencies",
+        DependencyKind::Dev => "dev-dependencies",
+    }
+}
+
+fn rewrite_table(
+    table: &mut dyn TableLike,
+    dependency: &str,
+    current_requirement: &str,
+    next_requirement: &str,
+) -> usize {
+    let mut updated = 0usize;
+    let keys: Vec<String> = table.iter().map(|(k, _)| k.to_string()).collect();
+    for key in keys {
+        let Some(item) = table.get_mut(&key) else {
+            continue;
+        };
+        if rewrite_dep_item(&key, item, dependency, current_requirement, next_requirement) {
+            updated += 1;
+        }
+    }
+    updated
+}
+
+fn rewrite_dep_item(
+    key: &str,
+    item: &mut Item,
+    dependency: &str,
+    current_requirement: &str,
+    next_requirement: &str,
+) -> bool {
+    match item {
+        Item::Value(Value::String(s)) => {
+            if key != dependency || s.value() != current_requirement {
+                return false;
+            }
+            replace_string_value(s, next_requirement)
+        }
+        Item::Value(Value::InlineTable(t)) => {
+            if t.get("workspace").and_then(Value::as_bool) == Some(true) {
+                return false;
+            }
+            let name = t.get("package").and_then(Value::as_str).unwrap_or(key);
+            if name != dependency {
+                return false;
+            }
+            let Some(Value::String(s)) = t.get_mut("version") else {
+                return false;
+            };
+            if s.value() != current_requirement {
+                return false;
+            }
+            replace_string_value(s, next_requirement)
+        }
+        Item::Table(t) => {
+            if t.get("workspace").and_then(Item::as_bool) == Some(true) {
+                return false;
+            }
+            let name = t.get("package").and_then(Item::as_str).unwrap_or(key);
+            if name != dependency {
+                return false;
+            }
+            let Some(Item::Value(Value::String(s))) = t.get_mut("version") else {
+                return false;
+            };
+            if s.value() != current_requirement {
+                return false;
+            }
+            replace_string_value(s, next_requirement)
+        }
+        Item::Value(_) | Item::ArrayOfTables(_) | Item::None => false,
+    }
+}
+
+fn replace_string_value(slot: &mut toml_edit::Formatted<String>, next_requirement: &str) -> bool {
+    let decor = slot.decor().clone();
+    let mut updated = toml_edit::Formatted::new(next_requirement.to_string());
+    *updated.decor_mut() = decor;
+    *slot = updated;
+    true
+}
+
 fn collect_dep_sections(table: &dyn TableLike, out: &mut Vec<DeclaredDependency>) {
     for (section, kind) in [
         ("dependencies", DependencyKind::Normal),

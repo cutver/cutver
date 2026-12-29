@@ -40,19 +40,24 @@ impl ReleasePlan {
         let scope = assemble_scope(&cl_params)?;
         // The release scope is assembled before manifests are computed, so a template sink renders
         // with the same context the changelog will use.
-        self.changes = compute(
+        let computed = compute(
             config,
             &self.next_version,
             Some(&scope.context),
             self.plugin_manager.as_ref(),
         )?;
+        self.changes = computed.changes;
+        self.target_versions = computed.target_versions;
         self.manifests = self
             .changes
             .iter()
-            .map(|change| PlanManifest {
-                path: relative(&change.path, &config.root_dir),
-                from: change.old.to_string(),
-                to: self.next_version.to_string(),
+            .map(|change| {
+                let to = self.target_versions.get(&change.path).unwrap_or(&self.next_version);
+                PlanManifest {
+                    path: relative(&change.path, &config.root_dir),
+                    from: change.old.to_string(),
+                    to: to.to_string(),
+                }
             })
             .collect();
         let cl_params = ChangelogPlanParams {

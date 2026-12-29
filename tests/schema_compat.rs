@@ -32,10 +32,10 @@ const PRETTY_PREFIX: &str = "{\n  \"schemaVersion\": 1,";
 /// The keys `cutver plan --json` must carry, in the order it documents them.
 ///
 /// Source of truth: `docs/internals/machine-contract-surfaces.md` § `cutver plan --json` (every key
-/// is spelled there, in that order), owned by `ReleasePlan` (`crates/cutver-core/src/bump/plan.rs:77`), whose own doc
+/// is spelled there, in that order), owned by `ReleasePlan` (`crates/cutver-core/src/bump/plan.rs:62`), whose own doc
 /// comment says the keys and their order are the contract. This is the richest surface: it carries
 /// `read_only`, the version pair, the phases, the artifacts and the gates.
-const PLAN_KEYS: [&str; 17] = [
+const PLAN_KEYS: [&str; 20] = [
     "read_only",
     "level",
     "current_version",
@@ -53,6 +53,9 @@ const PLAN_KEYS: [&str; 17] = [
     "artifacts",
     "gates",
     "blockers",
+    "releasable",
+    "tag_prefix",
+    "notes_path",
 ];
 
 /// The keys the release result carries on `cutver bump --json` and in `--report`.
@@ -418,6 +421,142 @@ fn plan_keeps_every_documented_key_in_schema_version_one() {
              Got: {document}"
         );
     }
+    assert_eq!(plan["releasable"], true, "Got: {document}");
+    assert_eq!(plan["tag_prefix"], "v", "Got: {document}");
+    assert_eq!(plan["notes_path"], Value::Null, "Got: {document}");
+}
+
+#[test]
+fn plan_reports_releasable_true_when_commits_exist_since_current_tag() {
+    let guard = FixtureGuard::new("schema-plan-releasable-true");
+    let fixture = guard.fixture();
+    let cutver_toml = r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+entry_template = "Maintenance and updates."
+
+[git]
+tag_prefix = "v"
+require_clean_tree = true
+"#;
+    fixture.write("package.json", PACKAGE_JSON);
+    fixture.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## [1.2.3] - 2026-01-01\n\n### Features\n- base\n",
+    );
+    fixture.write("cutver.toml", cutver_toml);
+    init_git_repo(fixture);
+    initial_commit(fixture);
+    run_git_ok(&fixture.dir, &["tag", "v1.2.3"]);
+    fixture.write("change.txt", "work after current tag\n");
+    run_git_ok(&fixture.dir, &["add", "-A"]);
+    run_git_ok(&fixture.dir, &["commit", "-m", "fix: follow-up fix", "-q"]);
+
+    let document = stdout_of_success(fixture, &["release", "plan", "--json"], "cutver plan --json");
+    let plan: Value = serde_json::from_str(document.trim()).expect("the plan is one JSON object");
+    assert_eq!(plan["releasable"], true, "Got: {document}");
+}
+
+#[test]
+fn plan_reports_releasable_false_when_no_commits_exist_since_current_tag() {
+    let guard = FixtureGuard::new("schema-plan-releasable-false");
+    let fixture = guard.fixture();
+    let cutver_toml = r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+entry_template = "Maintenance and updates."
+
+[git]
+tag_prefix = "v"
+require_clean_tree = true
+"#;
+    fixture.write("package.json", PACKAGE_JSON);
+    fixture.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## [1.2.3] - 2026-01-01\n\n### Features\n- base\n",
+    );
+    fixture.write("cutver.toml", cutver_toml);
+    init_git_repo(fixture);
+    initial_commit(fixture);
+    run_git_ok(&fixture.dir, &["tag", "v1.2.3"]);
+
+    let document = stdout_of_success(
+        fixture,
+        &["release", "plan", "--json", "patch"],
+        "cutver plan --json patch",
+    );
+    let plan: Value = serde_json::from_str(document.trim()).expect("the plan is one JSON object");
+    assert_eq!(plan["next_version"], "1.2.4", "Got: {document}");
+    assert_eq!(plan["releasable"], false, "Got: {document}");
+}
+
+#[test]
+fn plan_reports_custom_tag_prefix_and_declared_notes_path() {
+    let guard = FixtureGuard::new("schema-plan-custom-prefix-notes");
+    let fixture = guard.fixture();
+    let cutver_toml = r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+entry_template = "Maintenance and updates."
+
+[git]
+tag_prefix = "pkg-v"
+require_clean_tree = true
+
+[release_notes]
+"#;
+    fixture.write("package.json", PACKAGE_JSON);
+    fixture.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## [1.1.0] - 2026-01-01\n\n### Features\n- base\n",
+    );
+    fixture.write("cutver.toml", cutver_toml);
+    init_git_repo(fixture);
+    initial_commit(fixture);
+    run_git_ok(&fixture.dir, &["tag", "pkg-v1.1.0"]);
+    fixture.write("change.txt", "work after tag\n");
+    run_git_ok(&fixture.dir, &["add", "-A"]);
+    run_git_ok(&fixture.dir, &["commit", "-m", "fix: patch change", "-q"]);
+
+    let document = stdout_of_success(fixture, &["release", "plan", "--json"], "cutver plan --json");
+    let plan: Value = serde_json::from_str(document.trim()).expect("the plan is one JSON object");
+    assert_eq!(plan["tag_prefix"], "pkg-v", "Got: {document}");
+    assert_eq!(plan["tag"], "pkg-v1.2.4", "Got: {document}");
+    assert_eq!(plan["notes_path"], ".github/releases/pkg-v1.2.4.md", "Got: {document}");
+    assert_eq!(plan["releasable"], true, "Got: {document}");
+
+    // Custom [release_notes] dir
+    fixture.write("cutver.toml", &format!("{cutver_toml}dir = \"docs/releases\"\n"));
+    run_git_ok(&fixture.dir, &["add", "cutver.toml"]);
+    run_git_ok(&fixture.dir, &["commit", "-m", "chore: custom notes dir", "-q"]);
+
+    let custom_doc = stdout_of_success(fixture, &["release", "plan", "--json"], "cutver plan --json");
+    let custom_plan: Value = serde_json::from_str(custom_doc.trim()).expect("the plan is one JSON object");
+    assert_eq!(
+        custom_plan["notes_path"], "docs/releases/pkg-v1.2.4.md",
+        "Got: {custom_doc}"
+    );
 }
 
 /// The release result: `--dry-run` reports the same nine keys a real run does, so the key set is

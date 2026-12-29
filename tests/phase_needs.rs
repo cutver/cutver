@@ -342,11 +342,14 @@ fn a_document_that_declares_nothing_adds_no_key_to_the_plan() {
             "manifests",
             "next_version",
             "notes",
+            "notes_path",
             "phases",
             "preflight",
             "read_only",
+            "releasable",
             "schemaVersion",
             "tag",
+            "tag_prefix",
         ],
         "{raw}"
     );

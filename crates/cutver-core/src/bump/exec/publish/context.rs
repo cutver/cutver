@@ -44,17 +44,18 @@ pub(super) fn publish_context(
         false,
         &request.release_date,
     );
-    let notes = read_notes(request)?;
+    let notes = read_notes(config, request)?;
     Ok((context, notes))
 }
 
-/// The release notes this invocation carries: the declared file, or the stream when the path is `-`.
+/// The release notes this invocation carries: the declared `--notes-file`, stdin when `-`, or
+/// `[release_notes] path_for(tag)` when declared in `cutver.toml` (ADR-0014).
 ///
 /// A stream that carries nothing is an error rather than `Some("")`: the closing phase publishes a
 /// release nobody can correct afterwards, so empty notes are a refusal, not a default (#306).
-fn read_notes(request: &PublishRequest) -> Result<Option<String>, Error> {
+fn read_notes(config: &Config, request: &PublishRequest) -> Result<Option<String>, Error> {
     match request.notes_file.as_deref() {
-        None => Ok(None),
+        None => crate::bump::exec::notes::read_declared_notes(config, &request.tag),
         Some(_) if notes_are_streamed(request) => {
             let mut notes = String::new();
             io::stdin().read_to_string(&mut notes).map_err(|source| Error::Read {

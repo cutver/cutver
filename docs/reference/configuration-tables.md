@@ -100,7 +100,7 @@ A section left with no entries is omitted, so a loop never renders an empty head
 
 ## `[release_notes]`
 
-Where the notes for a tag live, and the floor above which [`cutver doctor --check-notes`](cli-tools.md#cutver-doctor) holds every published tag accountable: a tag in scope needs a non-blank `<tag>.md` in `dir`, and every breaking commit of its range that can reach a consumer named in that file as `#<PR>` or by its 7-character short hash. A `since` that is not a tag-shaped version is ignored, which widens the check to every tag rather than narrowing it — the safe direction, and one that reports a tag too many instead of a gap nobody sees. The check reads only Git and disk — the local tag list, the range `<previous tag>..<tag>`, the file itself — so it answers offline.
+Where the notes for a tag live, and the floor above which [`cutver doctor --check-notes`](cli-tools.md#cutver-doctor) holds every published tag accountable: a tag in scope needs a non-blank `<tag>.md` in `dir`, and every breaking commit of its range that can reach a consumer named in that file as `#<PR>` or by its 7-character short hash. `dir` must stay confined inside the repository root (no leading separator, drive, or `..`) and an unparseable `since` is rejected when loading `cutver.toml` (ADR-0014). When declared, `bump`, `publish`, and `release notes-sync` read `<dir>/<tag>.md` as the single release-body source. The check reads only Git and disk — the local tag list, the range `<previous tag>..<tag>`, the file itself — so it answers offline.
 
 Declaring this table is also what turns the gate on inside the release itself: `cutver release bump` applies the same
 two rules to the tag it is about to cut, using `<previous tag>..HEAD` as the range, and refuses before its

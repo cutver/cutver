@@ -12,6 +12,7 @@ pub use exec::{
     run_promote_for_package, run_publish, run_with_first_release,
 };
 pub use exec::{NotesDrift, UnreferencedBreaking, doctor_notes};
+pub use exec::{NotesSyncRequest, NotesSyncSummary, run_notes_sync};
 pub use exec::{PublishRequest, PublishSummary};
 pub use summary::Summary;
 pub use types::Change;

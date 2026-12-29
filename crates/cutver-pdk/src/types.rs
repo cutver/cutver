@@ -13,6 +13,8 @@ pub enum Capability {
     ChangelogV1,
     #[serde(rename = "versioning.v1")]
     VersioningV1,
+    #[serde(rename = "forge.v1")]
+    ForgeV1,
 }
 
 impl Capability {
@@ -23,6 +25,7 @@ impl Capability {
             Self::LifecycleV1 => "lifecycle.v1",
             Self::ChangelogV1 => "changelog.v1",
             Self::VersioningV1 => "versioning.v1",
+            Self::ForgeV1 => "forge.v1",
         }
     }
 }
@@ -42,6 +45,7 @@ impl FromStr for Capability {
             "lifecycle.v1" => Ok(Self::LifecycleV1),
             "changelog.v1" => Ok(Self::ChangelogV1),
             "versioning.v1" => Ok(Self::VersioningV1),
+            "forge.v1" => Ok(Self::ForgeV1),
             _ => Err(ParseCapabilityError(s.to_string())),
         }
     }
@@ -55,7 +59,7 @@ impl fmt::Display for ParseCapabilityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported capability '{}': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1",
+            "unsupported capability '{}': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1",
             self.0
         )
     }
@@ -77,6 +81,9 @@ pub enum PluginOperation {
     OnPostRelease,
     Render,
     Compute,
+    UpsertRelease,
+    SyncNotes,
+    UploadAsset,
 }
 
 impl PluginOperation {
@@ -93,6 +100,9 @@ impl PluginOperation {
             Self::OnPostRelease => "on_post_release",
             Self::Render => "render",
             Self::Compute => "compute",
+            Self::UpsertRelease => "upsert_release",
+            Self::SyncNotes => "sync_notes",
+            Self::UploadAsset => "upload_asset",
         }
     }
 }
@@ -118,6 +128,9 @@ impl FromStr for PluginOperation {
             "on_post_release" => Ok(Self::OnPostRelease),
             "render" => Ok(Self::Render),
             "compute" => Ok(Self::Compute),
+            "upsert_release" => Ok(Self::UpsertRelease),
+            "sync_notes" => Ok(Self::SyncNotes),
+            "upload_asset" => Ok(Self::UploadAsset),
             _ => Err(ParsePluginOperationError(s.to_string())),
         }
     }
@@ -131,7 +144,7 @@ impl fmt::Display for ParsePluginOperationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute",
+            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute, upsert_release, sync_notes, upload_asset",
             self.0
         )
     }
@@ -173,6 +186,9 @@ mod tests {
             (PluginOperation::OnPostRelease, "on_post_release"),
             (PluginOperation::Render, "render"),
             (PluginOperation::Compute, "compute"),
+            (PluginOperation::UpsertRelease, "upsert_release"),
+            (PluginOperation::SyncNotes, "sync_notes"),
+            (PluginOperation::UploadAsset, "upload_asset"),
         ] {
             assert_eq!(op.as_str(), wire);
             assert_eq!(wire.parse::<PluginOperation>().unwrap(), op);
@@ -186,13 +202,13 @@ mod tests {
         let capability = "unknown.v1".parse::<Capability>().unwrap_err();
         assert_eq!(
             capability.to_string(),
-            "unsupported capability 'unknown.v1': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1"
+            "unsupported capability 'unknown.v1': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1"
         );
 
         let operation = "bogus".parse::<PluginOperation>().unwrap_err();
         assert_eq!(
             operation.to_string(),
-            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute"
+            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute, upsert_release, sync_notes, upload_asset"
         );
     }
 }

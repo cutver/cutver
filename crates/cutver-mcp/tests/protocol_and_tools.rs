@@ -312,6 +312,7 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
         "release_bump",
         "release_promote",
         "release_publish",
+        "release_notes_sync",
         "config_init",
         "gate_attest",
         "gate_add",

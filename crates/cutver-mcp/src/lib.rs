@@ -19,7 +19,7 @@
 //!   MRTR `input_required` human approval, `-32021`/`-32022`/`-32602` error codes)
 //! - Legacy `2025-11-25` and `2025-06-18` handshake mode (`initialize`, `notifications/initialized`,
 //!   `notifications/cancelled`, `ping`, server-initiated `elicitation/create`, `-32002` resource-not-found)
-//! - `tools/list` and concurrent `tools/call` dispatch for all 9 read-only tools and 11 mutating tools
+//! - `tools/list` and concurrent `tools/call` dispatch for all 9 read-only tools and 12 mutating tools
 //! - Per-root non-blocking mutation locking (`S6`): distinct canonical roots run in parallel while
 //!   a second mutating call on the same repository (within this server or in another `cutver-mcp`
 //!   process) answers `busy` immediately without queueing

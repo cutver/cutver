@@ -20,7 +20,7 @@ use crate::plugin::types::{Capability, PluginCall, PluginConfig, PluginName};
 #[derive(Debug)]
 pub struct PluginManager {
     drivers: HashMap<PluginName, Box<dyn PluginDriver>>,
-    configs: HashMap<PluginName, PluginConfig>,
+    pub(super) configs: HashMap<PluginName, PluginConfig>,
 }
 
 impl PluginManager {
@@ -264,7 +264,7 @@ impl PluginManager {
     }
 
     /// Helper dispatch method validating capability and executing IPC over driver.
-    fn dispatch_raw<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
+    pub(super) fn dispatch_raw<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
         &self,
         name: &PluginName,
         call: PluginCall,

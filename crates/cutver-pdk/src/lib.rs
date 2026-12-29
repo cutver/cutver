@@ -10,6 +10,7 @@
 //! thin and `wasm32-wasip1`-friendly.
 
 mod changelog;
+mod forge;
 mod invocation;
 mod lifecycle;
 mod manifest;
@@ -18,6 +19,10 @@ mod types;
 mod versioning;
 
 pub use changelog::{ChangelogRenderRequest, ChangelogRenderResponse, PluginCommitEntry, PluginContributor};
+pub use forge::{
+    ForgeAssetConflictMode, ForgeSyncNotesRequest, ForgeSyncNotesResponse, ForgeUploadAssetRequest,
+    ForgeUploadAssetResponse, ForgeUpsertReleaseRequest, ForgeUpsertReleaseResponse,
+};
 pub use invocation::{PROTOCOL_VERSION, PluginInvocation};
 pub use lifecycle::{PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse};
 pub use manifest::{ManifestReadRequest, ManifestReadResponse, ManifestWriteRequest, ManifestWriteResponse};

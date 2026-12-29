@@ -99,6 +99,9 @@ pub enum PluginCall {
     PostRelease,
     ChangelogRender,
     VersioningCompute,
+    ForgeUpsertRelease,
+    ForgeSyncNotes,
+    ForgeUploadAsset,
 }
 
 impl PluginCall {
@@ -113,6 +116,7 @@ impl PluginCall {
             Self::PreBump | Self::PostBump | Self::PostRelease => Capability::LifecycleV1,
             Self::ChangelogRender => Capability::ChangelogV1,
             Self::VersioningCompute => Capability::VersioningV1,
+            Self::ForgeUpsertRelease | Self::ForgeSyncNotes | Self::ForgeUploadAsset => Capability::ForgeV1,
         }
     }
 
@@ -129,6 +133,9 @@ impl PluginCall {
             Self::PostRelease => PluginOperation::OnPostRelease,
             Self::ChangelogRender => PluginOperation::Render,
             Self::VersioningCompute => PluginOperation::Compute,
+            Self::ForgeUpsertRelease => PluginOperation::UpsertRelease,
+            Self::ForgeSyncNotes => PluginOperation::SyncNotes,
+            Self::ForgeUploadAsset => PluginOperation::UploadAsset,
         }
     }
 }
@@ -291,6 +298,13 @@ mod tests {
         assert_eq!(PluginCall::ChangelogRender.operation(), PluginOperation::Render);
         assert_eq!(PluginCall::VersioningCompute.capability(), Capability::VersioningV1);
         assert_eq!(PluginCall::VersioningCompute.operation(), PluginOperation::Compute);
+        assert_eq!(PluginCall::ForgeSyncNotes.capability(), Capability::ForgeV1);
+        assert_eq!(PluginCall::ForgeSyncNotes.operation(), PluginOperation::SyncNotes);
+        assert_eq!(
+            PluginCall::ForgeUpsertRelease.operation(),
+            PluginOperation::UpsertRelease
+        );
+        assert_eq!(PluginCall::ForgeUploadAsset.operation(), PluginOperation::UploadAsset);
     }
 
     #[test]

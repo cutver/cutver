@@ -12,13 +12,14 @@ third group: reaching outside the workspace is one verb today, so it is document
 
 ### `cutver release`
 
-The four verbs that cut or promote a release, in the order the two-phase flow uses them.
+The five verbs that cut, promote, publish, or synchronize a release, in lifecycle order.
 
 ```text
 cutver release bump [LEVEL] [OPTIONS]
 cutver release promote [CHANNEL] [OPTIONS]
 cutver release plan [LEVEL] [OPTIONS]
 cutver release publish --tag <TAG> [OPTIONS]
+cutver release notes-sync --tag <TAG> [OPTIONS]
 ```
 
 #### `release bump`
@@ -73,6 +74,19 @@ precedence in SemVer 2.0 order ([ADR-0012](../adr/0012-custom-prerelease-channel
 | | `--resume` | Continues a release an earlier run left unfinished, driven by repository evidence. Requires `--commit`. |
 | | `--json` | Prints what the run published as one JSON object on stdout instead of the plan tree. |
 | | `--package <NAME>` | Publishes one package in a workspace with `[workspace] release_units = "independent"`. |
+
+#### `release notes-sync`
+
+Synchronizes published release notes for an existing tag through a `forge.v1` plugin without rewriting
+Git history, moving tags, or modifying attestations ([ADR-0014](../adr/0014-forge-v1-capability-for-forge-release-operations.md)).
+
+| Flag | Long Option | Description |
+| :--- | :--- | :--- |
+| | `--tag <TAG>` | Existing release tag whose published notes should be synchronized. |
+| | `--notes-file <PATH>` | Notes file to send (defaults to `[release_notes] path_for(tag)` when declared; `-` reads stdin). |
+| | `--plugin <NAME>` | Explicit `forge.v1` plugin name when more than one declares `forge.v1`. |
+| | `--dry-run` | Validates notes and previews the plugin dispatch without mutating the remote release. |
+| | `--json` | Prints the sync result as one JSON object on stdout instead of human text. |
 
 ```bash
 cutver release plan --json

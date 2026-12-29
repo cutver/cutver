@@ -35,6 +35,8 @@ pub struct Summary {
     pub deferred: bool,
     pub rationale: Option<crate::conventional::BumpRationale>,
     pub root_dir: Option<std::path::PathBuf>,
+    /// Rendered release notes or declared `[release_notes]` body for this release (#499).
+    pub notes: Option<String>,
 }
 
 impl Summary {

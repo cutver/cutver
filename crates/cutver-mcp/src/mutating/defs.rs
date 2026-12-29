@@ -1,4 +1,4 @@
-//! JSON Schema tool definitions for the 11 mutating MCP tools (`#324` T5, S2, S8).
+//! JSON Schema tool definitions for the 12 mutating MCP tools (`#324` T5, S2, S8).
 //!
 //! Every mutating tool sets `additionalProperties: false` and exposes zero approval, confirmation,
 //! or token parameters so a model cannot self-authorize.
@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::args::root_prop;
 
-/// Returns the 11 mutating tool definitions advertised by `tools/list`.
+/// Returns the 12 mutating tool definitions advertised by `tools/list`.
 pub fn mutating_tool_defs() -> Vec<Value> {
     vec![
         mutating_def(
@@ -79,6 +79,24 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                 }
             }),
             true,
+            true,
+        ),
+        mutating_def(
+            "release_notes_sync",
+            "Synchronize published release notes for an existing tag through a forge.v1 plugin without modifying Git history, tags, or attestations. Requires human approval via `elicitation/create`; refuses `notes_file: \"-\"`.",
+            json!({
+                "type": "object",
+                "required": ["root", "tag"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "tag": { "type": "string", "minLength": 1 },
+                    "notes_file": { "type": "string", "minLength": 1 },
+                    "plugin": { "type": "string", "minLength": 1 },
+                    "dry_run": { "type": "boolean" }
+                }
+            }),
+            false,
             true,
         ),
         mutating_def(

@@ -6,6 +6,7 @@
 
 mod core;
 mod factory;
+mod forge;
 mod glob;
 #[cfg(test)]
 mod tests;

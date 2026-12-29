@@ -7,6 +7,7 @@ mod hooks;
 mod manifest;
 pub(crate) mod needs;
 mod notes;
+mod notes_sync;
 pub(crate) mod package;
 mod pipeline;
 mod publish;
@@ -28,6 +29,7 @@ pub(crate) use manifest::{compute, current_source, read_effective_manifest};
 pub(crate) use command::{is_known_lockfile, run_publish_command};
 pub use doctor::{DoctorDiagnosis, doctor, doctor_changelog, doctor_full};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
+pub use notes_sync::{NotesSyncRequest, NotesSyncSummary, run_notes_sync};
 pub use pipeline::{
     run, run_deferred_publish, run_for_package, run_promote, run_promote_for_package, run_with_first_release,
 };

@@ -51,7 +51,8 @@ use std::path::{Path, PathBuf};
 
 use cutver::plugin::driver::process::encode_invocation;
 use cutver::plugin::dto::{
-    ChangelogRenderRequest, ManifestDependencyKind, ManifestReadDependenciesRequest, ManifestReadLockfileRequest,
+    ChangelogRenderRequest, ForgeAssetConflictMode, ForgeSyncNotesRequest, ForgeUploadAssetRequest,
+    ForgeUpsertReleaseRequest, ManifestDependencyKind, ManifestReadDependenciesRequest, ManifestReadLockfileRequest,
     ManifestReadRequest, ManifestWriteDependencyRequest, ManifestWriteRequest, PluginCommitEntry, PluginInvocation,
     PostBumpPayload, PostReleasePayload, PreBumpPayload, VersioningComputeRequest,
 };
@@ -135,6 +136,24 @@ fn goldens() -> Vec<Golden> {
             call: PluginCall::PostRelease,
             request: post_release,
             sha256: "9746f6533375aa22ad5dfbb3550dab267e555e98d2d9ae6077f2a97bf56603d6",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/forge-upsert-release.json",
+            call: PluginCall::ForgeUpsertRelease,
+            request: forge_upsert_release,
+            sha256: "5ea4955972e6b8226f60c9e2bc11a398ef3bb40ca794d2d7644aeab567bfb27d",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/forge-sync-notes.json",
+            call: PluginCall::ForgeSyncNotes,
+            request: forge_sync_notes,
+            sha256: "87b11a7eccaabac412783b8bd1dbed0f7350dd91f04589e5029307ece6ecf11d",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/forge-upload-asset.json",
+            call: PluginCall::ForgeUploadAsset,
+            request: forge_upload_asset,
+            sha256: "b8bd20ede8bc748bc390a7769d056ddd4ec00f17d4f0ccff613bc49eed353726",
         },
     ]
 }
@@ -272,6 +291,47 @@ fn post_release(call: PluginCall) -> PluginInvocation {
     PluginInvocation::new(call, &request).expect("the post-release payload serializes")
 }
 
+fn forge_upsert_release(call: PluginCall) -> PluginInvocation {
+    let request = ForgeUpsertReleaseRequest {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        title: None,
+        notes: None,
+        draft: None,
+        prerelease: false,
+        dry_run: true,
+    };
+    PluginInvocation::new(call, &request).expect("the forge upsert_release payload serializes")
+}
+
+fn forge_sync_notes(call: PluginCall) -> PluginInvocation {
+    let request = ForgeSyncNotesRequest {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        notes: "## 1.3.0\n\n- Added forge sync.".to_string(),
+        dry_run: false,
+        source: None,
+    };
+    PluginInvocation::new(call, &request).expect("the forge sync_notes payload serializes")
+}
+
+fn forge_upload_asset(call: PluginCall) -> PluginInvocation {
+    let request = ForgeUploadAssetRequest {
+        root_dir: "/workspace".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        path: "dist/app.tar.gz".to_string(),
+        name: "app.tar.gz".to_string(),
+        sha256: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2".to_string(),
+        mode: ForgeAssetConflictMode::Replace,
+        dry_run: false,
+    };
+    PluginInvocation::new(call, &request).expect("the forge upload_asset payload serializes")
+}
+
 /// The bytes the host hands to the child, produced through the driver's own encoder.
 ///
 /// Going through [`encode_invocation`] rather than calling `serde_json` here is the point: the
@@ -332,10 +392,13 @@ fn every_request_shape_the_host_can_write_has_a_golden() {
             PluginCall::ManifestReadDependencies => 7,
             PluginCall::ManifestWriteDependencyRequirement => 8,
             PluginCall::ManifestReadLockfile => 9,
+            PluginCall::ForgeUpsertRelease => 10,
+            PluginCall::ForgeSyncNotes => 11,
+            PluginCall::ForgeUploadAsset => 12,
         }
     }
 
-    let mut pinned = [false; 10];
+    let mut pinned = [false; 13];
     for golden in goldens() {
         pinned[index(golden.call)] = true;
     }

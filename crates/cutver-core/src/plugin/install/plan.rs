@@ -151,7 +151,11 @@ fn require_flag(
         Capability::ManifestV1 if options.manifest_match.is_empty() && !has_existing_match => {
             Err(flag_required(name, *capability, "manifest_match", "--manifest-match"))
         }
-        Capability::LifecycleV1 | Capability::ManifestV1 | Capability::ChangelogV1 | Capability::VersioningV1 => Ok(()),
+        Capability::LifecycleV1
+        | Capability::ManifestV1
+        | Capability::ChangelogV1
+        | Capability::VersioningV1
+        | Capability::ForgeV1 => Ok(()),
     }
 }
 

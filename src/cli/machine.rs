@@ -38,8 +38,9 @@ pub fn wants_machine(command: &Commands) -> bool {
             ReleaseCommands::Bump { json, report, .. } | ReleaseCommands::Promote { json, report, .. } => {
                 *json || report.is_some()
             }
-            ReleaseCommands::Plan { json, .. } => *json,
-            ReleaseCommands::Publish { json, .. } => *json,
+            ReleaseCommands::Plan { json, .. }
+            | ReleaseCommands::Publish { json, .. }
+            | ReleaseCommands::NotesSync { json, .. } => *json,
         },
         Commands::Config { command } => match command {
             ConfigCommands::Init { json, .. } => *json,
@@ -77,8 +78,9 @@ pub fn wants_json_stdout(command: &Commands) -> bool {
     match command {
         Commands::Release { command } => match command {
             ReleaseCommands::Bump { json, .. } | ReleaseCommands::Promote { json, .. } => *json,
-            ReleaseCommands::Plan { json, .. } => *json,
-            ReleaseCommands::Publish { json, .. } => *json,
+            ReleaseCommands::Plan { json, .. }
+            | ReleaseCommands::Publish { json, .. }
+            | ReleaseCommands::NotesSync { json, .. } => *json,
         },
         other => wants_machine(other),
     }
@@ -108,6 +110,7 @@ pub enum FailureCode {
     Doctor,
     External,
     Init,
+    NotesSync,
     Open,
     Plan,
     Plugin,
@@ -128,6 +131,7 @@ impl FailureCode {
             Self::Doctor => "doctor",
             Self::External => "external",
             Self::Init => "init",
+            Self::NotesSync => "notes_sync",
             Self::Open => "open",
             Self::Plan => "plan",
             Self::Plugin => "plugin",
@@ -268,6 +272,7 @@ mod tests {
             (FailureCode::Doctor, "doctor"),
             (FailureCode::External, "external"),
             (FailureCode::Init, "init"),
+            (FailureCode::NotesSync, "notes_sync"),
             (FailureCode::Open, "open"),
             (FailureCode::Plan, "plan"),
             (FailureCode::Plugin, "plugin"),
@@ -292,6 +297,7 @@ mod tests {
             FailureCode::Doctor,
             FailureCode::External,
             FailureCode::Init,
+            FailureCode::NotesSync,
             FailureCode::Open,
             FailureCode::Plan,
             FailureCode::Plugin,

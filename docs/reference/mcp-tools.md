@@ -57,7 +57,8 @@ guards emit the same envelope shape:
 | `authorization_cancelled` | Human answered `cancel` or client sent `notifications/cancelled`. |
 | `elicitation_failed` | Transport EOF, malformed response, or mismatched request ID during elicitation. |
 | `authorization_invalid` | Nonce unknown, expired (> 60 s), already consumed, or binding mismatch. |
-| `busy` | Another mutating tool is already active on the same canonical `root`. |
+| `busy` | Another mutating tool is already active on the same canonical `root` (in this or another `cutver-mcp` process). |
+| `lock_error` | Could not create, open, or acquire the per-root OS lock file; fails closed without executing the mutation. |
 | `invalid_root` | `root` does not exist or is not a directory. |
 | `contract_parse` / `spawn` | `cutver` could not be executed or emitted non-JSON stdout on a `--json` surface. |
 

@@ -68,3 +68,4 @@ an immediate break and plan it as a major.
 refusal is the host's, read from the answer an author writes, and the tests cover `2`, `null`, `true` and
 `["1"]`. `crates/cutver-pdk` is published as its own crate with its own version
 (`crates/cutver-pdk/Cargo.toml`), so a plugin can depend on the contract without depending on the binary.
+For bump rules across the CLI, crates, actions, plugins, and skills, see the [Ecosystem Versioning Policy](versioning-policy.md).

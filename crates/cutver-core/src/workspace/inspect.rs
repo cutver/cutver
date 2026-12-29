@@ -55,7 +55,7 @@ pub fn inspect_workspace(
 /// Builds the workspace graph and runs all read-only checks over already-loaded manifests.
 pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<WorkspaceDiagnostics, Error> {
     let mut packages = Vec::new();
-    let mut raw_deps: Vec<(String, DeclaredDependencies)> = Vec::new();
+    let mut raw_deps: Vec<(String, String, DeclaredDependencies)> = Vec::new();
     let mut lockfile_readers: BTreeMap<String, &dyn ManifestEditor> = BTreeMap::new();
 
     for entry in loaded {
@@ -83,23 +83,24 @@ pub fn analyze_loaded(root_dir: &Path, loaded: &[LoadedManifest<'_>]) -> Result<
         if let Some(id) = pkg_id {
             packages.push(WorkspacePackage {
                 id,
-                manifest_path: rel_path,
+                manifest_path: rel_path.clone(),
                 version: entry.version.clone(),
                 versioning: entry.versioning,
             });
         }
-        raw_deps.push((source_label, declared));
+        raw_deps.push((source_label, rel_path, declared));
     }
 
     let package_ids: BTreeSet<&str> = packages.iter().map(|pkg| pkg.id.as_str()).collect();
     let mut edges = Vec::new();
-    for (from, declared) in raw_deps {
+    for (from, from_manifest, declared) in raw_deps {
         for dep in declared.dependencies {
             if !package_ids.contains(dep.name.as_str()) {
                 continue;
             }
             edges.push(InternalDependency {
                 from: from.clone(),
+                from_manifest: from_manifest.clone(),
                 to: dep.name,
                 requirement: dep.requirement,
                 kind: dep.kind,

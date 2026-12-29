@@ -1,5 +1,5 @@
 use super::{Error, ManifestEditor};
-use crate::workspace::{DeclaredDependencies, LockfileEntry};
+use crate::workspace::{DeclaredDependencies, DependencyKind, LockfileEntry};
 use semver::Version;
 use toml_edit::{DocumentMut, Item, Value, value};
 
@@ -78,6 +78,17 @@ impl ManifestEditor for CargoEditor {
 
     fn read_dependencies(&self, content: &str) -> Result<Option<DeclaredDependencies>, Error> {
         workspace::read_dependencies(content).map(Some)
+    }
+
+    fn write_dependency_requirement(
+        &self,
+        content: &str,
+        dependency: &str,
+        kind: DependencyKind,
+        current_requirement: &str,
+        next_requirement: &str,
+    ) -> Result<String, Error> {
+        workspace::write_dependency_requirement(content, dependency, kind, current_requirement, next_requirement)
     }
 
     fn lockfile_paths(&self) -> Vec<String> {

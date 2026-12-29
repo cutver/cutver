@@ -1,3 +1,4 @@
+mod cascade;
 mod changelog;
 mod command;
 mod doctor;

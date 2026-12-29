@@ -117,7 +117,7 @@ fn scan_dir(
 
         match name.as_ref() {
             "Cargo.lock" => hints.has_rust = true,
-            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "bun.lockb" => hints.has_node = true,
+            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "bun.lock" | "bun.lockb" => hints.has_node = true,
             "uv.lock" => {
                 hints.has_python = true;
                 hints.has_uv_lock = true;
@@ -146,13 +146,15 @@ fn scan_dir(
             }
             "package.json" => {
                 hints.has_node = true;
-                manifests.push(DiscoveredManifest {
-                    path: rel_str,
-                    is_root,
-                    kind: DiscoveredKind::Json {
-                        field: "version".to_string(),
-                    },
-                });
+                if should_discover_package_json(&entry.path()) {
+                    manifests.push(DiscoveredManifest {
+                        path: rel_str,
+                        is_root,
+                        kind: DiscoveredKind::Json {
+                            field: "version".to_string(),
+                        },
+                    });
+                }
             }
             "pyproject.toml" => {
                 hints.has_python = true;
@@ -224,6 +226,21 @@ fn should_discover_cargo_manifest(path: &Path) -> bool {
         Ok(CargoManifestRole::Versioned) | Err(_) => true,
         Ok(CargoManifestRole::WorkspaceInherited | CargoManifestRole::Unversioned) => false,
     }
+}
+
+fn should_discover_package_json(path: &Path) -> bool {
+    let Ok(content) = fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&content) else {
+        return true;
+    };
+    let is_workspace_root = value.get("workspaces").is_some();
+    let has_version = value
+        .get("version")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty());
+    !(is_workspace_root && !has_version)
 }
 
 fn manifest_rank(m: &DiscoveredManifest) -> (u8, usize, u8, &str) {

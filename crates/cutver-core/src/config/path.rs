@@ -227,10 +227,7 @@ impl<'de> Deserialize<'de> for ManifestPath {
 }
 
 /// Domain newtype representing a validated package identity slug.
-///
-/// Invariants enforced at construction (*Parse, Don't Validate*):
-/// 1. Cannot be empty or whitespace-only.
-/// 2. Contains no whitespace and no path separators (`/` or `\`).
+/// Invariants: non-empty, no whitespace/`\`, and `/` only for scoped npm (`@scope/pkg`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PackageName(String);
 
@@ -241,7 +238,8 @@ impl PackageName {
         if raw.trim().is_empty() {
             return Err(ConfigError::EmptyPackageName);
         }
-        if raw.chars().any(|c| c.is_whitespace() || c == '/' || c == '\\') {
+        let has_bad_slash = raw.contains('/') && !crate::workspace::is_valid_scoped_npm_name(raw);
+        if raw.chars().any(|c| c.is_whitespace() || c == '\\') || has_bad_slash {
             return Err(ConfigError::InvalidPackageName(raw.to_string()));
         }
         Ok(Self(raw.to_string()))

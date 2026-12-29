@@ -257,7 +257,7 @@ fn parse_scoped_gate(config: &Config, commit: &str, raw: String) -> Result<GateN
 
 fn command_gate(config: &Config, commit: &str, index: usize, package: Option<&str>) -> Result<GateName, Error> {
     let raw = match package {
-        Some(pkg) => format!("{pkg}-{COMMAND_GATE_PREFIX}{index}"),
+        Some(pkg) => format!("{}-{COMMAND_GATE_PREFIX}{index}", gate_slug(pkg)),
         None => format!("{COMMAND_GATE_PREFIX}{index}"),
     };
     parse_scoped_gate(config, commit, raw)
@@ -265,8 +265,31 @@ fn command_gate(config: &Config, commit: &str, index: usize, package: Option<&st
 
 fn post_release_gate(config: &Config, commit: &str, package: Option<&str>) -> Result<GateName, Error> {
     let raw = match package {
-        Some(pkg) => format!("{pkg}-{POST_RELEASE_GATE}"),
+        Some(pkg) => format!("{}-{POST_RELEASE_GATE}", gate_slug(pkg)),
         None => POST_RELEASE_GATE.to_string(),
     };
     parse_scoped_gate(config, commit, raw)
+}
+
+fn gate_slug(package: &str) -> String {
+    if !package.is_empty()
+        && !package.starts_with('.')
+        && package
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return package.to_string();
+    }
+    let trimmed = package.strip_prefix('@').unwrap_or(package);
+    let mut slug = String::with_capacity(trimmed.len() + 2);
+    for ch in trimmed.chars() {
+        if ch == '/' {
+            slug.push_str("--");
+        } else if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
+            slug.push(ch);
+        } else {
+            slug.push('_');
+        }
+    }
+    slug.trim_start_matches('.').to_string()
 }

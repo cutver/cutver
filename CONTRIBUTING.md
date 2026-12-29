@@ -1,7 +1,8 @@
 # Contributing to cutver
 
 One page, read before your first pull request. Every rule here is enforced by a file in this repository;
-where a rule is judgement instead, the sentence says so.
+where a rule is judgement instead, the sentence says so. Organization roles, decision rules, and registry
+tiers live in [ecosystem governance](https://github.com/cutver/.github/blob/main/GOVERNANCE.md).
 
 ## Setup
 

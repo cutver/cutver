@@ -13,7 +13,7 @@ it, and writes the configuration entry that makes `cutver` load it.
 
 ## Quick Path
 
-1. Get a binary that links the runtime: `brew install Row0902/tap/cutver`, `scoop install cutver`, the
+1. Get a binary that links the runtime: `brew install cutver/tap/cutver`, `scoop install cutver`, the
    container image (`:latest` or `:plugins`), or `cargo install cutver --features plugins` (older
    versions: a `cutver-plugins-*` archive).
 2. Install the official `github-releases` plugin:
@@ -42,7 +42,7 @@ build, and `:latest` and `:plugins` both name it (`:<version>-plugins` also tags
 
 | Build | How to get it | Result |
 | :--- | :--- | :--- |
-| Packaged, Homebrew or Scoop | `brew install Row0902/tap/cutver`, or `scoop install cutver` | `plugin` command and the WebAssembly runtime; larger, because that runtime is linked in. |
+| Packaged, Homebrew or Scoop | `brew install cutver/tap/cutver`, or `scoop install cutver` | `plugin` command and the WebAssembly runtime; larger, because that runtime is linked in. |
 | Plugin-enabled archive | `cutver-plugins-<version>-<slug>`, or the container image (`:latest`, `:plugins`) | The same build, for a runner that downloads its binary directly. |
 | Lean | `cargo install cutver` | No `plugin` command and no plugin runtime; materially smaller. No release archive carries it. |
 | From source, with the runtime | `cargo install cutver --features plugins` | Same build as the archives, compiled locally. |

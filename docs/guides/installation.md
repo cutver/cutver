@@ -36,7 +36,7 @@ winget: the channel is stable-only, exactly like the tap and the bucket below.
 ## Windows (Scoop)
 
 ```bash
-scoop bucket add row https://github.com/Row0902/scoop-bucket
+scoop bucket add cutver https://github.com/cutver/scoop-bucket
 scoop install cutver
 ```
 
@@ -45,7 +45,7 @@ scoop install cutver
 ## macOS and Linux (Homebrew)
 
 ```bash
-brew install Row0902/tap/cutver
+brew install cutver/tap/cutver
 ```
 
 ---

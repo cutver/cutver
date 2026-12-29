@@ -51,7 +51,7 @@ asks the question in. The [first release](getting-started.md) reads the plan bef
 No, and you no longer choose between the two at install time: the release publishes one archive, the build
 with the runtime.
 
-- **`cutver` from Homebrew or Scoop** (`brew install Row0902/tap/cutver`, `scoop install cutver`)
+- **`cutver` from Homebrew or Scoop** (`brew install cutver/tap/cutver`, `scoop install cutver`)
   links the sandboxed WebAssembly plugin engine (`Wasmtime`), so `cutver plugin add/remove/list` works.
   Every package manager installs this build, and the container image is that same build: `:latest` and
   `:plugins` name it alike.

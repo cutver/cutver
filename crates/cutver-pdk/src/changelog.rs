@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Context payload passed to a plugin for generating or transforming changelog notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ChangelogRenderRequest {
     /// Workspace root directory.
     pub root_dir: String,
@@ -33,6 +34,7 @@ pub struct ChangelogRenderRequest {
 
 /// A contributor to the release, with first-contribution provenance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PluginContributor {
     /// Contributor display name or resolved handle.
     pub name: String,
@@ -43,6 +45,7 @@ pub struct PluginContributor {
 
 /// A single commit summary entry passed to changelog plugins.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PluginCommitEntry {
     /// Git commit SHA hash.
     pub sha: String,
@@ -67,6 +70,7 @@ pub struct PluginCommitEntry {
 
 /// Response returned by a changelog plugin containing rendered notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ChangelogRenderResponse {
     /// Rendered Markdown content of the changelog section body.
     pub body: String,

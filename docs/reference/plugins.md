@@ -9,8 +9,6 @@ it, and writes the configuration entry that makes `cutver` load it.
 > (`:latest` is the plugin-enabled build) and the `cutver-plugins-*` archives ship the runtime; no flag
 > makes it appear in a binary compiled without it.
 
----
-
 ## Quick Path
 
 1. Get a binary that links the runtime: `brew install cutver/tap/cutver`, `scoop install cutver`, the
@@ -64,6 +62,7 @@ bytes and MiB of every archive it uploads into that run's job summary, and the a
 | `cutver plugin search [QUERY]` | Searches the registry index by name, description, capability, or author. |
 | `cutver plugin info <NAME>` | Shows metadata, repository, tier, capabilities, and release history. |
 | `cutver plugin list [--json]` | Reports declared versus installed versus digest-matched state. Mutates nothing. |
+| `cutver plugin schema` | Prints canonical JSON Schema (Draft 2020-12) for the plugin wire contract. |
 | `cutver plugin remove <NAME>` | Removes the declaration, and its cached artifact when nothing else uses it. |
 
 ### `cutver plugin add`

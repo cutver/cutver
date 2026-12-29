@@ -24,6 +24,8 @@ pub enum PluginCommands {
     Info(PluginInfoArgs),
     /// Search the registry for available plugins
     Search(PluginSearchArgs),
+    /// Print canonical JSON Schema for the plugin wire contract (envelope and all capabilities)
+    Schema,
     /// Remove a `[plugins.<name>]` declaration and its unreferenced cached artifact
     Remove {
         /// Name of the plugin to remove (as declared under `[plugins.<name>]`)

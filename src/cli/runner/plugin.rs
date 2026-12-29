@@ -17,6 +17,8 @@ mod info;
 #[cfg(feature = "plugins")]
 mod restore;
 #[cfg(feature = "plugins")]
+mod schema;
+#[cfg(feature = "plugins")]
 mod search;
 #[cfg(feature = "plugins")]
 mod update;
@@ -50,6 +52,7 @@ pub fn run_plugin(
         PluginCommands::Update(args) => update::run_update(warnings, root, config_override, &args),
         PluginCommands::Info(args) => info::run_info(&args),
         PluginCommands::Search(args) => search::run_search(&args),
+        PluginCommands::Schema => schema::run_schema(),
         PluginCommands::Remove { name, keep_artifact } => {
             run_remove(warnings, root, config_override, &name, keep_artifact)
         }
@@ -71,6 +74,7 @@ pub fn run_plugin(
         PluginCommands::Update(_) => "update",
         PluginCommands::Info(_) => "info",
         PluginCommands::Search(_) => "search",
+        PluginCommands::Schema => "schema",
         PluginCommands::Remove { .. } => "remove",
     };
 

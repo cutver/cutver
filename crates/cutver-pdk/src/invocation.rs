@@ -12,6 +12,7 @@ pub const PROTOCOL_VERSION: &str = "1";
 
 /// Envelope wrapping every plugin invocation across all runtimes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PluginInvocation {
     /// The envelope shape the host speaks; always written, never defaulted.
     pub protocol: String,

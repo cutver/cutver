@@ -59,6 +59,7 @@ pub fn wants_machine(command: &Commands) -> bool {
             PluginCommands::List { json } => *json,
             PluginCommands::Info(args) => args.json,
             PluginCommands::Search(args) => args.json,
+            PluginCommands::Schema => true,
             PluginCommands::Add(_)
             | PluginCommands::Restore(_)
             | PluginCommands::Update(_)

@@ -10,6 +10,8 @@ pub mod manage;
 pub mod manager;
 #[cfg(feature = "plugins")]
 pub mod registry;
+#[cfg(feature = "plugins")]
+pub mod schema;
 pub mod types;
 
 pub use cache::PluginCacheRoot;

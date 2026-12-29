@@ -38,7 +38,7 @@ plugins = ["cutver-core/plugins"]
 clap = { version = "4", features = ["derive"] }
 # The engine's types are read directly by the integration suites, which live in the root package
 # because they drive the binary. Each of these is already in Cargo.lock.
-cutver-pdk = { version = "0.3.0", path = "crates/cutver-pdk" }
+cutver-pdk = { version = "0.3.0", path = "crates/cutver-pdk", features = ["schema"] }
 semver = { version = "1", features = ["serde"] }
 toml = "1"
 toml_edit = "0.25"

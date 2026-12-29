@@ -48,6 +48,17 @@ fn plugin_remove_parses_name_and_keep_artifact() {
 }
 
 #[test]
+fn plugin_schema_parses() {
+    let cli = Cli::try_parse_from(["cutver", "plugin", "schema"]).unwrap();
+    let Commands::Plugin {
+        command: PluginCommands::Schema,
+    } = cli.command
+    else {
+        panic!("expected plugin schema");
+    };
+}
+
+#[test]
 fn plugin_is_declared_in_every_build_and_hidden_only_without_the_feature() {
     use clap::CommandFactory;
 

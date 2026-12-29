@@ -11,3 +11,14 @@ repository = "https://github.com/cutver/cutver"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+schemars = { version = "1", optional = true }
+
+[features]
+default = []
+schema = ["dep:schemars"]
+
+[dev-dependencies]
+syn = { version = "3", features = ["full"] }
+quote = "1"
+toml = "1"
+tempfile = "3"

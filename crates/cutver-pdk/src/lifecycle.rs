@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 /// Payload delivered to a plugin during the `on_pre_bump` lifecycle event.
 /// Computed entirely in-memory during Phase 1 (preflight validation).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PreBumpPayload {
     /// Workspace root directory path.
     pub root_dir: String,
@@ -20,6 +21,7 @@ pub struct PreBumpPayload {
 
 /// Structured response returned by a plugin from `on_pre_bump`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PreBumpResponse {
     /// Whether the preflight check passed. If false, release aborts.
     pub allow: bool,
@@ -30,6 +32,7 @@ pub struct PreBumpResponse {
 
 /// Payload delivered to a plugin during `on_post_bump` after files are mutated in memory/staged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PostBumpPayload {
     /// Workspace root directory path.
     pub root_dir: String,
@@ -48,6 +51,7 @@ pub struct PostBumpPayload {
 
 /// Payload delivered to a plugin during `on_post_release` after Git commit/tag/push succeeds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PostReleasePayload {
     /// Workspace root directory path.
     pub root_dir: String,

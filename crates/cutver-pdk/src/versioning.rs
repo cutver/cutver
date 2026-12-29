@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Input payload sent to a versioning plugin during version computation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct VersioningComputeRequest {
     /// Workspace root directory path.
     pub root_dir: String,
@@ -21,6 +22,7 @@ pub struct VersioningComputeRequest {
 
 /// Output payload returned by a versioning plugin containing the computed version.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct VersioningComputeResponse {
     /// Next SemVer version string computed by the plugin.
     pub next_version: String,

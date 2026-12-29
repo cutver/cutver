@@ -16,6 +16,8 @@ mod lifecycle;
 mod lifecycle_ext;
 mod manifest;
 mod manifest_workspace;
+#[cfg(feature = "schema")]
+pub mod schema;
 mod types;
 mod versioning;
 

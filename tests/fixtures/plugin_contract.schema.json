@@ -1,0 +1,1526 @@
+{
+  "$defs": {
+    "Capability": {
+      "description": "Canonical capabilities supported by the Cutver Microkernel.",
+      "enum": [
+        "manifest.v1",
+        "lifecycle.v1",
+        "changelog.v1",
+        "versioning.v1",
+        "forge.v1"
+      ],
+      "type": "string"
+    },
+    "ChangelogRenderRequest": {
+      "description": "Context payload passed to a plugin for generating or transforming changelog notes.",
+      "properties": {
+        "commits": {
+          "default": [],
+          "description": "Raw unformatted commit entries.",
+          "items": {
+            "$ref": "#/$defs/PluginCommitEntry"
+          },
+          "type": "array"
+        },
+        "compare_url": {
+          "description": "Compare URL between the previous and current tags, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contributors": {
+          "default": [],
+          "description": "Contributors to the release, with first-contribution provenance.",
+          "items": {
+            "$ref": "#/$defs/PluginContributor"
+          },
+          "type": "array"
+        },
+        "is_prerelease": {
+          "default": false,
+          "description": "Whether the release is a prerelease.",
+          "type": "boolean"
+        },
+        "previous_tag": {
+          "description": "Previous release tag name if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_date": {
+          "description": "Release date string (e.g. \"2025-05-18\").",
+          "type": "string"
+        },
+        "repository": {
+          "description": "Repository URL of the project, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "description": "Workspace root directory.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Release tag name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Target release version string.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "release_date"
+      ],
+      "type": "object"
+    },
+    "ChangelogRenderResponse": {
+      "description": "Response returned by a changelog plugin containing rendered notes.",
+      "properties": {
+        "body": {
+          "description": "Rendered Markdown content of the changelog section body.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object"
+    },
+    "ChangelogV1Schema": {
+      "description": "DTOs for the `changelog.v1` capability.",
+      "properties": {
+        "commit_entry": {
+          "$ref": "#/$defs/PluginCommitEntry"
+        },
+        "contributor": {
+          "$ref": "#/$defs/PluginContributor"
+        },
+        "render_request": {
+          "$ref": "#/$defs/ChangelogRenderRequest"
+        },
+        "render_response": {
+          "$ref": "#/$defs/ChangelogRenderResponse"
+        }
+      },
+      "required": [
+        "render_request",
+        "render_response",
+        "commit_entry",
+        "contributor"
+      ],
+      "type": "object"
+    },
+    "ForgeAssetConflictMode": {
+      "description": "Behavior when an uploaded release asset already exists with the same name.",
+      "enum": [
+        "replace",
+        "skip"
+      ],
+      "type": "string"
+    },
+    "ForgeSyncNotesRequest": {
+      "description": "Request payload for `forge.v1` `sync_notes`.",
+      "properties": {
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "notes",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeSyncNotesResponse": {
+      "description": "Response payload for `forge.v1` `sync_notes`.",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "release_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "changed",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeUploadAssetRequest": {
+      "description": "Request payload for `forge.v1` `upload_asset`.",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "mode": {
+          "$ref": "#/$defs/ForgeAssetConflictMode"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "tag_name",
+        "path",
+        "name",
+        "sha256",
+        "mode",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeUploadAssetResponse": {
+      "description": "Response payload for `forge.v1` `upload_asset`.",
+      "properties": {
+        "asset_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asset_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "type": "boolean"
+        },
+        "uploaded": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "uploaded",
+        "skipped",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeUpsertReleaseRequest": {
+      "description": "Request payload for `forge.v1` `upsert_release`.",
+      "properties": {
+        "commit_sha": {
+          "type": "string"
+        },
+        "draft": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prerelease": {
+          "type": "boolean"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "prerelease",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeUpsertReleaseResponse": {
+      "description": "Response payload for `forge.v1` `upsert_release`.",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "release_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "created",
+        "changed",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "ForgeV1Schema": {
+      "description": "DTOs for the `forge.v1` capability.",
+      "properties": {
+        "asset_conflict_mode": {
+          "$ref": "#/$defs/ForgeAssetConflictMode"
+        },
+        "sync_notes_request": {
+          "$ref": "#/$defs/ForgeSyncNotesRequest"
+        },
+        "sync_notes_response": {
+          "$ref": "#/$defs/ForgeSyncNotesResponse"
+        },
+        "upload_asset_request": {
+          "$ref": "#/$defs/ForgeUploadAssetRequest"
+        },
+        "upload_asset_response": {
+          "$ref": "#/$defs/ForgeUploadAssetResponse"
+        },
+        "upsert_release_request": {
+          "$ref": "#/$defs/ForgeUpsertReleaseRequest"
+        },
+        "upsert_release_response": {
+          "$ref": "#/$defs/ForgeUpsertReleaseResponse"
+        }
+      },
+      "required": [
+        "asset_conflict_mode",
+        "upsert_release_request",
+        "upsert_release_response",
+        "sync_notes_request",
+        "sync_notes_response",
+        "upload_asset_request",
+        "upload_asset_response"
+      ],
+      "type": "object"
+    },
+    "LifecycleV1Schema": {
+      "description": "DTOs for the `lifecycle.v1` capability.",
+      "properties": {
+        "post_bump_payload": {
+          "$ref": "#/$defs/PostBumpPayload"
+        },
+        "post_commit_payload": {
+          "$ref": "#/$defs/PostCommitPayload"
+        },
+        "post_notes_sync_payload": {
+          "$ref": "#/$defs/PostNotesSyncPayload"
+        },
+        "post_promote_payload": {
+          "$ref": "#/$defs/PostPromotePayload"
+        },
+        "post_push_payload": {
+          "$ref": "#/$defs/PostPushPayload"
+        },
+        "post_release_payload": {
+          "$ref": "#/$defs/PostReleasePayload"
+        },
+        "post_tag_payload": {
+          "$ref": "#/$defs/PostTagPayload"
+        },
+        "pre_bump_payload": {
+          "$ref": "#/$defs/PreBumpPayload"
+        },
+        "pre_bump_response": {
+          "$ref": "#/$defs/PreBumpResponse"
+        },
+        "pre_promote_payload": {
+          "$ref": "#/$defs/PrePromotePayload"
+        },
+        "pre_publish_payload": {
+          "$ref": "#/$defs/PrePublishPayload"
+        },
+        "publish_failed_payload": {
+          "$ref": "#/$defs/PublishFailedPayload"
+        },
+        "rollback_payload": {
+          "$ref": "#/$defs/RollbackPayload"
+        }
+      },
+      "required": [
+        "pre_bump_payload",
+        "pre_bump_response",
+        "post_bump_payload",
+        "post_commit_payload",
+        "pre_publish_payload",
+        "post_tag_payload",
+        "post_push_payload",
+        "post_release_payload",
+        "pre_promote_payload",
+        "post_promote_payload",
+        "post_notes_sync_payload",
+        "rollback_payload",
+        "publish_failed_payload"
+      ],
+      "type": "object"
+    },
+    "ManifestDependency": {
+      "description": "One declared dependency edge extracted from a manifest.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ManifestDependencyKind",
+          "description": "Dependency edge kind (`normal`, `build`, or `dev`)."
+        },
+        "name": {
+          "description": "Target package identifier declared by the dependency entry.",
+          "type": "string"
+        },
+        "optional": {
+          "default": false,
+          "description": "Whether the dependency is optional.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Optional local filesystem path declared alongside the dependency.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requirement": {
+          "description": "Version requirement string, if declared explicitly in the manifest.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ManifestDependencyKind": {
+      "description": "Dependency edge classification reported by a manifest adapter.",
+      "enum": [
+        "normal",
+        "build",
+        "dev"
+      ],
+      "type": "string"
+    },
+    "ManifestLockfileEntry": {
+      "description": "One resolved package entry extracted from a workspace lockfile.",
+      "properties": {
+        "local": {
+          "description": "True when the entry refers to a local workspace member rather than an external registry.",
+          "type": "boolean"
+        },
+        "package": {
+          "description": "Package identifier recorded in the lockfile.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version string recorded in the lockfile.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "package",
+        "version",
+        "local"
+      ],
+      "type": "object"
+    },
+    "ManifestReadDependenciesRequest": {
+      "description": "Request payload sent to a plugin for reading a manifest's declared dependencies.",
+      "properties": {
+        "content": {
+          "description": "Raw content of the manifest file.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Workspace-relative path to the manifest file (strictly normalized forward slashes).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "ManifestReadDependenciesResponse": {
+      "description": "Response payload returned by a plugin after reading a manifest's dependencies.",
+      "properties": {
+        "dependencies": {
+          "default": [],
+          "description": "Dependencies declared by the manifest.",
+          "items": {
+            "$ref": "#/$defs/ManifestDependency"
+          },
+          "type": "array"
+        },
+        "package_id": {
+          "description": "Declared package identifier of the manifest, if the manifest defines one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ManifestReadLockfileRequest": {
+      "description": "Request payload sent to a plugin for reading local package entries from a lockfile.",
+      "properties": {
+        "content": {
+          "description": "Raw content of the lockfile.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Workspace-relative path to the lockfile (strictly normalized forward slashes).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "ManifestReadLockfileResponse": {
+      "description": "Response payload returned by a plugin after reading a lockfile.",
+      "properties": {
+        "entries": {
+          "default": [],
+          "description": "Entries recorded in the lockfile.",
+          "items": {
+            "$ref": "#/$defs/ManifestLockfileEntry"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ManifestReadRequest": {
+      "description": "Request payload sent to a plugin for reading a manifest version.",
+      "properties": {
+        "content": {
+          "description": "Raw byte content of the manifest file.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Workspace-relative path to the manifest file (strictly normalized forward slashes).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "ManifestReadResponse": {
+      "description": "Response payload returned by a plugin after reading a manifest version.",
+      "properties": {
+        "version": {
+          "description": "Extracted SemVer string (e.g. \"1.2.3\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "ManifestV1Schema": {
+      "description": "DTOs for the `manifest.v1` capability.",
+      "properties": {
+        "dependency": {
+          "$ref": "#/$defs/ManifestDependency"
+        },
+        "dependency_kind": {
+          "$ref": "#/$defs/ManifestDependencyKind"
+        },
+        "lockfile_entry": {
+          "$ref": "#/$defs/ManifestLockfileEntry"
+        },
+        "read_dependencies_request": {
+          "$ref": "#/$defs/ManifestReadDependenciesRequest"
+        },
+        "read_dependencies_response": {
+          "$ref": "#/$defs/ManifestReadDependenciesResponse"
+        },
+        "read_lockfile_request": {
+          "$ref": "#/$defs/ManifestReadLockfileRequest"
+        },
+        "read_lockfile_response": {
+          "$ref": "#/$defs/ManifestReadLockfileResponse"
+        },
+        "read_request": {
+          "$ref": "#/$defs/ManifestReadRequest"
+        },
+        "read_response": {
+          "$ref": "#/$defs/ManifestReadResponse"
+        },
+        "write_dependency_request": {
+          "$ref": "#/$defs/ManifestWriteDependencyRequest"
+        },
+        "write_dependency_response": {
+          "$ref": "#/$defs/ManifestWriteDependencyResponse"
+        },
+        "write_request": {
+          "$ref": "#/$defs/ManifestWriteRequest"
+        },
+        "write_response": {
+          "$ref": "#/$defs/ManifestWriteResponse"
+        }
+      },
+      "required": [
+        "read_request",
+        "read_response",
+        "write_request",
+        "write_response",
+        "dependency_kind",
+        "dependency",
+        "lockfile_entry",
+        "read_dependencies_request",
+        "read_dependencies_response",
+        "write_dependency_request",
+        "write_dependency_response",
+        "read_lockfile_request",
+        "read_lockfile_response"
+      ],
+      "type": "object"
+    },
+    "ManifestWriteDependencyRequest": {
+      "description": "Request payload sent to a plugin for rewriting one dependency requirement in a manifest.",
+      "properties": {
+        "content": {
+          "description": "Raw content of the original manifest file.",
+          "type": "string"
+        },
+        "current_requirement": {
+          "description": "Existing version requirement string before the rewrite.",
+          "type": "string"
+        },
+        "dependency": {
+          "description": "Target dependency package identifier to rewrite.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ManifestDependencyKind",
+          "description": "Dependency edge kind (`normal`, `build`, or `dev`)."
+        },
+        "next_requirement": {
+          "description": "Replacement version requirement string to write.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Workspace-relative path to the manifest file (strictly normalized forward slashes).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content",
+        "dependency",
+        "kind",
+        "current_requirement",
+        "next_requirement"
+      ],
+      "type": "object"
+    },
+    "ManifestWriteDependencyResponse": {
+      "description": "Response payload returned by a plugin after rewriting a dependency requirement.",
+      "properties": {
+        "content": {
+          "description": "Updated manifest content with surgical edits preserved.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "type": "object"
+    },
+    "ManifestWriteRequest": {
+      "description": "Request payload sent to a plugin for writing an updated version into a manifest.",
+      "properties": {
+        "content": {
+          "description": "Raw byte content of the original manifest file.",
+          "type": "string"
+        },
+        "current_version": {
+          "description": "Previous version string before the bump.",
+          "type": "string"
+        },
+        "next_version": {
+          "description": "Next target version string to write.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Workspace-relative path to the manifest file (strictly normalized forward slashes).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content",
+        "current_version",
+        "next_version"
+      ],
+      "type": "object"
+    },
+    "ManifestWriteResponse": {
+      "description": "Response payload returned by a plugin after mutating a manifest.",
+      "properties": {
+        "content": {
+          "description": "Updated manifest content with surgical edits preserved.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "type": "object"
+    },
+    "PluginCommitEntry": {
+      "description": "A single commit summary entry passed to changelog plugins.",
+      "properties": {
+        "author_name": {
+          "description": "Author name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_breaking": {
+          "default": false,
+          "description": "Whether the commit introduces a breaking change.",
+          "type": "boolean"
+        },
+        "message": {
+          "description": "Commit header line.",
+          "type": "string"
+        },
+        "pr_number": {
+          "description": "Pull request reference if extracted (e.g. \"#42\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "Conventional commit scope if detected (e.g. \"core\", \"cli\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha": {
+          "description": "Git commit SHA hash.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Conventional commit type if detected (e.g. \"feat\", \"fix\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "sha",
+        "message"
+      ],
+      "type": "object"
+    },
+    "PluginContributor": {
+      "description": "A contributor to the release, with first-contribution provenance.",
+      "properties": {
+        "is_first_contribution": {
+          "default": false,
+          "description": "True when this is the contributor's first release in the repository.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Contributor display name or resolved handle.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PluginInvocation": {
+      "description": "Envelope wrapping every plugin invocation across all runtimes.",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability",
+          "description": "Capability being invoked, e.g. \"changelog.v1\"."
+        },
+        "operation": {
+          "$ref": "#/$defs/PluginOperation",
+          "description": "Operation within the capability, e.g. \"render\"."
+        },
+        "payload": {
+          "description": "Capability-specific request DTO."
+        },
+        "protocol": {
+          "description": "The envelope shape the host speaks; always written, never defaulted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "capability",
+        "operation",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "PluginOperation": {
+      "description": "Canonical operation within a capability. Wire form is snake_case.",
+      "enum": [
+        "read",
+        "write",
+        "read_dependencies",
+        "write_dependency_requirement",
+        "read_lockfile",
+        "on_pre_bump",
+        "on_post_bump",
+        "on_post_commit",
+        "on_pre_publish",
+        "on_post_tag",
+        "on_post_push",
+        "on_post_release",
+        "on_pre_promote",
+        "on_post_promote",
+        "on_post_notes_sync",
+        "on_rollback",
+        "on_publish_failed",
+        "render",
+        "compute",
+        "upsert_release",
+        "sync_notes",
+        "upload_asset"
+      ],
+      "type": "string"
+    },
+    "PostBumpPayload": {
+      "description": "Payload delivered to a plugin during `on_post_bump` after files are mutated in memory/staged.",
+      "properties": {
+        "current_version": {
+          "description": "Previous version before the bump.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "Whether this is a simulation run (`--dry-run`).",
+          "type": "boolean"
+        },
+        "modified_files": {
+          "default": [],
+          "description": "List of paths modified during the bump.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "next_version": {
+          "description": "Next target version.",
+          "type": "string"
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Target release tag name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "next_version",
+        "tag_name",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostCommitPayload": {
+      "description": "Payload delivered to `on_post_commit` immediately after the release commit lands.",
+      "properties": {
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostNotesSyncPayload": {
+      "description": "Payload delivered to `on_post_notes_sync` after `cutver release notes-sync` completes.",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "source",
+        "plugin",
+        "changed",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostPromotePayload": {
+      "description": "Payload delivered to `on_post_promote` after a prerelease promotion finishes.",
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "current_version": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "next_version": {
+          "type": "string"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "next_version",
+        "tag_name",
+        "commit_sha",
+        "channel",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostPushPayload": {
+      "description": "Payload delivered to `on_post_push` after pushing commit and tag refs.",
+      "properties": {
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pushed_refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostReleasePayload": {
+      "description": "Payload delivered to a plugin during `on_post_release` after Git commit/tag/push succeeds.",
+      "properties": {
+        "commit_sha": {
+          "description": "Commit SHA created for the release.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "Whether this is a simulation run (`--dry-run`).",
+          "type": "boolean"
+        },
+        "notes": {
+          "description": "The rendered release entry, heading included.\n\nAlready produced by the host from the project's changelog template, so a plugin publishes\nexactly what the changelog says instead of re-deriving it. `None` when the project declares\nno `[changelog] path`: the entry does not exist, and a plugin should fail closed rather than\ninvent one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Release tag name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Released version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PostTagPayload": {
+      "description": "Payload delivered to `on_post_tag` immediately after creating the local annotated tag.",
+      "properties": {
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PreBumpPayload": {
+      "description": "Payload delivered to a plugin during the `on_pre_bump` lifecycle event.\nComputed entirely in-memory during Phase 1 (preflight validation).",
+      "properties": {
+        "bump_level": {
+          "description": "Bump level (\"major\", \"minor\", \"patch\", etc.).",
+          "type": "string"
+        },
+        "current_version": {
+          "description": "Current workspace version.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "Whether this is a simulation run (`--dry-run`).",
+          "type": "boolean"
+        },
+        "next_version": {
+          "description": "Target version to be bumped to.",
+          "type": "string"
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Target release tag name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "next_version",
+        "bump_level",
+        "tag_name",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PreBumpResponse": {
+      "description": "Structured response returned by a plugin from `on_pre_bump`.",
+      "properties": {
+        "allow": {
+          "description": "Whether the preflight check passed. If false, release aborts.",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Optional rejection reason or informational notes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "allow"
+      ],
+      "type": "object"
+    },
+    "PrePromotePayload": {
+      "description": "Payload delivered to `on_pre_promote` before a prerelease promotion writes to disk.",
+      "properties": {
+        "channel": {
+          "type": "string"
+        },
+        "current_version": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "next_version": {
+          "type": "string"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "next_version",
+        "tag_name",
+        "channel",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PrePublishPayload": {
+      "description": "Payload delivered to `on_pre_publish` before creating or pushing tags.",
+      "properties": {
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PublishFailedPayload": {
+      "description": "Best-effort payload delivered to `on_publish_failed` after a post-tag publish step fails.",
+      "properties": {
+        "commit_sha": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resume_command": {
+          "type": "string"
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "step",
+        "error",
+        "resume_command",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "RollbackPayload": {
+      "description": "Best-effort payload delivered to `on_rollback` after a failed `MutationTransaction` reverts.",
+      "properties": {
+        "current_version": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        },
+        "next_version": {
+          "type": "string"
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "type": "string"
+        },
+        "tag_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "next_version",
+        "tag_name",
+        "error",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "VersioningComputeRequest": {
+      "description": "Input payload sent to a versioning plugin during version computation.",
+      "properties": {
+        "bump_level": {
+          "description": "Bump level requested (\"major\", \"minor\", \"patch\", \"auto\").",
+          "type": "string"
+        },
+        "commits": {
+          "default": [],
+          "description": "List of commit messages since the previous release tag.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "current_version": {
+          "description": "Current workspace SemVer version string.",
+          "type": "string"
+        },
+        "previous_tag": {
+          "description": "Previous release Git tag if one exists in the repository.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_prefix": {
+          "description": "Git tag prefix configured in cutver.toml (e.g. \"v\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "current_version",
+        "bump_level",
+        "tag_prefix"
+      ],
+      "type": "object"
+    },
+    "VersioningComputeResponse": {
+      "description": "Output payload returned by a versioning plugin containing the computed version.",
+      "properties": {
+        "next_version": {
+          "description": "Next SemVer version string computed by the plugin.",
+          "type": "string"
+        },
+        "rationale": {
+          "description": "Optional human-readable rationale explaining the version computation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "next_version"
+      ],
+      "type": "object"
+    },
+    "VersioningV1Schema": {
+      "description": "DTOs for the `versioning.v1` capability.",
+      "properties": {
+        "compute_request": {
+          "$ref": "#/$defs/VersioningComputeRequest"
+        },
+        "compute_response": {
+          "$ref": "#/$defs/VersioningComputeResponse"
+        }
+      },
+      "required": [
+        "compute_request",
+        "compute_response"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root schema document grouping the envelope and every capability contract.",
+  "properties": {
+    "capability": {
+      "$ref": "#/$defs/Capability",
+      "description": "Supported capability wire identifiers."
+    },
+    "changelog_v1": {
+      "$ref": "#/$defs/ChangelogV1Schema",
+      "description": "Request and response DTOs for `changelog.v1`."
+    },
+    "forge_v1": {
+      "$ref": "#/$defs/ForgeV1Schema",
+      "description": "Request and response DTOs for `forge.v1`."
+    },
+    "invocation": {
+      "$ref": "#/$defs/PluginInvocation",
+      "description": "Envelope wrapping every host-to-plugin invocation."
+    },
+    "lifecycle_v1": {
+      "$ref": "#/$defs/LifecycleV1Schema",
+      "description": "Request and response DTOs for `lifecycle.v1`."
+    },
+    "manifest_v1": {
+      "$ref": "#/$defs/ManifestV1Schema",
+      "description": "Request and response DTOs for `manifest.v1`."
+    },
+    "operation": {
+      "$ref": "#/$defs/PluginOperation",
+      "description": "Supported operation wire identifiers."
+    },
+    "versioning_v1": {
+      "$ref": "#/$defs/VersioningV1Schema",
+      "description": "Request and response DTOs for `versioning.v1`."
+    }
+  },
+  "required": [
+    "invocation",
+    "capability",
+    "operation",
+    "manifest_v1",
+    "lifecycle_v1",
+    "changelog_v1",
+    "versioning_v1",
+    "forge_v1"
+  ],
+  "title": "CutverPluginContract",
+  "type": "object"
+}

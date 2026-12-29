@@ -3,6 +3,36 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## v2.4.0 — 2026-12-29
+
+### ✨ Features
+- **plugin**: discover registry plugins dynamically via index.json in [#554](https://github.com/cutver/cutver/pull/554) ([2b90e00](https://github.com/cutver/cutver/commit/2b90e004c2cd96b7cb61751c513959ff264e6924)) by @Row0902
+- **plugin**: add cutver plugin schema and pin cutver-pdk API signatures in [#553](https://github.com/cutver/cutver/pull/553) ([72b46be](https://github.com/cutver/cutver/commit/72b46be7d425169fc677dabcc1055e5feed81ed2)) by @Row0902
+- **hooks**: expand shell hooks and lifecycle.v1 events across the two-phase pipeline in [#552](https://github.com/cutver/cutver/pull/552) ([7d79f4c](https://github.com/cutver/cutver/commit/7d79f4c574dce2e4767180a97b80f21e7973e04f)) by @Row0902
+- **release**: add forge.v1 capability, release notes-sync, and Summary.notes (ADR-0014) in [#551](https://github.com/cutver/cutver/pull/551) ([3e75618](https://github.com/cutver/cutver/commit/3e7561804c0ed7f5d0318da08e7fdc80d4959066)) by @Row0902
+- **workspace**: add Node, Python, and Go built-in workspace adapters in [#548](https://github.com/cutver/cutver/pull/548) ([8fdda12](https://github.com/cutver/cutver/commit/8fdda12dffc661a9942769757939219ce784a3b4)) by @Row0902
+- **workspace**: add ADR-0017 phase 3 independent per-package releases in [#542](https://github.com/cutver/cutver/pull/542) ([1180e05](https://github.com/cutver/cutver/commit/1180e05d8df0273f9258783cb0c30b548b457a12)) by @Row0902
+- **workspace**: add ADR-0017 phase 2 atomic dependency cascade in [#541](https://github.com/cutver/cutver/pull/541) ([2bd11f2](https://github.com/cutver/cutver/commit/2bd11f21fb621d44aff28b82755deedc9fe52f0b)) by @Row0902
+- **workspace**: add ADR-0017 phase 1 dependency graph and guards in [#540](https://github.com/cutver/cutver/pull/540) ([033fd94](https://github.com/cutver/cutver/commit/033fd9496d20a06d2aec4ab71fb9b914c1f09a1a)) by @Row0902
+- **plan**: emit releasable, tag_prefix, and notes_path in plan --json in [#536](https://github.com/cutver/cutver/pull/536) ([0ec67f2](https://github.com/cutver/cutver/commit/0ec67f21b922d06c2ad7464849f10e675c394f82)) by @Row0902
+- **mcp**: adopt rmcp 3.17.1 with MCP 2026-07-28 and legacy compatibility in [#532](https://github.com/cutver/cutver/pull/532) ([41396fc](https://github.com/cutver/cutver/commit/41396fcb7cd33723323fc357cf71f533e9880020)) by @Row0902
+- **mcp**: enforce cross-process per-root mutation locks via OS file locks in [#530](https://github.com/cutver/cutver/pull/530) ([3deb901](https://github.com/cutver/cutver/commit/3deb901169f1ddaa043183e86811dda467272081)) by @Row0902
+
+### 📚 Documentation
+- **readme**: refresh README for v2.4.0 and link governance in [#558](https://github.com/cutver/cutver/pull/558) ([306fbd1](https://github.com/cutver/cutver/commit/306fbd1b49f9a1c862d15fb54485c35451c87ced)) by @Row0902
+- **release**: add v2.4.0 release notes in [#557](https://github.com/cutver/cutver/pull/557) ([fe9994b](https://github.com/cutver/cutver/commit/fe9994b10d2b12606bf24779664f596db5ee6f8a)) by @Row0902
+- **brand**: align official insignia and README mark with Larimar palette in [#534](https://github.com/cutver/cutver/pull/534) ([36a618b](https://github.com/cutver/cutver/commit/36a618bbb8e9ea2a3ed3200ebde070d9c356ce6c)) by @Row0902
+- **reference**: define ecosystem versioning policy in [#533](https://github.com/cutver/cutver/pull/533) ([59069c5](https://github.com/cutver/cutver/commit/59069c5e375390fd6e0bad019660260a4ffead9d)) by @Row0902
+- **cutver-mcp**: update mutating tool count doc comment to 11 in [#527](https://github.com/cutver/cutver/pull/527) ([6699ee5](https://github.com/cutver/cutver/commit/6699ee5398a0a361c2704071058c476306c3d818)) by @Row0902
+
+### 🛠️ Maintenance
+- **release**: sign release commits and tags with dedicated SSH key in [#559](https://github.com/cutver/cutver/pull/559) ([75cb733](https://github.com/cutver/cutver/commit/75cb733d2fa88df3eb655112ec15592c66b3f02d)) by @Row0902
+- **dist**: migrate Scoop and Homebrew distribution to cutver org in [#528](https://github.com/cutver/cutver/pull/528) ([55075ca](https://github.com/cutver/cutver/commit/55075ca3f3dac8437f8736289ac85e59838f1150)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v2.3.0...v2.4.0](https://github.com/cutver/cutver/compare/v2.3.0...v2.4.0)
 ## v2.3.0 — 2026-12-25
 
 ### ✨ Features

@@ -68,7 +68,7 @@ pub(super) fn require_commit() -> Error {
 /// Everything a resume needs the repository to agree with before it repeats a single step.
 pub(super) fn require_evidence(config: &Config, request: &PublishRequest, commit: &str) -> Result<(), Error> {
     require_release_tag(config, request, commit)?;
-    require_contiguous_commands(config, commit)
+    require_contiguous_commands(config, commit, request.package.as_deref())
 }
 
 /// The release tag a resume continues, wherever it already exists: absent is a step to repeat, a tag
@@ -131,15 +131,21 @@ fn same_commit(tag: &str, found: &str, expected: &str, actual: String) -> Result
 /// an attested entry after an unattested one means the records and the run disagree — cutver's own
 /// bookkeeping defect, not a release state. It is named rather than executed: the command that would
 /// run is one whose predecessors nothing can vouch for.
-fn require_contiguous_commands(config: &Config, commit: &str) -> Result<(), Error> {
-    let missing = first_unattested(config, commit);
-    let Some(attested) =
-        (missing + 1..=config.publish.commands.len()).find(|index| is_attested_command(config, commit, *index))
-    else {
+fn require_contiguous_commands(config: &Config, commit: &str, package: Option<&str>) -> Result<(), Error> {
+    let missing = first_unattested(config, commit, package)?;
+    let mut attested = None;
+    for index in missing + 1..=config.publish.commands.len() {
+        if is_attested_command(config, commit, index, package)? {
+            attested = Some(index);
+            break;
+        }
+    }
+    let Some(attested) = attested else {
         return Ok(());
     };
     let command = config.publish.commands[missing - 1].clone();
-    let attested_path = gates::relative(config, &gates::path_of(config, &command_gate(attested)));
+    let gate = command_gate(config, commit, attested, package)?;
+    let attested_path = gates::relative(config, &gates::path_of(config, &gate));
     let verdict = PolicyVerdict::refused(
         Policy::ResumeCommand,
         format!(
@@ -171,46 +177,47 @@ fn require_contiguous_commands(config: &Config, commit: &str) -> Result<(), Erro
 }
 
 /// Where the attested prefix ends: the 1-based position of the first entry with no `success`
-/// attestation for `commit`, or `commands.len() + 1` when every entry is attested (S4).
-pub(super) fn first_unattested(config: &Config, commit: &str) -> usize {
+/// attestation for `(package, commit)`, or `commands.len() + 1` when every entry is attested (S4).
+pub(super) fn first_unattested(config: &Config, commit: &str, package: Option<&str>) -> Result<usize, Error> {
     let total = config.publish.commands.len();
-    (1..=total)
-        .find(|index| !is_attested_command(config, commit, *index))
-        .unwrap_or(total + 1)
+    for index in 1..=total {
+        if !is_attested_command(config, commit, index, package)? {
+            return Ok(index);
+        }
+    }
+    Ok(total + 1)
 }
 
-/// Whether the channel attests every `[publish] commands` entry for `commit`, which is what the
-/// `on_post_release` dispatch waits for (S6).
-pub(super) fn all_commands_attested(config: &Config, commit: &str) -> bool {
-    first_unattested(config, commit) > config.publish.commands.len()
+/// Whether the channel attests every `[publish] commands` entry for `(package, commit)`.
+pub(super) fn all_commands_attested(config: &Config, commit: &str, package: Option<&str>) -> Result<bool, Error> {
+    Ok(first_unattested(config, commit, package)? > config.publish.commands.len())
 }
 
-/// Whether the channel attests the `on_post_release` dispatch for `commit` (S3).
-pub(super) fn post_release_attested(config: &Config, commit: &str) -> bool {
-    is_attested(config, &post_release_gate(), commit)
+/// Whether the channel attests the `on_post_release` dispatch for `(package, commit)`.
+pub(super) fn post_release_attested(config: &Config, commit: &str, package: Option<&str>) -> Result<bool, Error> {
+    Ok(is_attested(
+        config,
+        &post_release_gate(config, commit, package)?,
+        commit,
+        package,
+    ))
 }
 
-/// Records that `[publish] commands` entry `index` completed for `commit` (S2).
-pub(super) fn record_command(config: &Config, commit: &str, index: usize) -> Result<(), Error> {
-    record(config, &command_gate(index), commit)
+/// Records that `[publish] commands` entry `index` completed for `(package, commit)`.
+pub(super) fn record_command(config: &Config, commit: &str, index: usize, package: Option<&str>) -> Result<(), Error> {
+    record(config, &command_gate(config, commit, index, package)?, commit, package)
 }
 
-/// Records that the `on_post_release` dispatch completed for `commit` (S3).
-///
-/// The draft release object is created by the plugin and nothing here can query it, so this record is
-/// the only release-object evidence the binary can produce.
-pub(super) fn record_post_release(config: &Config, commit: &str) -> Result<(), Error> {
-    record(config, &post_release_gate(), commit)
+/// Records that the `on_post_release` dispatch completed for `(package, commit)`.
+pub(super) fn record_post_release(config: &Config, commit: &str, package: Option<&str>) -> Result<(), Error> {
+    record(config, &post_release_gate(config, commit, package)?, commit, package)
 }
 
-/// The one writer path: `gates::record`, the same function `cutver gate attest` calls (S2), so the
-/// record the run writes and the repair handle a human writes cannot diverge.
-fn record(config: &Config, gate: &GateName, commit: &str) -> Result<(), Error> {
-    gates::record(config, gate, commit, gates::Conclusion::Success, None)
+/// The one writer path: `gates::record_for_package`, matching `cutver gate attest`.
+fn record(config: &Config, gate: &GateName, commit: &str, package: Option<&str>) -> Result<(), Error> {
+    gates::record_for_package(config, gate, commit, gates::Conclusion::Success, None, package)
         .map(|_recorded| ())
         .map_err(|source| {
-            // The nested `AttestError` carries its own `Where:`/`Fix:` clauses, written for the
-            // `cutver gate attest` site. This run reports its own, so it keeps the cause alone.
             let reason = match source {
                 gates::AttestError::Write { source, .. } => source.to_string(),
                 other => other.to_string(),
@@ -224,27 +231,42 @@ fn record(config: &Config, gate: &GateName, commit: &str) -> Result<(), Error> {
         })
 }
 
-/// A recorded `failure` answers no better than an absent file: the point of the rule is that the
-/// gate channel already holds the step as done for this commit, and a `failure` says it is not.
-fn is_attested(config: &Config, gate: &GateName, commit: &str) -> bool {
+fn is_attested(config: &Config, gate: &GateName, commit: &str, package: Option<&str>) -> bool {
     gates::read(config, gate)
-        .filter(|attestation| attestation.covers(commit))
+        .filter(|attestation| attestation.covers_package(commit, package))
         .is_some_and(|attestation| attestation.conclusion.passed())
 }
 
-/// Whether the channel records `[publish] commands` entry `index` as done for `commit`.
-fn is_attested_command(config: &Config, commit: &str, index: usize) -> bool {
-    is_attested(config, &command_gate(index), commit)
+fn is_attested_command(config: &Config, commit: &str, index: usize, package: Option<&str>) -> Result<bool, Error> {
+    Ok(is_attested(
+        config,
+        &command_gate(config, commit, index, package)?,
+        commit,
+        package,
+    ))
 }
 
-/// The gate name of `[publish] commands` entry `index`, which is 1-based (D4).
-fn command_gate(index: usize) -> GateName {
-    // `<prefix><n>` is letters, a dash and digits: the parse cannot fail on input, so a failure here
-    // would be a bug in this file rather than something a caller can act on.
-    GateName::parse(format!("{COMMAND_GATE_PREFIX}{index}")).expect("`publish-<n>` is a valid gate name")
+fn parse_scoped_gate(config: &Config, commit: &str, raw: String) -> Result<GateName, Error> {
+    GateName::parse(&raw).map_err(|source| Error::PublishAttestation {
+        gate: raw,
+        commit: commit.to_string(),
+        dir: gates::relative(config, &gates::dir(config)),
+        reason: source.to_string(),
+    })
 }
 
-/// The gate name that records a successful `on_post_release` dispatch (S3).
-fn post_release_gate() -> GateName {
-    GateName::parse(POST_RELEASE_GATE).expect("`post-release` is a valid gate name")
+fn command_gate(config: &Config, commit: &str, index: usize, package: Option<&str>) -> Result<GateName, Error> {
+    let raw = match package {
+        Some(pkg) => format!("{pkg}-{COMMAND_GATE_PREFIX}{index}"),
+        None => format!("{COMMAND_GATE_PREFIX}{index}"),
+    };
+    parse_scoped_gate(config, commit, raw)
+}
+
+fn post_release_gate(config: &Config, commit: &str, package: Option<&str>) -> Result<GateName, Error> {
+    let raw = match package {
+        Some(pkg) => format!("{pkg}-{POST_RELEASE_GATE}"),
+        None => POST_RELEASE_GATE.to_string(),
+    };
+    parse_scoped_gate(config, commit, raw)
 }

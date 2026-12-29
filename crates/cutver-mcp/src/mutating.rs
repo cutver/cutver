@@ -45,6 +45,7 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "first_release",
             "skip_preflight",
             "dry_run",
+            "package",
         ],
         "release_promote" => &[
             "root",
@@ -53,6 +54,7 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "no_push",
             "skip_preflight",
             "dry_run",
+            "package",
         ],
         "release_publish" => &[
             "root",
@@ -62,6 +64,7 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "require_gate",
             "resume",
             "dry_run",
+            "package",
         ],
         "config_init" => &["root", "update", "force", "no_template", "dry_run"],
         "gate_attest" => &["root", "gate", "commit", "conclusion", "run"],
@@ -132,6 +135,12 @@ fn plan_release_bump(
         for target in [&mut plan_argv, &mut apply_argv] {
             target.push("--channel".to_string());
             target.push(ch.to_string());
+        }
+    }
+    if let Some(pkg) = optional_str(args, "package")? {
+        for target in [&mut plan_argv, &mut apply_argv] {
+            target.push("--package".to_string());
+            target.push(pkg.to_string());
         }
     }
     if optional_bool(args, "first_release")? {
@@ -215,6 +224,10 @@ fn plan_release_publish(
     if let Some(commit) = optional_str(args, "commit")? {
         base.push("--commit".to_string());
         base.push(commit.to_string());
+    }
+    if let Some(pkg) = optional_str(args, "package")? {
+        base.push("--package".to_string());
+        base.push(pkg.to_string());
     }
     if let Some(notes) = optional_str(args, "notes_file")? {
         base.push("--notes-file".to_string());

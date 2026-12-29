@@ -24,6 +24,13 @@ impl ReleasePlan {
     /// Runs after the steps a real run performs between the two stages (`[preflight]`, `on_pre_bump`,
     /// `[hooks] pre_bump`), so the changelog is still read after them and never before.
     pub(crate) fn finish(mut self, config: &Config, request: ComputeRequest<'_>) -> Result<Self, Error> {
+        let is_independent_all =
+            self.package_name.is_none() && config.workspace.release_units == crate::config::ReleaseUnits::Independent;
+        let is_single_package = self.package_name.is_some();
+        let active_changelog = self
+            .package_changelog_path
+            .as_deref()
+            .or(config.changelog.path.as_deref());
         let cl_params = ChangelogPlanParams {
             config,
             repo: &config.root_dir,
@@ -36,16 +43,44 @@ impl ReleasePlan {
             first_release: self.first_release,
             plugin_manager: self.plugin_manager.as_deref(),
             scope: None,
+            prev_tag_override: self.prev_tag.as_deref(),
+            changelog_path_override: self.package_changelog_path.as_deref(),
+            tag_prefix: &self.tag_prefix,
+            flat_package_body: is_single_package,
         };
+        if is_independent_all && request.mode.read_only() {
+            self.notes = String::new();
+            self.changelog = active_changelog.map(|path| PlanChangelog {
+                path: relative(path, &config.root_dir),
+                prepends: self.next_version.to_string(),
+            });
+            self.artifacts = plan_artifacts(config)?;
+            self.gates = plan_gates(config, &self.commit);
+            self.phases = self.derive_phases(config)?;
+            return Ok(self);
+        }
         let scope = assemble_scope(&cl_params)?;
         // The release scope is assembled before manifests are computed, so a template sink renders
         // with the same context the changelog will use.
-        let computed = compute(
-            config,
-            &self.next_version,
-            Some(&scope.context),
-            self.plugin_manager.as_ref(),
-        )?;
+        let computed = match self.package_name.as_deref() {
+            Some(name) => {
+                let unit =
+                    crate::bump::exec::package::resolve_package_unit(config, name, self.plugin_manager.as_ref())?;
+                crate::bump::exec::cascade::compute_for_package(
+                    config,
+                    unit.manifest,
+                    &unit.name,
+                    &self.next_version,
+                    self.plugin_manager.as_ref(),
+                )?
+            }
+            None => compute(
+                config,
+                &self.next_version,
+                Some(&scope.context),
+                self.plugin_manager.as_ref(),
+            )?,
+        };
         self.changes = computed.changes;
         self.target_versions = computed.target_versions;
         self.manifests = self
@@ -64,15 +99,13 @@ impl ReleasePlan {
             scope: Some(scope),
             ..cl_params
         };
-        self.changelog = config.changelog.path.clone().map(|path| PlanChangelog {
-            path: relative(&path, &config.root_dir),
+        self.changelog = active_changelog.map(|path| PlanChangelog {
+            path: relative(path, &config.root_dir),
             prepends: self.next_version.to_string(),
         });
         if request.mode.read_only() {
-            let path = config
-                .changelog
-                .path
-                .clone()
+            let path = active_changelog
+                .map(str::to_string)
                 .unwrap_or_else(|| NAMED_NOTHING.to_string());
             self.notes = preview_notes(cl_params)?.ok_or(Error::PlanNotes {
                 path,

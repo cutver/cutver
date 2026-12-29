@@ -98,6 +98,7 @@ fn publish_request(tag: &str, commit: Option<String>) -> PublishRequest {
         dry_run: false,
         resume: false,
         release_date: RELEASE_DATE.to_string(),
+        package: None,
     }
 }
 

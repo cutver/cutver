@@ -123,15 +123,14 @@ pub struct Config {
     /// (#326 S8, S11).
     #[serde(default)]
     pub gates: Gates,
-    /// What each phase needs before its first irreversible step (#326 gap 8): `doctor` and `plan`
-    /// report it, and `bump/exec/needs.rs` refuses the phase for an unmet one.
+    /// Optional per-phase needs reported by `doctor` and `plan` (#326 gap 8).
     #[serde(default)]
     pub needs: Needs,
     #[serde(skip)]
     pub preflight: PreflightSteps,
     #[serde(skip)]
     pub preflight_default_timeout: Option<u64>,
-    /// Deprecated spellings this document used: warned at load, reported by `doctor --json` (#272).
+    /// Deprecated spellings found at load, reported by `doctor --json` (#272).
     #[serde(skip)]
     pub deprecations: Vec<&'static super::deprecations::Deprecation>,
     #[serde(default)]
@@ -212,6 +211,8 @@ pub struct Manifest {
     pub primary: bool,
     #[serde(default)]
     pub versioning: Option<super::workspace::VersioningMode>,
+    #[serde(default)]
+    pub changelog: Option<String>,
     #[serde(flatten)]
     pub kind: ManifestKind,
 }
@@ -536,6 +537,7 @@ floating_major_tag = true
             package: None,
             primary: false,
             versioning: None,
+            changelog: None,
             kind: ManifestKind::CargoPackage,
         });
         cfg.manifest.push(Manifest {
@@ -543,6 +545,7 @@ floating_major_tag = true
             package: None,
             primary: false,
             versioning: None,
+            changelog: None,
             kind: ManifestKind::Json {
                 field: "version".into(),
             },

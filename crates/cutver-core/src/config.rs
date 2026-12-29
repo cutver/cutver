@@ -29,4 +29,4 @@ pub use path::ManifestPath;
 pub use publish::Publish;
 pub use release_notes::ReleaseNotes;
 pub use types::*;
-pub use workspace::{VersioningMode, Workspace, WorkspaceConfigError};
+pub use workspace::{ReleaseUnits, VersioningMode, Workspace, WorkspaceConfigError};

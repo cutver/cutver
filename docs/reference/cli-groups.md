@@ -33,6 +33,7 @@ cutver release publish --tag <TAG> [OPTIONS]
 | | `--no-push` | Requires `--defer-publish`. Stops after the local release commit without pushing the branch. |
 | | `--json` | Prints the release result as one JSON object on stdout. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. |
+| | `--package <NAME>` | Releases one package in a workspace with `[workspace] release_units = "independent"`. |
 
 #### `release promote`
 
@@ -48,6 +49,7 @@ precedence in SemVer 2.0 order ([ADR-0012](../adr/0012-custom-prerelease-channel
 | | `--no-push` | Requires `--defer-publish`. Stops after the local promotion commit without pushing the branch. |
 | | `--json` | Prints the promotion result as one JSON object on stdout. |
 | | `--report <PATH>` | Writes that same object to this file, atomically, and nothing else. |
+| | `--package <NAME>` | Promotes one package in a workspace with `[workspace] release_units = "independent"`. |
 
 #### `release plan`
 
@@ -57,6 +59,7 @@ precedence in SemVer 2.0 order ([ADR-0012](../adr/0012-custom-prerelease-channel
 | | `--json` | Prints the plan as one JSON object on stdout instead of the plan tree. |
 | `-fr`, `--fr` | `--first-release` | Plans the initial release: the tag carries the version the manifests already declare. |
 | | `--skip-preflight <STEP>` | Marks a named preflight step as skipped; a plan never runs one (can be repeated). |
+| | `--package <NAME>` | Plans one package in a workspace with `[workspace] release_units = "independent"`. |
 
 #### `release publish`
 
@@ -69,6 +72,7 @@ precedence in SemVer 2.0 order ([ADR-0012](../adr/0012-custom-prerelease-channel
 | | `--dry-run` | Validates and prints the plan without creating a tag, pushing anything or running a command. |
 | | `--resume` | Continues a release an earlier run left unfinished, driven by repository evidence. Requires `--commit`. |
 | | `--json` | Prints what the run published as one JSON object on stdout instead of the plan tree. |
+| | `--package <NAME>` | Publishes one package in a workspace with `[workspace] release_units = "independent"`. |
 
 ```bash
 cutver release plan --json

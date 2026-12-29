@@ -42,6 +42,9 @@ pub enum ReleaseCommands {
         /// Write the release result to this file as one JSON line, atomically, and nothing else. Applies to real and `--dry-run` runs alike, and is independent of `--json`
         #[arg(long, value_name = "PATH")]
         report: Option<PathBuf>,
+        /// Target one package in an independent workspace (`[workspace] release_units = "independent"`)
+        #[arg(long, value_name = "NAME")]
+        package: Option<String>,
     },
     /// Compute the release the workspace is about to cut and print it without changing anything
     Plan {
@@ -60,6 +63,9 @@ pub enum ReleaseCommands {
         /// Plan the initial release, which tags the version the manifests already declare
         #[arg(long = "first-release", visible_alias = "fr")]
         first_release: bool,
+        /// Target one package in an independent workspace (`[workspace] release_units = "independent"`)
+        #[arg(long, value_name = "NAME")]
+        package: Option<String>,
     },
     /// Promote an existing prerelease forward to a target channel (defaults to `stable`). Fails closed if the current version is already stable or if the target would downgrade precedence in SemVer 2.0 order
     Promote {
@@ -84,6 +90,9 @@ pub enum ReleaseCommands {
         /// Write the promotion result to this file as one JSON line, atomically, and nothing else
         #[arg(long, value_name = "PATH")]
         report: Option<PathBuf>,
+        /// Target one package in an independent workspace (`[workspace] release_units = "independent"`)
+        #[arg(long, value_name = "NAME")]
+        package: Option<String>,
     },
     /// Publish a release `release bump --defer-publish` prepared: create the tag, push it, move the floating major tag, and run `[publish] commands`
     Publish {
@@ -112,5 +121,8 @@ pub enum ReleaseCommands {
         /// Print the closing phase as one JSON object on stdout instead of the plan tree: the tag published, the commit, the refs pushed, whether the floating major tag moved, each `[publish] commands` result with its exit code, and which `on_post_release` plugins ran. A `--dry-run` reports the same keys with the values of a run that published nothing
         #[arg(long)]
         json: bool,
+        /// Target one package in an independent workspace (`[workspace] release_units = "independent"`)
+        #[arg(long, value_name = "NAME")]
+        package: Option<String>,
     },
 }

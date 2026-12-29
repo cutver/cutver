@@ -33,12 +33,29 @@ pub enum VersioningMode {
     Independent,
 }
 
+/// How a workspace cuts releases: one shared repository release or independent per-package releases.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReleaseUnits {
+    /// One shared repository version and tag per release (default, byte-compatible).
+    #[default]
+    Lockstep,
+    /// Independent per-package releases selected via `--package <NAME>` (ADR-0017 Phase 3).
+    Independent,
+}
+
 /// Optional `[workspace]` table in `cutver.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Workspace {
     /// Default versioning mode applied to non-primary manifests without an explicit override.
     #[serde(default)]
     pub versioning: VersioningMode,
+    /// Release unit mode (`lockstep` default or `independent` for per-package `--package` releases).
+    #[serde(default)]
+    pub release_units: ReleaseUnits,
+    /// Optional per-package tag template requiring `{package}` and `{version}` placeholders.
+    #[serde(default)]
+    pub tag_template: Option<String>,
 }
 
 /// Errors produced while parsing, expanding, or validating workspace declarations.
@@ -85,6 +102,10 @@ pub enum WorkspaceConfigError {
         "template sink '{path}' cannot set versioning = \"independent\"\n  Where: [[manifest]] in cutver.toml\n  Fix: template sinks render from the release version; remove versioning = \"independent\"."
     )]
     TemplateManifestIndependent { path: String },
+    #[error(
+        "invalid `[workspace] tag_template = \"{template}\"`\n  Where: [workspace] in cutver.toml\n  Fix: include both '{{package}}' and '{{version}}' placeholders (for example \"{{package}}-{{tag_prefix}}{{version}}\")."
+    )]
+    InvalidTagTemplate { template: String },
 }
 
 impl Config {
@@ -115,6 +136,8 @@ struct RawManifest {
     primary: bool,
     #[serde(default)]
     versioning: Option<VersioningMode>,
+    #[serde(default)]
+    changelog: Option<String>,
     #[serde(flatten)]
     kind: ManifestKind,
 }
@@ -183,6 +206,14 @@ pub(crate) fn parse_and_expand(text: &str, root_dir: &Path) -> Result<Config, Co
 
 /// Validates workspace-level constraints after `current_source` has been deduced.
 pub(crate) fn validate(config: &Config) -> Result<(), ConfigError> {
+    if let Some(template) = config.workspace.tag_template.as_deref()
+        && (!template.contains("{package}") || !template.contains("{version}"))
+    {
+        return Err(WorkspaceConfigError::InvalidTagTemplate {
+            template: template.to_string(),
+        }
+        .into());
+    }
     for manifest in &config.manifest {
         if manifest.versioning != Some(VersioningMode::Independent) {
             continue;
@@ -230,6 +261,7 @@ fn expand_entry(
                 package: entry.package,
                 primary: entry.primary,
                 versioning: entry.versioning,
+                changelog: entry.changelog,
                 kind: entry.kind,
             });
             Ok(())
@@ -288,6 +320,7 @@ fn expand_glob_entry(
             package: None,
             primary: false,
             versioning,
+            changelog: None,
             kind: kind.clone(),
         });
     }
@@ -301,6 +334,16 @@ fn map_glob_error(err: GlobError) -> ConfigError {
         }
         GlobError::Read { pattern, path, source } => {
             WorkspaceConfigError::ManifestGlobRead { pattern, path, source }.into()
+        }
+    }
+}
+
+/// Resolves per-manifest `changelog` paths relative to `config.root_dir`.
+pub(crate) fn resolve_manifest_changelogs(config: &mut Config) {
+    let root = config.root_dir.clone();
+    for m in &mut config.manifest {
+        if let Some(ref mut path) = m.changelog {
+            *path = super::discovery::resolve(&root, path);
         }
     }
 }

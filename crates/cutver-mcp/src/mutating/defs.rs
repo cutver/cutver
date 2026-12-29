@@ -29,7 +29,8 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                     "no_push": { "type": "boolean" },
                     "first_release": { "type": "boolean" },
                     "skip_preflight": { "type": "array", "items": { "type": "string" } },
-                    "dry_run": { "type": "boolean" }
+                    "dry_run": { "type": "boolean" },
+                    "package": { "type": "string", "minLength": 1 }
                 }
             }),
             true,
@@ -52,7 +53,8 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                     "defer_publish": { "type": "boolean" },
                     "no_push": { "type": "boolean" },
                     "skip_preflight": { "type": "array", "items": { "type": "string" } },
-                    "dry_run": { "type": "boolean" }
+                    "dry_run": { "type": "boolean" },
+                    "package": { "type": "string", "minLength": 1 }
                 }
             }),
             true,
@@ -72,7 +74,8 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                     "notes_file": { "type": "string", "minLength": 1 },
                     "require_gate": { "type": "array", "items": { "type": "string" } },
                     "resume": { "type": "boolean" },
-                    "dry_run": { "type": "boolean" }
+                    "dry_run": { "type": "boolean" },
+                    "package": { "type": "string", "minLength": 1 }
                 }
             }),
             true,

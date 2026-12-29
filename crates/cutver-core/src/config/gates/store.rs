@@ -37,6 +37,9 @@ pub struct Attestation {
     /// The run that produced the verdict, when the gate names one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<String>,
+    /// Package this attestation covers in independent multi-package mode; omitted for lockstep.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
     /// The instant the verdict was recorded, an RFC 3339 timestamp in UTC, when the record carries
     /// one. Reserved and inert (#449 S2): `verified_at` stays the UTC day every existing record
     /// spells, and nothing writes this yet.
@@ -59,6 +62,11 @@ impl Attestation {
     /// ignores case instead of trusting the spelling a caller passed.
     pub fn covers(&self, commit: &str) -> bool {
         self.commit.eq_ignore_ascii_case(commit)
+    }
+
+    /// Whether this attestation answers for `(package, commit)` in independent release mode.
+    pub fn covers_package(&self, commit: &str, package: Option<&str>) -> bool {
+        self.covers(commit) && self.package.as_deref() == package
     }
 }
 
@@ -153,6 +161,18 @@ pub fn record(
     conclusion: Conclusion,
     run: Option<&str>,
 ) -> Result<Recorded, AttestError> {
+    record_for_package(config, gate, commit, conclusion, run, None)
+}
+
+/// Records one verdict optionally scoped to a workspace `package` (ADR-0017 Phase 3).
+pub fn record_for_package(
+    config: &Config,
+    gate: &GateName,
+    commit: &str,
+    conclusion: Conclusion,
+    run: Option<&str>,
+    package: Option<&str>,
+) -> Result<Recorded, AttestError> {
     let commit = CommitSha::parse(commit).map_err(|error| AttestError::InvalidCommit {
         commit: commit.to_string(),
         reason: match error {
@@ -166,6 +186,7 @@ pub fn record(
         conclusion,
         verified_at: crate::changelog::format_date(std::time::SystemTime::now()),
         run: run.map(str::to_string),
+        package: package.map(str::to_string),
         // Reserved and inert: nothing attests an instant, an artifact digest or a signature yet
         // (#449 S2), so a record this binary writes keeps the bytes it always had.
         timestamp: None,

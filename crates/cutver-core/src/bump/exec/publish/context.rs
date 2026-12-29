@@ -13,6 +13,7 @@ use crate::bump::types::BumpLevel;
 use crate::changelog;
 use crate::config::Config;
 use crate::git;
+use crate::semver_bump::{self, Channel};
 
 use super::{NOTES_STDIN, PublishRequest, notes_are_streamed};
 
@@ -22,9 +23,17 @@ pub(super) fn publish_context(
     version: &Version,
 ) -> Result<(changelog::InterpolationContext, Option<String>), Error> {
     let repo = &config.root_dir;
-    let prev_tag = git::latest_tag(repo, Some(&config.git.tag_prefix))?;
+    let tag_prefix = match request.package.as_deref() {
+        Some(name) => crate::bump::exec::package::tag_prefix_for(
+            name,
+            &config.git.tag_prefix,
+            config.workspace.tag_template.as_deref(),
+        ),
+        None => config.git.tag_prefix.clone(),
+    };
+    let prev_tag = git::latest_tag(repo, Some(&tag_prefix))?;
     // The closing phase runs after the bump, so the previous version is only readable from the tag.
-    let previous = previous_version(prev_tag.as_deref(), &config.git.tag_prefix, version);
+    let previous = previous_version(prev_tag.as_deref(), &tag_prefix, version);
     let context = guard::build_context(
         repo,
         &previous,
@@ -68,4 +77,36 @@ fn previous_version(prev_tag: Option<&str>, tag_prefix: &str, version: &Version)
         .and_then(|tag| tag.strip_prefix(tag_prefix))
         .and_then(|rest| Version::parse(rest).ok())
         .unwrap_or_else(|| version.clone())
+}
+
+/// What the closing phase does about the floating major tag: the tag it moves, or the line saying why
+/// it deliberately moves none (#326 T6). The plan carries the same shape, so both trees speak alike.
+pub(super) struct Floating {
+    pub tag: Option<String>,
+    pub skipped: Option<String>,
+}
+
+/// The floating major tag rule, on the closing side (#326 T6, ADR-0005): **stable-only**. The plan
+/// decides what it reports; `cutver publish` reads no plan, so it answers from the version it publishes,
+/// and a prerelease publishes exactly its own version.
+pub(super) fn floating_tag(config: &Config, version: &Version) -> Floating {
+    let named = git::tag_name(&config.git.tag_prefix, &version.major.to_string());
+    if !config.git.floating_major_tag {
+        return Floating {
+            tag: None,
+            skipped: None,
+        };
+    }
+    if semver_bump::channel_of(version) == Channel::Stable.as_str() {
+        return Floating {
+            tag: Some(named),
+            skipped: None,
+        };
+    }
+    Floating {
+        tag: None,
+        skipped: Some(format!(
+            "the floating major tag '{named}' is not moved: {version} is a prerelease, and that tag is stable-only (ADR-0005)"
+        )),
+    }
 }

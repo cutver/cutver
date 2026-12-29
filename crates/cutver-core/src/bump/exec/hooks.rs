@@ -12,11 +12,17 @@ use std::path::Path;
 use std::process::ExitStatus;
 use std::time::Duration;
 
+use semver::Version;
+
 use crate::bump::Error;
 use crate::bump::exec::command::{format_command, is_known_lockfile};
+use crate::bump::exec::guard::bump_level_name;
+use crate::bump::types::BumpLevel;
 use crate::changelog;
 use crate::config::Config;
 use crate::git;
+use crate::plugin::PluginManager;
+use crate::plugin::dto::{PostBumpPayload, PreBumpPayload};
 use crate::preflight::{Ended, run_supervised};
 
 /// Runs `[hooks] pre_bump`, which must precede every write so a failing hook leaves the workspace
@@ -112,6 +118,58 @@ fn stage_modified_lockfiles(repo: &Path, paths_to_stage: &mut Vec<String>) -> Re
         if !already_staged {
             paths_to_stage.push(file);
         }
+    }
+    Ok(())
+}
+
+pub(crate) fn run_plugin_pre_bump(
+    manager: &PluginManager,
+    repo: &Path,
+    current: &Version,
+    next: &Version,
+    bump_level: BumpLevel,
+    tag: &str,
+    dry_run: bool,
+) -> Result<(), Error> {
+    let payload = PreBumpPayload {
+        root_dir: repo.to_string_lossy().replace('\\', "/"),
+        current_version: current.to_string(),
+        next_version: next.to_string(),
+        bump_level: bump_level_name(bump_level).to_string(),
+        tag_name: tag.to_string(),
+        dry_run,
+    };
+    for plugin_name in manager.plugins_for_event("on_pre_bump") {
+        let res = manager.dispatch_pre_bump(plugin_name, &payload)?;
+        if !res.allow {
+            return Err(Error::PreBumpRejected {
+                plugin: plugin_name.clone(),
+                reason: res.reason.unwrap_or_else(|| "pre-bump checks failed".to_string()),
+            });
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn run_plugin_post_bump(
+    manager: &PluginManager,
+    repo: &Path,
+    current: &Version,
+    next: &Version,
+    tag: &str,
+    modified_files: &[String],
+    dry_run: bool,
+) -> Result<(), Error> {
+    let payload = PostBumpPayload {
+        root_dir: repo.to_string_lossy().replace('\\', "/"),
+        current_version: current.to_string(),
+        next_version: next.to_string(),
+        tag_name: tag.to_string(),
+        modified_files: modified_files.to_vec(),
+        dry_run,
+    };
+    for plugin_name in manager.plugins_for_event("on_post_bump") {
+        manager.dispatch_post_bump(plugin_name, &payload)?;
     }
     Ok(())
 }

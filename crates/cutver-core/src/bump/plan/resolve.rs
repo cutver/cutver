@@ -107,7 +107,11 @@ pub(super) fn is_releasable(
 /// The version the run cuts: the level (or the plugin) decides the base, and a channel the caller
 /// named decides what the workspace is on top of it (#326 S1, D1). A caller that named no channel
 /// keeps the version the level and the manifests already decided.
-fn on_channel(current: &Version, level_version: Version, channel: Option<&Channel>) -> Result<Version, Error> {
+pub(super) fn on_channel(
+    current: &Version,
+    level_version: Version,
+    channel: Option<&Channel>,
+) -> Result<Version, Error> {
     match channel {
         Some(channel) => Ok(semver_bump::next_on_channel(current, &level_version, channel)?),
         None => Ok(level_version),

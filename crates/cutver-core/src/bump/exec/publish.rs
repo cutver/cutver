@@ -24,7 +24,6 @@ use crate::config::gates::{self, GateName};
 use crate::git;
 use crate::git::ops::{tag_force_push_args, tag_push_args};
 use crate::plugin::PluginManager;
-use crate::semver_bump::{self, Channel};
 
 mod commands;
 mod context;
@@ -42,6 +41,7 @@ pub(crate) struct PublicationScope<'a> {
     pub tag: &'a str,
     pub commit: &'a str,
     pub notes: Option<&'a str>,
+    pub package: Option<&'a str>,
     pub dry_run: bool,
     /// Stop after the branch push and leave the rest to `cutver publish` (#259).
     pub defer_publish: bool,
@@ -107,6 +107,8 @@ pub struct PublishRequest {
     /// The date this invocation interpolates as `{date}` in `[publish].commands` (#288 S2): supplied by
     /// the boundary so the closing phase still names the day it runs on, with no clock read here.
     pub release_date: String,
+    /// Optional workspace package name for `[workspace] release_units = "independent"` (ADR-0017 Phase 3).
+    pub package: Option<String>,
 }
 
 /// `--notes-file -` names standard input, not a file called `-`: the notes never have to exist in the
@@ -152,7 +154,7 @@ impl PublishSummary {
     /// deliberate skip (#326 T6): the rule and its wording stay beside the function that decides.
     pub fn floating_tag_skipped(&self, config: &Config) -> Option<String> {
         let version: Version = self.tag.strip_prefix(&config.git.tag_prefix)?.parse().ok()?;
-        floating_tag(config, &version).skipped
+        context::floating_tag(config, &version).skipped
     }
 }
 
@@ -216,6 +218,7 @@ fn publish_prepared(
         tag: &request.tag,
         commit: head,
         notes: notes.as_deref(),
+        package: request.package.as_deref(),
         dry_run: request.dry_run,
         defer_publish: false,
         phase: if request.resume {
@@ -340,43 +343,14 @@ fn push_release_tag(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Resul
     Ok(())
 }
 
-/// What the closing phase does about the floating major tag: the tag it moves, or the line saying why
-/// it deliberately moves none (#326 T6). The plan carries the same shape, so both trees speak alike.
-struct Floating {
-    tag: Option<String>,
-    skipped: Option<String>,
-}
-
-/// The floating major tag rule, on the closing side (#326 T6, ADR-0005): **stable-only**. The plan
-/// decides what it reports; `cutver publish` reads no plan, so it answers from the version it publishes,
-/// and a prerelease publishes exactly its own version.
-fn floating_tag(config: &Config, version: &Version) -> Floating {
-    let named = git::tag_name(&config.git.tag_prefix, &version.major.to_string());
-    if !config.git.floating_major_tag {
-        return Floating {
-            tag: None,
-            skipped: None,
-        };
-    }
-    if semver_bump::channel_of(version) == Channel::Stable.as_str() {
-        return Floating {
-            tag: Some(named),
-            skipped: None,
-        };
-    }
-    Floating {
-        tag: None,
-        skipped: Some(format!(
-            "the floating major tag '{named}' is not moved: {version} is a prerelease, and that tag is stable-only (ADR-0005)"
-        )),
-    }
-}
-
 /// Moves the floating major tag and force-pushes it, in that order, and only once the release push has
 /// succeeded. Moving it before the push is what orphaned `v0` in issue #263; the force refspec lives on
 /// this path alone (Pillar II.2).
 fn handle_floating_tag(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Result<Option<String>, Error> {
-    let Some(f_tag) = floating_tag(scope.config, scope.version).tag else {
+    if scope.package.is_some() {
+        return Ok(None);
+    }
+    let Some(f_tag) = context::floating_tag(scope.config, scope.version).tag else {
         return Ok(None);
     };
     git::update_floating_tag(scope.repo, &f_tag, "HEAD", scope.dry_run).map_err(|source| Error::FloatingTag {

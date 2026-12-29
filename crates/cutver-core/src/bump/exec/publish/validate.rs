@@ -53,11 +53,28 @@ pub(super) fn validate(
     plugin_manager: &Arc<PluginManager>,
 ) -> Result<(Version, String), Error> {
     let repo = &config.root_dir;
-    guard::validate_tag_name(&config.git.tag_prefix, &request.tag)?;
-    // The manifests checked out at HEAD are the ones the release commit bumped: the tag is derived
-    // from what they declare instead of trusted from the command line.
-    let (_source, _editor, version) = current_source(config, Some(plugin_manager))?;
-    let declared = git::tag_name(&config.git.tag_prefix, &version.to_string());
+    let (version, declared, tag_prefix) = match request.package.as_deref() {
+        Some(name) => {
+            let unit = crate::bump::exec::package::resolve_package_unit(config, name, Some(plugin_manager))?;
+            let (_editor, _content, version, _inherited) =
+                crate::bump::exec::read_effective_manifest(unit.manifest, &config.root_dir, Some(plugin_manager))?;
+            let declared = unit.tag_for(&version);
+            (version, declared, unit.tag_prefix)
+        }
+        None => {
+            if config.workspace.release_units == crate::config::ReleaseUnits::Independent {
+                return Err(crate::bump::exec::package::missing_package_error(
+                    config,
+                    "cutver release publish",
+                    Some(plugin_manager),
+                )?);
+            }
+            let (_source, _editor, version) = current_source(config, Some(plugin_manager))?;
+            let declared = git::tag_name(&config.git.tag_prefix, &version.to_string());
+            (version, declared, config.git.tag_prefix.clone())
+        }
+    };
+    guard::validate_tag_name(&tag_prefix, &request.tag)?;
     if declared != request.tag {
         return Err(Error::PublishTagMismatch {
             tag: request.tag.clone(),

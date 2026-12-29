@@ -1335,12 +1335,7 @@ fn the_package_manager_steps_publish_only_on_a_stable_channel() {
     let publish = job(&workflow, "publish");
 
     let dist_token = step_containing(publish, "Generate distribution bot token");
-    for expected in [
-        "id: bot-token",
-        "owner: cutver",
-        "homebrew-tap",
-        "scoop-bucket",
-    ] {
+    for expected in ["id: bot-token", "owner: cutver", "homebrew-tap", "scoop-bucket"] {
         assert!(
             dist_token.contains(expected),
             "`Generate distribution bot token` must stay scoped to `cutver/homebrew-tap` and \
@@ -1874,10 +1869,7 @@ fn the_plain_package_installs_the_plugin_enabled_build() {
         brew.matches("grep \"cutver-plugins-${VERSION}-").count() == 4,
         "the sums come from the `cutver-plugins-` lines of SHA256SUMS: {brew}"
     );
-    for kept in [
-        "bin.install \"cutver\"",
-        "assert_match \"cutver #{version}\"",
-    ] {
+    for kept in ["bin.install \"cutver\"", "assert_match \"cutver #{version}\""] {
         assert!(
             brew.contains(kept),
             "the formula must keep `{kept}`: the asset changed, not the package"

@@ -49,7 +49,7 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
         root_dir: scope.repo.to_string_lossy().replace('\\', "/"),
         version: scope.version.to_string(),
         tag_name: scope.tag.to_string(),
-        commit_sha,
+        commit_sha: commit_sha.clone(),
         dry_run: scope.dry_run,
         notes: scope.notes.map(str::to_string),
     };
@@ -73,9 +73,18 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
             })?;
         dispatched.push(plugin_name.to_string());
     }
+    let channel = crate::semver_bump::channel_of(scope.version);
+    let shell_ran = crate::bump::exec::hooks::run_post_release_shell(
+        scope.config,
+        scope.interp_ctx,
+        &commit_sha,
+        channel,
+        scope.package,
+        scope.dry_run,
+    )?;
     // S3: the record the next resume reads. A rehearsal records nothing — it ran no dispatch — and a
-    // workspace that declares no plugin has no dispatch to attest.
-    if !scope.dry_run && !dispatched.is_empty() {
+    // workspace that declares no plugin or shell hook has no dispatch to attest.
+    if !scope.dry_run && (!dispatched.is_empty() || shell_ran) {
         resume::record_post_release(scope.config, scope.commit, scope.package)?;
     }
     Ok(Dispatch {

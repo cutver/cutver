@@ -137,7 +137,18 @@ covers = [
   "config-table:hooks",
   "config-key:hooks.pre_bump",
   "config-key:hooks.post_bump",
+  "config-key:hooks.post_commit",
+  "config-key:hooks.pre_publish",
+  "config-key:hooks.post_tag",
+  "config-key:hooks.post_push",
+  "config-key:hooks.post_release",
+  "config-key:hooks.pre_promote",
+  "config-key:hooks.post_promote",
+  "config-key:hooks.post_notes_sync",
+  "config-key:hooks.on_rollback",
+  "config-key:hooks.on_publish_failed",
   "config-key:hooks.default_timeout",
+  "config-key:hooks.stage_paths",
 ]
 evidence = "tests/e2e_rule_config.rs::the_hooks_table_rejects_an_unknown_key_without_writing"
 

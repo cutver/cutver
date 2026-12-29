@@ -19,6 +19,8 @@ author in any language can build the decoder from this page instead of from the 
 | `lifecycle.v1` | `on_pre_bump` | `PreBumpPayload` | `PreBumpResponse` |
 | `lifecycle.v1` | `on_post_bump` | `PostBumpPayload` | any JSON value, discarded |
 | `lifecycle.v1` | `on_post_release` | `PostReleasePayload` | any JSON value, discarded |
+| `lifecycle.v1` | `on_post_commit`, `on_post_tag`, `on_post_push`, `on_post_promote`, `on_post_notes_sync`, `on_rollback`, `on_publish_failed` | matching `*Payload` (`lifecycle_ext.rs`) | any JSON value, discarded |
+| `lifecycle.v1` | `on_pre_publish`, `on_pre_promote` | `PrePublishPayload` / `PrePromotePayload` | `PreBumpResponse` |
 | `forge.v1` | `upsert_release` | `ForgeUpsertReleaseRequest` | `ForgeUpsertReleaseResponse` |
 | `forge.v1` | `sync_notes` | `ForgeSyncNotesRequest` | `ForgeSyncNotesResponse` |
 | `forge.v1` | `upload_asset` | `ForgeUploadAssetRequest` | `ForgeUploadAssetResponse` |

@@ -1,6 +1,6 @@
 # ADR-0019: Expand shell `[hooks]` and `lifecycle.v1` events across the two-phase release pipeline
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-24
 **Owner**: repository maintainer
 **Depends on**: [Pillar I.2](../../CONTRACT.md) and [Pillar VI.3](../../CONTRACT.md)

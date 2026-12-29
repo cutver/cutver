@@ -11,8 +11,9 @@ pub use cutver_pdk::{
     ManifestReadDependenciesRequest, ManifestReadDependenciesResponse, ManifestReadLockfileRequest,
     ManifestReadLockfileResponse, ManifestReadRequest, ManifestReadResponse, ManifestWriteDependencyRequest,
     ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse, PluginCommitEntry, PluginContributor,
-    PluginInvocation, PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse, VersioningComputeRequest,
-    VersioningComputeResponse,
+    PluginInvocation, PostBumpPayload, PostCommitPayload, PostNotesSyncPayload, PostPromotePayload, PostPushPayload,
+    PostReleasePayload, PostTagPayload, PreBumpPayload, PreBumpResponse, PrePromotePayload, PrePublishPayload,
+    PublishFailedPayload, RollbackPayload, VersioningComputeRequest, VersioningComputeResponse,
 };
 
 use serde::de::DeserializeOwned;

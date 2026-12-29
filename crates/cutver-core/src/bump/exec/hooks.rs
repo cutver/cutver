@@ -1,11 +1,8 @@
-//! The `[hooks]` shell steps of a release, split out of the pipeline to keep that file inside the
-//! module budget (Pillar V.4). Behavior is unchanged: `pre_bump` runs before any file is written,
-//! `post_bump` runs after the manifests are applied and stages the lockfiles it touched.
+//! The `[hooks]` shell steps and `lifecycle.v1` dispatches of a release (ADR-0019).
 //!
-//! Both hooks run through the shared bounded spawn (audit F-16), so a hook that outlives
-//! `[hooks] default_timeout` is killed together with its process tree instead of holding the
-//! release open forever. No timeout key means no bound, exactly as `[preflight]` and `[publish]`
-//! treat their own `default_timeout`.
+//! Every shell hook runs sequentially through the shared bounded spawn with explicit `root_dir`,
+//! optional per-hook `timeout_seconds` (falling back to `[hooks] default_timeout`), optional `env`,
+//! and optional `when`/`channels` filtering.
 
 use std::io;
 use std::path::Path;
@@ -15,86 +12,76 @@ use std::time::Duration;
 use semver::Version;
 
 use crate::bump::Error;
-use crate::bump::exec::command::{format_command, is_known_lockfile};
+use crate::bump::exec::command::{HookVars, format_hook_command, is_known_lockfile};
 use crate::bump::exec::guard::bump_level_name;
 use crate::bump::types::BumpLevel;
 use crate::changelog;
-use crate::config::Config;
+use crate::config::{Config, HookSpec};
 use crate::git;
 use crate::plugin::PluginManager;
 use crate::plugin::dto::{PostBumpPayload, PreBumpPayload};
-use crate::preflight::{Ended, run_supervised};
+use crate::preflight::{Ended, run_supervised_with_env};
 
-/// Runs `[hooks] pre_bump`, which must precede every write so a failing hook leaves the workspace
-/// untouched. A dry run reports the rendered command instead of running it.
-pub(crate) fn run_pre_bump_hook(
-    config: &Config,
-    interp_ctx: &changelog::InterpolationContext,
-    dry_run: bool,
-) -> Result<Option<String>, Error> {
-    let Some(raw_pre_bump) = &config.hooks.pre_bump else {
-        return Ok(None);
-    };
-    let cmd = format_command(raw_pre_bump, interp_ctx)?;
-    if dry_run {
-        return Ok(Some(cmd));
-    }
-    match run_hook(config, &cmd) {
-        Ok(()) => Ok(Some(cmd)),
-        Err(HookFailure::Spawn(source)) => Err(Error::PreBumpHookSpawn { command: cmd, source }),
-        Err(HookFailure::Status(status)) => Err(Error::PreBumpHookFailed { command: cmd, status }),
-        Err(HookFailure::TimedOut { timeout, elapsed_ms }) => Err(Error::PreBumpHookTimeout {
-            command: cmd,
-            timeout,
-            elapsed_ms,
-        }),
-    }
-}
+mod failure;
+mod lifecycle;
 
-/// Runs `[hooks] post_bump` and stages the lockfiles it rewrote, so the release commit carries
-/// them. A dry run reports the rendered command instead of running it.
-pub(crate) fn run_post_bump_hook(
-    config: &Config,
-    repo: &Path,
-    interp_ctx: &changelog::InterpolationContext,
-    dry_run: bool,
-    paths_to_stage: &mut Vec<String>,
-) -> Result<Option<String>, Error> {
-    let Some(raw_post_bump) = &config.hooks.post_bump else {
-        return Ok(None);
-    };
-    let cmd = format_command(raw_post_bump, interp_ctx)?;
-    if dry_run {
-        return Ok(Some(cmd));
-    }
-    match run_hook(config, &cmd) {
-        Ok(()) => {}
-        Err(HookFailure::Spawn(source)) => return Err(Error::PostBumpHookSpawn { command: cmd, source }),
-        Err(HookFailure::Status(status)) => return Err(Error::PostBumpHookFailed { command: cmd, status }),
-        Err(HookFailure::TimedOut { timeout, elapsed_ms }) => {
-            return Err(Error::PostBumpHookTimeout {
-                command: cmd,
-                timeout,
-                elapsed_ms,
-            });
-        }
-    }
-    stage_modified_lockfiles(repo, paths_to_stage)?;
-    Ok(Some(cmd))
-}
+pub(crate) use failure::{run_on_publish_failed_best_effort, run_on_rollback_best_effort};
+pub(crate) use lifecycle::{
+    run_post_commit, run_post_notes_sync, run_post_promote, run_post_push, run_post_release_shell, run_post_tag,
+    run_pre_promote, run_pre_publish,
+};
 
-/// A hook that did not end in success. The pre/post callers own the wording, so the shared step
-/// only reports which of the three ways it went wrong.
-enum HookFailure {
+/// A hook that did not end in success.
+pub(super) enum HookFailure {
     Spawn(io::Error),
     Status(ExitStatus),
     TimedOut { timeout: u64, elapsed_ms: u128 },
 }
 
-/// Runs one hook in the workspace root under `[hooks] default_timeout`.
-fn run_hook(config: &Config, command: &str) -> Result<(), HookFailure> {
-    let timeout = config.hooks.default_timeout.map(Duration::from_secs);
-    match run_supervised(command, &config.root_dir, timeout) {
+/// Renders and runs every command in `spec` when it matches `channel`.
+pub(super) fn run_spec(
+    config: &Config,
+    spec: Option<&HookSpec>,
+    interp_ctx: &changelog::InterpolationContext,
+    vars: &HookVars<'_>,
+    dry_run: bool,
+) -> Result<Option<String>, HookRunError> {
+    let Some(spec) = spec else {
+        return Ok(None);
+    };
+    if !spec.matches_channel(vars.channel) {
+        return Ok(None);
+    }
+    let timeout = spec
+        .timeout_seconds
+        .or(config.hooks.default_timeout)
+        .map(Duration::from_secs);
+    let mut rendered_cmds = Vec::with_capacity(spec.commands.len());
+    for raw in &spec.commands {
+        let cmd = format_hook_command(raw, interp_ctx, vars).map_err(|e| HookRunError::Render(Box::new(e)))?;
+        if !dry_run {
+            run_command(&config.root_dir, &cmd, timeout, &spec.env).map_err(|failure| HookRunError::Exec {
+                command: cmd.clone(),
+                failure,
+            })?;
+        }
+        rendered_cmds.push(cmd);
+    }
+    Ok(Some(rendered_cmds.join(" && ")))
+}
+
+pub(super) enum HookRunError {
+    Render(Box<Error>),
+    Exec { command: String, failure: HookFailure },
+}
+
+fn run_command(
+    dir: &Path,
+    command: &str,
+    timeout: Option<Duration>,
+    env: &std::collections::BTreeMap<String, String>,
+) -> Result<(), HookFailure> {
+    match run_supervised_with_env(command, dir, timeout, env) {
         Ok(Ended::Exited(status)) if status.success() => Ok(()),
         Ok(Ended::Exited(status)) => Err(HookFailure::Status(status)),
         Ok(Ended::TimedOut { timeout, elapsed }) => Err(HookFailure::TimedOut {
@@ -105,21 +92,92 @@ fn run_hook(config: &Config, command: &str) -> Result<(), HookFailure> {
     }
 }
 
-/// Collects the lockfiles the post_bump hook rewrote, without duplicating a path already staged.
-fn stage_modified_lockfiles(repo: &Path, paths_to_stage: &mut Vec<String>) -> Result<(), Error> {
+/// Runs `[hooks] pre_bump`, aborting before any manifest write on failure.
+pub(crate) fn run_pre_bump_hook(
+    config: &Config,
+    interp_ctx: &changelog::InterpolationContext,
+    vars: &HookVars<'_>,
+    dry_run: bool,
+) -> Result<Option<String>, Error> {
+    match run_spec(config, config.hooks.pre_bump.as_ref(), interp_ctx, vars, dry_run) {
+        Ok(cmd) => Ok(cmd),
+        Err(HookRunError::Render(e)) => Err(*e),
+        Err(HookRunError::Exec { command, failure }) => Err(match failure {
+            HookFailure::Spawn(source) => Error::PreBumpHookSpawn { command, source },
+            HookFailure::Status(status) => Error::PreBumpHookFailed { command, status },
+            HookFailure::TimedOut { timeout, elapsed_ms } => Error::PreBumpHookTimeout {
+                command,
+                timeout,
+                elapsed_ms,
+            },
+        }),
+    }
+}
+
+/// Runs `[hooks] post_bump`, then stages modified `KNOWN_LOCKFILES` plus explicit `stage_paths`.
+pub(crate) fn run_post_bump_hook(
+    config: &Config,
+    repo: &Path,
+    interp_ctx: &changelog::InterpolationContext,
+    vars: &HookVars<'_>,
+    dry_run: bool,
+    paths_to_stage: &mut Vec<String>,
+) -> Result<Option<String>, Error> {
+    let rendered = match run_spec(config, config.hooks.post_bump.as_ref(), interp_ctx, vars, dry_run) {
+        Ok(cmd) => cmd,
+        Err(HookRunError::Render(e)) => return Err(*e),
+        Err(HookRunError::Exec { command, failure }) => {
+            return Err(match failure {
+                HookFailure::Spawn(source) => Error::PostBumpHookSpawn { command, source },
+                HookFailure::Status(status) => Error::PostBumpHookFailed { command, status },
+                HookFailure::TimedOut { timeout, elapsed_ms } => Error::PostBumpHookTimeout {
+                    command,
+                    timeout,
+                    elapsed_ms,
+                },
+            });
+        }
+    };
+    if rendered.is_some() && !dry_run {
+        let explicit = config.hooks.post_bump_stage_paths();
+        stage_modified_lockfiles_and_paths(repo, &explicit, paths_to_stage)?;
+    }
+    Ok(rendered)
+}
+
+/// Stages modified `KNOWN_LOCKFILES` plus any explicitly configured `stage_paths` (never `git add .`).
+fn stage_modified_lockfiles_and_paths(
+    repo: &Path,
+    explicit_paths: &[String],
+    paths_to_stage: &mut Vec<String>,
+) -> Result<(), Error> {
     for file in git::status_files(repo).map_err(Error::Git)? {
         let rel = Path::new(&file);
-        if !is_known_lockfile(rel) {
+        let normalized = file.replace('\\', "/");
+        let is_explicit = explicit_paths.iter().any(|allowed| allowed == &normalized);
+        if !is_known_lockfile(rel) && !is_explicit {
             continue;
         }
-        let already_staged = paths_to_stage
-            .iter()
-            .any(|staged| Path::new(staged) == rel || Path::new(staged) == repo.join(rel));
-        if !already_staged {
-            paths_to_stage.push(file);
+        push_if_missing(repo, file, paths_to_stage);
+    }
+    for path in explicit_paths {
+        // `git::status_files` runs with `-uno`, so untracked files produced by `post_bump`
+        // (e.g. codegen output) must be checked on disk directly.
+        if repo.join(path).exists() {
+            push_if_missing(repo, path.clone(), paths_to_stage);
         }
     }
     Ok(())
+}
+
+fn push_if_missing(repo: &Path, path: String, paths_to_stage: &mut Vec<String>) {
+    let rel = Path::new(&path);
+    let already_staged = paths_to_stage
+        .iter()
+        .any(|staged| Path::new(staged) == rel || Path::new(staged) == repo.join(rel));
+    if !already_staged {
+        paths_to_stage.push(path);
+    }
 }
 
 pub(crate) fn run_plugin_pre_bump(

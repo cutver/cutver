@@ -23,7 +23,7 @@ pub use deprecations::{
 pub use discovery::{discover, load};
 pub use gates::Gates;
 pub use git::Git;
-pub use hooks::Hooks;
+pub use hooks::{HookSpec, HookWhen, Hooks};
 pub use needs::{Need, NeedKind, NeedStatus, Needs, PhaseNeeds};
 pub use path::ManifestPath;
 pub use publish::Publish;

@@ -71,6 +71,18 @@ pub fn run_notes_sync(config: &Config, request: &NotesSyncRequest) -> Result<Not
         },
     )?;
 
+    crate::bump::exec::hooks::run_post_notes_sync(
+        config,
+        &manager,
+        &version,
+        &request.tag,
+        &commit,
+        &source,
+        plugin_name.as_str(),
+        response.changed,
+        request.dry_run,
+    )?;
+
     Ok(NotesSyncSummary {
         tag: request.tag.clone(),
         version,

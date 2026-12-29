@@ -54,7 +54,9 @@ use cutver::plugin::dto::{
     ChangelogRenderRequest, ForgeAssetConflictMode, ForgeSyncNotesRequest, ForgeUploadAssetRequest,
     ForgeUpsertReleaseRequest, ManifestDependencyKind, ManifestReadDependenciesRequest, ManifestReadLockfileRequest,
     ManifestReadRequest, ManifestWriteDependencyRequest, ManifestWriteRequest, PluginCommitEntry, PluginInvocation,
-    PostBumpPayload, PostReleasePayload, PreBumpPayload, VersioningComputeRequest,
+    PostBumpPayload, PostCommitPayload, PostNotesSyncPayload, PostPromotePayload, PostPushPayload, PostReleasePayload,
+    PostTagPayload, PreBumpPayload, PrePromotePayload, PrePublishPayload, PublishFailedPayload, RollbackPayload,
+    VersioningComputeRequest,
 };
 use cutver::plugin::types::{PluginCall, PluginName};
 
@@ -154,6 +156,60 @@ fn goldens() -> Vec<Golden> {
             call: PluginCall::ForgeUploadAsset,
             request: forge_upload_asset,
             sha256: "b8bd20ede8bc748bc390a7769d056ddd4ec00f17d4f0ccff613bc49eed353726",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-post-commit.json",
+            call: PluginCall::PostCommit,
+            request: post_commit,
+            sha256: "0ae12fef5bacc7d480d0e0492466021432440b57d600b04afc0371cb4e45c44a",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-pre-publish.json",
+            call: PluginCall::PrePublish,
+            request: pre_publish,
+            sha256: "d6d4e6718b1c0c803d7a092b01bc0a2def9cf80e581d0524aa66e9f39f38ce62",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-post-tag.json",
+            call: PluginCall::PostTag,
+            request: post_tag,
+            sha256: "c42e0095f50f59de42939341b8be1eb583e9cb337b6e6ffda4de33192e690ad0",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-post-push.json",
+            call: PluginCall::PostPush,
+            request: post_push,
+            sha256: "30649c9ad9de8d8381df6dd74dc659b7464b62f2ef95d46aa3afc096e965d77f",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-pre-promote.json",
+            call: PluginCall::PrePromote,
+            request: pre_promote,
+            sha256: "ff816ca424f52813d1e85b9e4d3c1d162a6585f4befd3b2a2da34758607f4a63",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-post-promote.json",
+            call: PluginCall::PostPromote,
+            request: post_promote,
+            sha256: "36b7a05dd0e72d5172a182cd9722910695f446176bf3181f54c14308bd06d4cc",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-post-notes-sync.json",
+            call: PluginCall::PostNotesSync,
+            request: post_notes_sync,
+            sha256: "13308296fda4be56798ee7674ce06cdb9c1b6585f99a26a54dd71410a79ad9d3",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-rollback.json",
+            call: PluginCall::Rollback,
+            request: rollback,
+            sha256: "b29032a2f48c4543bd1d1202c61457ebae108e8671c73e2d2f9a4e9a0344d4bf",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/lifecycle-publish-failed.json",
+            call: PluginCall::PublishFailed,
+            request: publish_failed,
+            sha256: "719b77aff73b73d273aae5dd6e5e4baf844a77b1a83eb875ba8a8db1d59568a0",
         },
     ]
 }
@@ -332,6 +388,129 @@ fn forge_upload_asset(call: PluginCall) -> PluginInvocation {
     PluginInvocation::new(call, &request).expect("the forge upload_asset payload serializes")
 }
 
+fn post_commit(call: PluginCall) -> PluginInvocation {
+    let request = PostCommitPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        dry_run: false,
+        package: None,
+        channel: None,
+    };
+    PluginInvocation::new(call, &request).expect("post_commit serializes")
+}
+
+fn pre_publish(call: PluginCall) -> PluginInvocation {
+    let request = PrePublishPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        dry_run: false,
+        package: None,
+        channel: None,
+    };
+    PluginInvocation::new(call, &request).expect("pre_publish serializes")
+}
+
+fn post_tag(call: PluginCall) -> PluginInvocation {
+    let request = PostTagPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        dry_run: false,
+        package: None,
+        channel: None,
+    };
+    PluginInvocation::new(call, &request).expect("post_tag serializes")
+}
+
+fn post_push(call: PluginCall) -> PluginInvocation {
+    let request = PostPushPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        pushed_refs: vec!["refs/tags/v1.3.0".to_string()],
+        dry_run: false,
+        package: None,
+        channel: None,
+    };
+    PluginInvocation::new(call, &request).expect("post_push serializes")
+}
+
+fn pre_promote(call: PluginCall) -> PluginInvocation {
+    let request = PrePromotePayload {
+        root_dir: "/workspace".to_string(),
+        current_version: "1.3.0-rc.1".to_string(),
+        next_version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        channel: "stable".to_string(),
+        dry_run: false,
+        package: None,
+    };
+    PluginInvocation::new(call, &request).expect("pre_promote serializes")
+}
+
+fn post_promote(call: PluginCall) -> PluginInvocation {
+    let request = PostPromotePayload {
+        root_dir: "/workspace".to_string(),
+        current_version: "1.3.0-rc.1".to_string(),
+        next_version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        channel: "stable".to_string(),
+        dry_run: false,
+        package: None,
+    };
+    PluginInvocation::new(call, &request).expect("post_promote serializes")
+}
+
+fn post_notes_sync(call: PluginCall) -> PluginInvocation {
+    let request = PostNotesSyncPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        source: ".github/releases/v1.3.0.md".to_string(),
+        plugin: "github-publish".to_string(),
+        changed: true,
+        dry_run: false,
+    };
+    PluginInvocation::new(call, &request).expect("post_notes_sync serializes")
+}
+
+fn rollback(call: PluginCall) -> PluginInvocation {
+    let request = RollbackPayload {
+        root_dir: "/workspace".to_string(),
+        current_version: "1.2.3".to_string(),
+        next_version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        error: "post_bump failed".to_string(),
+        dry_run: false,
+        package: None,
+    };
+    PluginInvocation::new(call, &request).expect("rollback serializes")
+}
+
+fn publish_failed(call: PluginCall) -> PluginInvocation {
+    let request = PublishFailedPayload {
+        root_dir: "/workspace".to_string(),
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        step: "publish_commands".to_string(),
+        error: "exit status 1".to_string(),
+        resume_command:
+            "cutver release publish --tag v1.3.0 --commit 4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4 --resume".to_string(),
+        dry_run: false,
+        package: None,
+    };
+    PluginInvocation::new(call, &request).expect("publish_failed serializes")
+}
+
 /// The bytes the host hands to the child, produced through the driver's own encoder.
 ///
 /// Going through [`encode_invocation`] rather than calling `serde_json` here is the point: the
@@ -395,10 +574,19 @@ fn every_request_shape_the_host_can_write_has_a_golden() {
             PluginCall::ForgeUpsertRelease => 10,
             PluginCall::ForgeSyncNotes => 11,
             PluginCall::ForgeUploadAsset => 12,
+            PluginCall::PostCommit => 13,
+            PluginCall::PrePublish => 14,
+            PluginCall::PostTag => 15,
+            PluginCall::PostPush => 16,
+            PluginCall::PrePromote => 17,
+            PluginCall::PostPromote => 18,
+            PluginCall::PostNotesSync => 19,
+            PluginCall::Rollback => 20,
+            PluginCall::PublishFailed => 21,
         }
     }
 
-    let mut pinned = [false; 13];
+    let mut pinned = [false; 22];
     for golden in goldens() {
         pinned[index(golden.call)] = true;
     }

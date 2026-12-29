@@ -79,10 +79,7 @@ pub(crate) fn validate(config: &Config) -> Result<(), ConfigError> {
             path: sink.path.to_string(),
         });
     }
-    // `[preflight]` rejects a zero timeout because it can never run; hooks follow the same rule.
-    if config.hooks.default_timeout == Some(0) {
-        return Err(ConfigError::HooksInvalidTimeout("default_timeout".into()));
-    }
+    config.hooks.validate()?;
     config.gates.validate()?;
     config.release_notes.validate(&config.git.tag_prefix)?;
     super::workspace::validate(config)?;
@@ -126,8 +123,8 @@ fn validate_template_path(template: &str) -> Option<ManifestPath> {
 pub(super) mod keys;
 
 use keys::{
-    ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, HOOKS_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS,
-    PUBLISH_KEYS, RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS, WORKSPACE_KEYS,
+    ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS, PUBLISH_KEYS,
+    RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS, WORKSPACE_KEYS,
 };
 
 /// Rejects any key the loader does not know, naming the enclosing table and the
@@ -148,7 +145,7 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
             "changelog" => check_section(value, CHANGELOG_KEYS, "changelog")?,
             "git" => check_section(value, GIT_KEYS, "git")?,
             "release_notes" => check_section(value, RELEASE_NOTES_KEYS, "release_notes")?,
-            "hooks" => check_section(value, HOOKS_KEYS, "hooks")?,
+            "hooks" => crate::config::hooks::check(value)?,
             "publish" => check_section(value, PUBLISH_KEYS, "publish")?,
             "gates" => check_section(value, GATES_KEYS, "gates")?,
             "manifest" => check_manifests(value)?,

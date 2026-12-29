@@ -13,6 +13,7 @@ mod changelog;
 mod forge;
 mod invocation;
 mod lifecycle;
+mod lifecycle_ext;
 mod manifest;
 mod manifest_workspace;
 mod types;
@@ -25,6 +26,10 @@ pub use forge::{
 };
 pub use invocation::{PROTOCOL_VERSION, PluginInvocation};
 pub use lifecycle::{PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse};
+pub use lifecycle_ext::{
+    PostCommitPayload, PostNotesSyncPayload, PostPromotePayload, PostPushPayload, PostTagPayload, PrePromotePayload,
+    PrePublishPayload, PublishFailedPayload, RollbackPayload,
+};
 pub use manifest::{ManifestReadRequest, ManifestReadResponse, ManifestWriteRequest, ManifestWriteResponse};
 pub use manifest_workspace::{
     ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry, ManifestReadDependenciesRequest,

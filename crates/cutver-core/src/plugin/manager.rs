@@ -8,6 +8,7 @@ mod core;
 mod factory;
 mod forge;
 mod glob;
+mod lifecycle;
 #[cfg(test)]
 mod tests;
 

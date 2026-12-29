@@ -94,7 +94,7 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
-    /// Error for a grant whose canonical directory falls outside the workspace root (#268 S3, S4).
+    /// Error for a grant outside the workspace root (#268 S3, S4).
     pub(crate) fn grant_outside_workspace(plugin: &str, grant: &str, real: &Path, root: &Path) -> Self {
         Self::GrantOutsideWorkspace {
             plugin: plugin.to_string(),
@@ -408,10 +408,12 @@ commands = ["cargo publish", "gh release create v{version}"]
 default_timeout = 60
 "#;
         let c = load_str(toml).unwrap();
-        assert_eq!(c.hooks.pre_bump.as_deref(), Some("echo pre"));
-        assert_eq!(c.hooks.post_bump.as_deref(), Some("cargo check"));
-        // Same unit and the same opt-in default as `[preflight]` and `[publish]`: seconds, unset
-        // means unbounded.
+        fn first(h: &Option<crate::config::HookSpec>) -> Option<&str> {
+            h.as_ref().and_then(crate::config::HookSpec::first_command)
+        }
+        assert_eq!(first(&c.hooks.pre_bump), Some("echo pre"));
+        assert_eq!(first(&c.hooks.post_bump), Some("cargo check"));
+        // Same unit and opt-in default as `[preflight]` and `[publish]`.
         assert_eq!(c.hooks.default_timeout, Some(2));
         assert!(c.publish.push);
         assert_eq!(

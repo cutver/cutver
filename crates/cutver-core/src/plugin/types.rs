@@ -96,7 +96,16 @@ pub enum PluginCall {
     ManifestReadLockfile,
     PreBump,
     PostBump,
+    PostCommit,
+    PrePublish,
+    PostTag,
+    PostPush,
     PostRelease,
+    PrePromote,
+    PostPromote,
+    PostNotesSync,
+    Rollback,
+    PublishFailed,
     ChangelogRender,
     VersioningCompute,
     ForgeUpsertRelease,
@@ -113,7 +122,18 @@ impl PluginCall {
             | Self::ManifestReadDependencies
             | Self::ManifestWriteDependencyRequirement
             | Self::ManifestReadLockfile => Capability::ManifestV1,
-            Self::PreBump | Self::PostBump | Self::PostRelease => Capability::LifecycleV1,
+            Self::PreBump
+            | Self::PostBump
+            | Self::PostCommit
+            | Self::PrePublish
+            | Self::PostTag
+            | Self::PostPush
+            | Self::PostRelease
+            | Self::PrePromote
+            | Self::PostPromote
+            | Self::PostNotesSync
+            | Self::Rollback
+            | Self::PublishFailed => Capability::LifecycleV1,
             Self::ChangelogRender => Capability::ChangelogV1,
             Self::VersioningCompute => Capability::VersioningV1,
             Self::ForgeUpsertRelease | Self::ForgeSyncNotes | Self::ForgeUploadAsset => Capability::ForgeV1,
@@ -130,7 +150,16 @@ impl PluginCall {
             Self::ManifestReadLockfile => PluginOperation::ReadLockfile,
             Self::PreBump => PluginOperation::OnPreBump,
             Self::PostBump => PluginOperation::OnPostBump,
+            Self::PostCommit => PluginOperation::OnPostCommit,
+            Self::PrePublish => PluginOperation::OnPrePublish,
+            Self::PostTag => PluginOperation::OnPostTag,
+            Self::PostPush => PluginOperation::OnPostPush,
             Self::PostRelease => PluginOperation::OnPostRelease,
+            Self::PrePromote => PluginOperation::OnPrePromote,
+            Self::PostPromote => PluginOperation::OnPostPromote,
+            Self::PostNotesSync => PluginOperation::OnPostNotesSync,
+            Self::Rollback => PluginOperation::OnRollback,
+            Self::PublishFailed => PluginOperation::OnPublishFailed,
             Self::ChangelogRender => PluginOperation::Render,
             Self::VersioningCompute => PluginOperation::Compute,
             Self::ForgeUpsertRelease => PluginOperation::UpsertRelease,

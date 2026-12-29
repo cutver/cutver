@@ -46,6 +46,7 @@ pub enum InitError {
 pub fn describe_kind(kind: &DiscoveredKind) -> &'static str {
     match kind {
         DiscoveredKind::CargoPackage => "cargo-package",
+        DiscoveredKind::GoModule => "go-module",
         DiscoveredKind::Json { .. } => "json: version",
         DiscoveredKind::Gradle { .. } => "gradle",
         DiscoveredKind::Pyproject => "pyproject",

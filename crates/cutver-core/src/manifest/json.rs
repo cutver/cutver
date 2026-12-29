@@ -1,15 +1,28 @@
 use super::{Error, ManifestEditor, json_scan};
+use crate::workspace::{DeclaredDependencies, DependencyKind, LockfileEntry};
 use semver::Version;
 use serde_json::Value;
+
+mod workspace;
+#[cfg(test)]
+mod workspace_tests;
 
 #[derive(Debug)]
 pub struct JsonEditor {
     field: String,
+    is_package_json: bool,
 }
 
 impl JsonEditor {
     pub fn new(field: String) -> Self {
-        Self { field }
+        Self {
+            field,
+            is_package_json: false,
+        }
+    }
+
+    pub fn new_for_path(field: String, is_package_json: bool) -> Self {
+        Self { field, is_package_json }
     }
 }
 
@@ -37,6 +50,43 @@ impl ManifestEditor for JsonEditor {
         let mut out = content.to_string();
         out.replace_range(span, &format!("\"{}\"", version));
         Ok(out)
+    }
+
+    fn read_dependencies(&self, content: &str) -> Result<Option<DeclaredDependencies>, Error> {
+        if !self.is_package_json {
+            return Ok(None);
+        }
+        workspace::read_dependencies(content)
+    }
+
+    fn write_dependency_requirement(
+        &self,
+        content: &str,
+        dependency: &str,
+        kind: DependencyKind,
+        current_requirement: &str,
+        next_requirement: &str,
+    ) -> Result<String, Error> {
+        if !self.is_package_json {
+            return Err(Error::UnsupportedWorkspaceOperation {
+                operation: "write_dependency_requirement",
+            });
+        }
+        workspace::write_dependency_requirement(content, dependency, kind, current_requirement, next_requirement)
+    }
+
+    fn lockfile_paths(&self) -> Vec<String> {
+        if !self.is_package_json {
+            return Vec::new();
+        }
+        vec!["package-lock.json".to_string(), "bun.lock".to_string()]
+    }
+
+    fn read_lockfile(&self, content: &str) -> Result<Option<Vec<LockfileEntry>>, Error> {
+        if !self.is_package_json {
+            return Ok(None);
+        }
+        workspace::read_lockfile(content)
     }
 }
 

@@ -2,7 +2,7 @@
 
 use super::plugin::PluginManifestEditor;
 use super::{Error, ManifestEditor};
-use super::{cargo_toml, gradle, json, pyproject, regex, template};
+use super::{cargo_toml, go_mod, gradle, json, pyproject, regex, template};
 use crate::plugin::manager::PluginManager;
 use std::sync::Arc;
 
@@ -17,8 +17,17 @@ pub fn editor_for_with_manager(
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<Box<dyn ManifestEditor>, Error> {
     match &entry.kind {
-        config::ManifestKind::Json { field } => Ok(Box::new(json::JsonEditor::new(field.clone()))),
+        config::ManifestKind::Json { field } => {
+            let is_package_json = entry
+                .path
+                .as_str()
+                .rsplit(['/', '\\'])
+                .next()
+                .is_some_and(|name| name == "package.json");
+            Ok(Box::new(json::JsonEditor::new_for_path(field.clone(), is_package_json)))
+        }
         config::ManifestKind::CargoPackage => Ok(Box::new(cargo_toml::CargoEditor)),
+        config::ManifestKind::GoModule => Ok(Box::new(go_mod::GoModuleEditor)),
         config::ManifestKind::Gradle {
             version_name_field,
             version_code_field,

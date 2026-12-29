@@ -1,6 +1,11 @@
 use super::{Error, ManifestEditor};
+use crate::workspace::{DeclaredDependencies, DependencyKind, LockfileEntry};
 use semver::Version;
 use toml_edit::{DocumentMut, Item, value};
+
+mod workspace;
+#[cfg(test)]
+mod workspace_tests;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct PyprojectEditor {
@@ -106,6 +111,29 @@ impl ManifestEditor for PyprojectEditor {
         }
 
         Ok(doc.to_string())
+    }
+
+    fn read_dependencies(&self, content: &str) -> Result<Option<DeclaredDependencies>, Error> {
+        workspace::read_dependencies(content).map(Some)
+    }
+
+    fn write_dependency_requirement(
+        &self,
+        content: &str,
+        dependency: &str,
+        kind: DependencyKind,
+        current_requirement: &str,
+        next_requirement: &str,
+    ) -> Result<String, Error> {
+        workspace::write_dependency_requirement(content, dependency, kind, current_requirement, next_requirement)
+    }
+
+    fn lockfile_paths(&self) -> Vec<String> {
+        vec!["uv.lock".to_string()]
+    }
+
+    fn read_lockfile(&self, content: &str) -> Result<Option<Vec<LockfileEntry>>, Error> {
+        workspace::read_lockfile(content).map(Some)
     }
 }
 

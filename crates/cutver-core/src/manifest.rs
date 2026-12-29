@@ -9,6 +9,7 @@ pub mod cargo_toml;
 mod dispatch;
 mod editor;
 mod error;
+pub mod go_mod;
 pub mod gradle;
 pub mod json;
 pub mod json_scan;

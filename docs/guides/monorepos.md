@@ -32,9 +32,9 @@ versioning = "lockstep" # overrides [workspace] versioning
 - **Cargo inheritance:** `[workspace.package] version` acts as the version source, while members using `version.workspace = true` are drift-checked against the enclosing root and never overwritten.
 - **Independent members:** `versioning = "independent"` validates members in `doctor` and `bump` without flagging drift or rewriting their version.
 - **Manifest globs:** `glob` expands deterministically inside the workspace; explicit `path` entries override matching globs.
-- **Workspace graph guards (ADR-0017 Phase 1):** `doctor`, `plan`, and `bump` validate internal dependency constraints, DAG cycles (`Normal`/`Build` fail, `Dev`-only warn), and lockfile agreement over built-in and opt-in `manifest.v1` adapters.
+- **Workspace graph guards (ADR-0017 Phase 1):** `doctor`, `plan`, and `bump` validate internal dependency constraints, DAG cycles (`Normal`/`Build` fail, `Dev`-only warn), and ecosystem-scoped lockfiles across Cargo, Node (`package.json`, `package-lock.json`, `bun.lock`, `workspace:*` without false positives on `pnpm-lock.yaml`), Python (`pyproject.toml`, `uv.lock`, PEP 440/503, Poetry), Go (`go.mod` `kind = "go-module"`, Git-tag versions), and `manifest.v1` adapters.
 - **Atomic dependency cascade (ADR-0017 Phase 2):** bumping a `lockstep` member updates matching internal constraints in reverse dependents (including `independent` members and `Dev`-only cycles) while preserving operators, comments, formatting, and atomic rollback inside one transaction. Compound ranges that exclude the next version fail closed before writing.
-- **Independent per-package releases (ADR-0017 Phase 3):** set `release_units = "independent"` (optional `tag_template` requiring `{package}` and `{version}`, optional per-manifest `changelog`) and pass `--package <NAME>` to `release plan`, `bump`, `promote`, or `publish`. Each package uses its own `<package>-v<version>` tag baseline, pathspec commit range, cascade, and `(package, commit)` attestations.
+- **Independent per-package releases (ADR-0017 Phase 3):** set `release_units = "independent"` (optional `tag_template` requiring `{package}` and `{version}`, optional per-manifest `changelog`) and pass `--package <NAME>` (including scoped `@scope/pkg`) to `release plan`, `bump`, `promote`, or `publish`. Each package uses its own tag baseline, pathspec commit range, cascade, and `(package, commit)` attestations.
 
 When no `[workspace]` table or `versioning = "independent"` override is set, one bump writes the shared version into every declared `[[manifest]]` and cuts one shared tag. `primary = true` (or `[version] current_source`) selects the manifest supplying the current version.
 
@@ -168,6 +168,7 @@ post_bump = "cargo check --workspace && pnpm install --lockfile-only"
 - `uv.lock`, `poetry.lock`, `Pipfile.lock`, `pdm.lock`
 - `gradle.lockfile`
 - `composer.lock`
+- `go.sum`
 
 Any other file modified by hook scripts remains unstaged in your working tree, guaranteeing that release commits remain surgical and clean.
 

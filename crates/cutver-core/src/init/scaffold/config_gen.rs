@@ -18,6 +18,9 @@ pub fn format_manifest_entry(m: &DiscoveredManifest) -> String {
         DiscoveredKind::CargoPackage => {
             s.push_str("kind = \"cargo-package\"\n");
         }
+        DiscoveredKind::GoModule => {
+            s.push_str("kind = \"go-module\"\n");
+        }
         DiscoveredKind::Json { field } => {
             s.push_str("kind = \"json\"\n");
             s.push_str(&format!("field = \"{field}\"\n"));

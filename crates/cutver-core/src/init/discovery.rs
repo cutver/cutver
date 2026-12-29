@@ -22,6 +22,7 @@ const IGNORED_DIR_NAMES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiscoveredKind {
     CargoPackage,
+    GoModule,
     Json {
         field: String,
     },
@@ -42,6 +43,7 @@ pub struct DiscoveredManifest {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EcosystemHints {
     pub has_rust: bool,
+    pub has_go: bool,
     pub has_node: bool,
     pub has_python: bool,
     pub has_uv_lock: bool,
@@ -50,6 +52,7 @@ pub struct EcosystemHints {
 impl EcosystemHints {
     fn merge(&mut self, other: &EcosystemHints) {
         self.has_rust |= other.has_rust;
+        self.has_go |= other.has_go;
         self.has_node |= other.has_node;
         self.has_python |= other.has_python;
         self.has_uv_lock |= other.has_uv_lock;
@@ -117,7 +120,8 @@ fn scan_dir(
 
         match name.as_ref() {
             "Cargo.lock" => hints.has_rust = true,
-            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "bun.lockb" => hints.has_node = true,
+            "go.sum" => hints.has_go = true,
+            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "bun.lock" | "bun.lockb" => hints.has_node = true,
             "uv.lock" => {
                 hints.has_python = true;
                 hints.has_uv_lock = true;
@@ -144,23 +148,35 @@ fn scan_dir(
                     });
                 }
             }
-            "package.json" => {
-                hints.has_node = true;
+            "go.mod" => {
+                hints.has_go = true;
                 manifests.push(DiscoveredManifest {
                     path: rel_str,
                     is_root,
-                    kind: DiscoveredKind::Json {
-                        field: "version".to_string(),
-                    },
+                    kind: DiscoveredKind::GoModule,
                 });
+            }
+            "package.json" => {
+                hints.has_node = true;
+                if should_discover_package_json(&entry.path()) {
+                    manifests.push(DiscoveredManifest {
+                        path: rel_str,
+                        is_root,
+                        kind: DiscoveredKind::Json {
+                            field: "version".to_string(),
+                        },
+                    });
+                }
             }
             "pyproject.toml" => {
                 hints.has_python = true;
-                manifests.push(DiscoveredManifest {
-                    path: rel_str,
-                    is_root,
-                    kind: DiscoveredKind::Pyproject,
-                });
+                if should_discover_pyproject(&entry.path()) {
+                    manifests.push(DiscoveredManifest {
+                        path: rel_str,
+                        is_root,
+                        kind: DiscoveredKind::Pyproject,
+                    });
+                }
             }
             "build.gradle.kts" => {
                 manifests.push(DiscoveredManifest {
@@ -226,15 +242,58 @@ fn should_discover_cargo_manifest(path: &Path) -> bool {
     }
 }
 
+fn should_discover_package_json(path: &Path) -> bool {
+    let Ok(content) = fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&content) else {
+        return true;
+    };
+    let is_workspace_root = value.get("workspaces").is_some();
+    let has_version = value
+        .get("version")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty());
+    !(is_workspace_root && !has_version)
+}
+
+fn should_discover_pyproject(path: &Path) -> bool {
+    let Ok(content) = fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(value) = toml::from_str::<toml::Value>(&content) else {
+        return true;
+    };
+    let is_uv_workspace = value
+        .get("tool")
+        .and_then(|t| t.get("uv"))
+        .and_then(|u| u.get("workspace"))
+        .is_some();
+    let has_version = value
+        .get("project")
+        .and_then(|p| p.get("version"))
+        .and_then(toml::Value::as_str)
+        .is_some()
+        || value
+            .get("tool")
+            .and_then(|t| t.get("poetry"))
+            .and_then(|p| p.get("version"))
+            .and_then(toml::Value::as_str)
+            .is_some();
+    !(is_uv_workspace && !has_version)
+}
+
 fn manifest_rank(m: &DiscoveredManifest) -> (u8, usize, u8, &str) {
     let root_rank = if m.is_root { 0 } else { 1 };
     let depth = m.path.matches('/').count();
     let type_rank = match (&m.kind, m.path.as_str()) {
         (DiscoveredKind::Json { .. }, "package.json") => 0,
         (DiscoveredKind::CargoPackage, "Cargo.toml") => 1,
+        (DiscoveredKind::GoModule, "go.mod") => 1,
         (DiscoveredKind::Pyproject, _) => 2,
         (DiscoveredKind::Gradle { .. }, _) => 3,
         (DiscoveredKind::CargoPackage, _) => 4,
+        (DiscoveredKind::GoModule, _) => 4,
         (DiscoveredKind::Json { .. }, p) if !p.ends_with("tauri.conf.json") => 5,
         (DiscoveredKind::Json { .. }, _) => 6,
     };
@@ -256,128 +315,4 @@ pub fn discover_project(root: &Path) -> io::Result<DiscoveryResult> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-
-    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-    fn tmp_id(prefix: &str) -> String {
-        let n = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        format!("{}-{}-{}", prefix, std::process::id(), n)
-    }
-
-    struct TestDir {
-        path: PathBuf,
-    }
-
-    impl TestDir {
-        fn new(name: &str) -> Self {
-            let path = std::env::temp_dir().join(tmp_id(name));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).unwrap();
-            Self { path }
-        }
-
-        fn write(&self, rel: &str, content: &str) {
-            let p = self.path.join(rel);
-            if let Some(parent) = p.parent() {
-                fs::create_dir_all(parent).unwrap();
-            }
-            fs::write(p, content).unwrap();
-        }
-    }
-
-    impl Drop for TestDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
-
-    #[test]
-    fn discovers_cargo_root_and_subcrates() {
-        let td = TestDir::new("disco-cargo");
-        td.write("Cargo.toml", "[package]\nname = \"root\"\nversion = \"0.1.0\"\n");
-        td.write(
-            "crates/sub/Cargo.toml",
-            "[package]\nname = \"sub\"\nversion = \"0.1.0\"\n",
-        );
-        td.write("target/debug/build/Cargo.toml", "[package]\nname = \"ignore\"\n");
-
-        let res = discover_project(&td.path).unwrap();
-        assert_eq!(res.manifests.len(), 2);
-        assert_eq!(res.manifests[0].path, "Cargo.toml");
-        assert!(res.manifests[0].is_root);
-        assert_eq!(res.manifests[0].kind, DiscoveredKind::CargoPackage);
-
-        assert_eq!(res.manifests[1].path, "crates/sub/Cargo.toml");
-        assert!(!res.manifests[1].is_root);
-
-        assert!(res.hints.has_rust);
-        assert!(!res.hints.has_node);
-    }
-
-    #[test]
-    fn discovers_polyglot_and_orders_root_first() {
-        let td = TestDir::new("disco-poly");
-        td.write("package.json", r#"{"name": "app", "version": "1.0.0"}"#);
-        td.write("Cargo.toml", "[package]\nname = \"core\"\nversion = \"1.0.0\"\n");
-        td.write("src-tauri/tauri.conf.json", r#"{"version": "1.0.0"}"#);
-        td.write("android/build.gradle.kts", "versionName \"1.0.0\"\nversionCode 1\n");
-
-        let res = discover_project(&td.path).unwrap();
-        assert_eq!(res.manifests.len(), 4);
-        assert_eq!(res.manifests[0].path, "package.json");
-        assert_eq!(res.manifests[1].path, "Cargo.toml");
-        assert_eq!(res.manifests[2].path, "android/build.gradle.kts");
-        assert_eq!(res.manifests[3].path, "src-tauri/tauri.conf.json");
-
-        assert!(res.hints.has_rust);
-        assert!(res.hints.has_node);
-    }
-
-    #[test]
-    fn skips_virtual_workspace_cargo_toml() {
-        let td = TestDir::new("disco-vws");
-        td.write("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
-        td.write(
-            "crates/child/Cargo.toml",
-            "[package]\nname = \"child\"\nversion = \"0.1.0\"\n",
-        );
-
-        let res = discover_project(&td.path).unwrap();
-        assert_eq!(res.manifests.len(), 1);
-        assert_eq!(res.manifests[0].path, "crates/child/Cargo.toml");
-        assert!(res.hints.has_rust);
-    }
-
-    #[test]
-    fn detects_python_and_uv_lock() {
-        let td = TestDir::new("disco-py");
-        td.write("pyproject.toml", "[project]\nversion = \"0.1.0\"\n");
-        td.write("uv.lock", "version = 1\n");
-
-        let res = discover_project(&td.path).unwrap();
-        assert_eq!(res.manifests.len(), 1);
-        assert_eq!(res.manifests[0].path, "pyproject.toml");
-        assert_eq!(res.manifests[0].kind, DiscoveredKind::Pyproject);
-        assert!(res.hints.has_python);
-        assert!(res.hints.has_uv_lock);
-    }
-
-    #[test]
-    fn ignores_specified_directories() {
-        let td = TestDir::new("disco-ignore");
-        td.write("node_modules/pkg/package.json", "{}");
-        td.write(".git/hooks/package.json", "{}");
-        td.write("venv/lib/pyproject.toml", "");
-        td.write(".venv/lib/pyproject.toml", "");
-        td.write("build/package.json", "{}");
-        td.write("dist/package.json", "{}");
-        td.write("vendor/bundle/Cargo.toml", "");
-        td.write(".cargo/config.toml", "");
-
-        let res = discover_project(&td.path).unwrap();
-        assert!(res.manifests.is_empty());
-    }
-}
+mod tests;

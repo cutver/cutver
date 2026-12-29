@@ -197,8 +197,7 @@ fn resolve_one_unit(
     request: ComputeRequest<'_>,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<IndependentTarget, Error> {
-    let (_editor, _content, current, _inherited) =
-        read_effective_manifest(unit.manifest, &config.root_dir, plugin_manager)?;
+    let (_editor, _content, current, _inherited) = read_effective_manifest(config, unit.manifest, plugin_manager)?;
     let prev_tag = if request.first_release {
         None
     } else {

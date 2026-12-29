@@ -95,8 +95,7 @@ fn check_member<'a>(
 ) -> Result<MemberRead<'a>, Error> {
     match config.manifest_versioning(m) {
         VersioningMode::Independent => {
-            let (editor, content, actual, _inherited) =
-                read_effective_manifest(m, &config.root_dir, Some(plugin_manager))?;
+            let (editor, content, actual, _inherited) = read_effective_manifest(config, m, Some(plugin_manager))?;
             Ok((None, Some((m, editor, content, actual))))
         }
         VersioningMode::Lockstep => {
@@ -104,8 +103,7 @@ fn check_member<'a>(
                 let drift = template_sink_drift(m, template_context, expected, Some(plugin_manager))?;
                 return Ok((drift, None));
             }
-            let (editor, content, actual, _inherited) =
-                read_effective_manifest(m, &config.root_dir, Some(plugin_manager))?;
+            let (editor, content, actual, _inherited) = read_effective_manifest(config, m, Some(plugin_manager))?;
             let drift = (actual != *expected).then(|| Drift {
                 path: m.path.to_string(),
                 expected: expected.to_string(),

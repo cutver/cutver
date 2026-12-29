@@ -25,6 +25,20 @@ pub fn find_string_value(content: &str, path: &str) -> Result<Range<usize>, Erro
     }
 }
 
+/// Finds a string value span using exact object key segments without splitting on `.`.
+pub fn find_string_value_by_keys(content: &str, keys: &[&str]) -> Result<Range<usize>, Error> {
+    let _: serde_json::Value = serde_json::from_str(content).map_err(|e| Error::Parse {
+        kind: "json",
+        detail: e.to_string(),
+    })?;
+    let segments: Vec<Segment<'_>> = keys.iter().copied().map(Segment::Key).collect();
+    let label = keys.join(".");
+    match value(&segments, &label, content.as_bytes(), 0)? {
+        Some(r) => Ok(r),
+        None => Err(Error::FieldNotFound(label)),
+    }
+}
+
 fn value(target: &[Segment], path: &str, bytes: &[u8], mut i: usize) -> Result<Option<Range<usize>>, Error> {
     i = skip_ws(bytes, i);
     if target.is_empty() {

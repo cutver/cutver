@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use semver::{Version, VersionReq};
+use semver::Version;
 
 use super::model::{DependencyKind, InternalDependency, LockfileEntry, WorkspaceGraph, WorkspacePackage};
+use super::req::requirement_matches;
 
 /// One internal dependency whose declared version requirement does not match its target package.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,10 +99,20 @@ impl WorkspaceDiagnostics {
 
 /// Evaluates constraint consistency, DAG cycles, and lockfile agreement purely in memory.
 pub fn evaluate(graph: WorkspaceGraph, lockfiles: &[(String, Vec<LockfileEntry>)]) -> WorkspaceDiagnostics {
+    let empty_owners = BTreeMap::new();
+    evaluate_scoped(graph, lockfiles, &empty_owners)
+}
+
+/// Evaluates workspace invariants while scoping each lockfile check to the packages that own it.
+pub fn evaluate_scoped(
+    graph: WorkspaceGraph,
+    lockfiles: &[(String, Vec<LockfileEntry>)],
+    lockfile_owners: &BTreeMap<String, BTreeSet<String>>,
+) -> WorkspaceDiagnostics {
     let packages: BTreeMap<&str, &WorkspacePackage> = graph.packages.iter().map(|p| (p.id.as_str(), p)).collect();
     let (constraint_mismatches, constraint_warnings) = check_constraints(&graph.edges, &packages);
     let (blocking_cycles, dev_cycles) = find_cycles(&graph.edges, &packages);
-    let lockfile_mismatches = check_lockfiles(&graph.packages, lockfiles);
+    let lockfile_mismatches = check_lockfiles(&graph.packages, lockfiles, lockfile_owners);
 
     WorkspaceDiagnostics {
         graph,
@@ -127,10 +138,9 @@ fn check_constraints(
         let Some(target) = packages.get(edge.to.as_str()) else {
             continue;
         };
-        let parsed = VersionReq::parse(requirement);
-        let (invalid_requirement, matches) = match parsed {
-            Ok(req) => (false, req.matches(&target.version)),
-            Err(_) => (true, false),
+        let (invalid_requirement, matches) = match requirement_matches(requirement, &target.version) {
+            Ok(matched) => (false, matched),
+            Err(()) => (true, false),
         };
         if matches {
             continue;
@@ -259,10 +269,21 @@ fn cycle_has_dev_edge(cycle: &[String], edges: &[InternalDependency]) -> bool {
     false
 }
 
-fn check_lockfiles(packages: &[WorkspacePackage], lockfiles: &[(String, Vec<LockfileEntry>)]) -> Vec<LockfileMismatch> {
+fn check_lockfiles(
+    packages: &[WorkspacePackage],
+    lockfiles: &[(String, Vec<LockfileEntry>)],
+    lockfile_owners: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<LockfileMismatch> {
     let mut mismatches = Vec::new();
     for (lockfile, entries) in lockfiles {
+        let owners = lockfile_owners.get(lockfile);
         for pkg in packages {
+            if let Some(owner_set) = owners
+                && !owner_set.is_empty()
+                && !owner_set.contains(&pkg.id)
+            {
+                continue;
+            }
             let local_versions: Vec<&str> = entries
                 .iter()
                 .filter(|entry| entry.local && entry.package == pkg.id)

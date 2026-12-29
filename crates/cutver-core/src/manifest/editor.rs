@@ -22,6 +22,11 @@ pub trait ManifestEditor: std::fmt::Debug + Send + Sync {
         Ok(false)
     }
 
+    /// True when this manifest derives its version from Git tags rather than storing a literal.
+    fn uses_git_tag_version(&self) -> bool {
+        false
+    }
+
     /// Opt-in ADR-0017 port: reads the manifest's declared package id and dependencies.
     fn read_dependencies(&self, _content: &str) -> Result<Option<DeclaredDependencies>, Error> {
         Ok(None)

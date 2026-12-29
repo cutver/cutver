@@ -34,7 +34,7 @@ Declares one target file to update. Multiple `[[manifest]]` blocks can be specif
 | `path` | `string` | Unless `glob` | Path to one manifest file relative to `cutver.toml`. Mutually exclusive with `glob`. |
 | `glob` | `string` | Unless `path` | Workspace-relative glob (`**`, `*`, `?`) expanding deterministically. Explicit `path` entries override matching globs. Cannot set `primary`, `package`, or `kind = "template"`. |
 | `package` | `string` | No | Optional package identity used to group changelog sections. Must be unique across manifests and may not contain whitespace or path separators. |
-| `kind` | `string` | Yes | Parser kind: `"cargo-package"`, `"json"`, `"pyproject"`, `"gradle"`, `"regex"`, `"plugin"`, or `"template"`. |
+| `kind` | `string` | Yes | Parser kind: `"cargo-package"`, `"go-module"`, `"json"`, `"pyproject"`, `"gradle"`, `"regex"`, `"plugin"`, or `"template"`. |
 | `primary` | `bool` | No | When `true`, designates this manifest as primary source of truth. |
 | `versioning` | `string` | No | Overrides `[workspace] versioning` (`"lockstep"` or `"independent"`). Disallowed as `"independent"` on the primary source or template sinks. |
 | `changelog` | `string` | No | Optional per-package changelog path used when releasing this package independently (`--package <NAME>`). |

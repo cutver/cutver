@@ -6,7 +6,6 @@ use std::sync::Arc;
 use semver::Version;
 
 use crate::bump::Error;
-use crate::bump::exec::manifest::read_effective_manifest;
 use crate::config::{Config, Manifest, ManifestKind, ReleaseUnits};
 use crate::git;
 use crate::plugin::PluginManager;
@@ -153,13 +152,18 @@ pub(crate) fn package_commit_message(template: &str, tag: &str) -> Option<String
 
 fn resolve_manifest_package_name(
     manifest: &Manifest,
-    root_dir: &Path,
+    _root_dir: &Path,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<Option<String>, Error> {
     if let Some(package) = &manifest.package {
         return Ok(Some(package.as_str().to_string()));
     }
-    let (editor, content, _version, _inherited) = read_effective_manifest(manifest, root_dir, plugin_manager)?;
+    let content = crate::bump::exec::command::read(&manifest.path)?;
+    let editor =
+        crate::manifest::editor_for_with_manager(manifest, plugin_manager).map_err(|source| Error::Manifest {
+            path: manifest.path.to_string(),
+            source,
+        })?;
     let declared = editor.read_dependencies(&content).map_err(|source| Error::Manifest {
         path: manifest.path.to_string(),
         source,

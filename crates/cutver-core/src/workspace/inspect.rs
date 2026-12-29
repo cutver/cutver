@@ -36,8 +36,7 @@ pub fn inspect_workspace(
         if matches!(manifest.kind, crate::config::ManifestKind::Template { .. }) {
             continue;
         }
-        let (editor, content, version, _inherited) =
-            read_effective_manifest(manifest, &config.root_dir, plugin_manager)?;
+        let (editor, content, version, _inherited) = read_effective_manifest(config, manifest, plugin_manager)?;
         opened.push((manifest, editor, content, version));
     }
     let loaded: Vec<LoadedManifest<'_>> = opened

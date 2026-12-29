@@ -22,6 +22,7 @@ const IGNORED_DIR_NAMES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiscoveredKind {
     CargoPackage,
+    GoModule,
     Json {
         field: String,
     },
@@ -42,6 +43,7 @@ pub struct DiscoveredManifest {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EcosystemHints {
     pub has_rust: bool,
+    pub has_go: bool,
     pub has_node: bool,
     pub has_python: bool,
     pub has_uv_lock: bool,
@@ -50,6 +52,7 @@ pub struct EcosystemHints {
 impl EcosystemHints {
     fn merge(&mut self, other: &EcosystemHints) {
         self.has_rust |= other.has_rust;
+        self.has_go |= other.has_go;
         self.has_node |= other.has_node;
         self.has_python |= other.has_python;
         self.has_uv_lock |= other.has_uv_lock;
@@ -117,6 +120,7 @@ fn scan_dir(
 
         match name.as_ref() {
             "Cargo.lock" => hints.has_rust = true,
+            "go.sum" => hints.has_go = true,
             "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "bun.lock" | "bun.lockb" => hints.has_node = true,
             "uv.lock" => {
                 hints.has_python = true;
@@ -143,6 +147,14 @@ fn scan_dir(
                         kind: DiscoveredKind::CargoPackage,
                     });
                 }
+            }
+            "go.mod" => {
+                hints.has_go = true;
+                manifests.push(DiscoveredManifest {
+                    path: rel_str,
+                    is_root,
+                    kind: DiscoveredKind::GoModule,
+                });
             }
             "package.json" => {
                 hints.has_node = true;
@@ -277,9 +289,11 @@ fn manifest_rank(m: &DiscoveredManifest) -> (u8, usize, u8, &str) {
     let type_rank = match (&m.kind, m.path.as_str()) {
         (DiscoveredKind::Json { .. }, "package.json") => 0,
         (DiscoveredKind::CargoPackage, "Cargo.toml") => 1,
+        (DiscoveredKind::GoModule, "go.mod") => 1,
         (DiscoveredKind::Pyproject, _) => 2,
         (DiscoveredKind::Gradle { .. }, _) => 3,
         (DiscoveredKind::CargoPackage, _) => 4,
+        (DiscoveredKind::GoModule, _) => 4,
         (DiscoveredKind::Json { .. }, p) if !p.ends_with("tauri.conf.json") => 5,
         (DiscoveredKind::Json { .. }, _) => 6,
     };

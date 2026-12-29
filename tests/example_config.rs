@@ -63,6 +63,7 @@ fn scratch_project() -> (tempfile::TempDir, config::Config) {
 fn kind_of(manifest: &config::Manifest) -> &'static str {
     match &manifest.kind {
         config::ManifestKind::CargoPackage => "cargo-package",
+        config::ManifestKind::GoModule => "go-module",
         config::ManifestKind::Json { .. } => "json",
         config::ManifestKind::Pyproject { .. } => "pyproject",
         config::ManifestKind::Gradle { .. } => "gradle",

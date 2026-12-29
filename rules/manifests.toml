@@ -23,6 +23,16 @@ covers = ["manifest-kind:cargo-package"]
 evidence = "tests/e2e_rule_manifests.rs::a_cargo_package_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
+id = "manifest.kind.go-module"
+layer = "A0"
+kind = "transition"
+level = "enforced"
+statement = "The go-module manifest kind derives its version from git tags and cascades require lines in dependent go.mod files."
+surface = "[[manifest]] kind = go-module"
+covers = ["manifest-kind:go-module"]
+evidence = "tests/e2e_workspace_go.rs::go_independent_bump_cascades_require_preserves_comments_and_publishes_deferred_tag"
+
+[[rule]]
 id = "manifest.kind.gradle"
 layer = "A0"
 kind = "transition"

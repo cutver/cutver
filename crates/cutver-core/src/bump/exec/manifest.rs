@@ -52,10 +52,14 @@ pub(crate) fn current_source_with_content<'a>(
         path: entry.path.to_string(),
         source: e,
     })?;
-    let version = editor.read_version(&content).map_err(|e| Error::CurrentSource {
-        path: entry.path.to_string(),
-        source: e,
-    })?;
+    let version = if editor.uses_git_tag_version() {
+        resolve_git_tag_version(config, entry, editor.as_ref(), &content)?
+    } else {
+        editor.read_version(&content).map_err(|e| Error::CurrentSource {
+            path: entry.path.to_string(),
+            source: e,
+        })?
+    };
     let source_entry = SourceEntry {
         manifest: entry,
         path: entry.path.to_string(),
@@ -66,8 +70,8 @@ pub(crate) fn current_source_with_content<'a>(
 /// Reads a manifest's effective version, resolving Cargo `version.workspace = true`
 /// from the nearest enclosing `Cargo.toml` inside `root_dir`.
 pub(crate) fn read_effective_manifest(
+    config: &Config,
     m: &crate::config::Manifest,
-    root_dir: &Path,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<(Box<dyn manifest::ManifestEditor>, String, Version, bool), Error> {
     let content = read(&m.path)?;
@@ -75,6 +79,10 @@ pub(crate) fn read_effective_manifest(
         path: m.path.to_string(),
         source: e,
     })?;
+    if editor.uses_git_tag_version() {
+        let version = resolve_git_tag_version(config, m, editor.as_ref(), &content)?;
+        return Ok((editor, content, version, false));
+    }
     let inherited = editor
         .inherits_workspace_version(&content)
         .map_err(|e| Error::Manifest {
@@ -82,7 +90,7 @@ pub(crate) fn read_effective_manifest(
             source: e,
         })?;
     let version = if inherited {
-        resolve_inherited_version(m.path.as_str(), root_dir)?
+        resolve_inherited_version(m.path.as_str(), &config.root_dir)?
     } else {
         editor.read_version(&content).map_err(|e| Error::Manifest {
             path: m.path.to_string(),
@@ -90,6 +98,45 @@ pub(crate) fn read_effective_manifest(
         })?
     };
     Ok((editor, content, version, inherited))
+}
+
+fn resolve_git_tag_version(
+    config: &Config,
+    m: &crate::config::Manifest,
+    editor: &dyn manifest::ManifestEditor,
+    content: &str,
+) -> Result<Version, Error> {
+    let prefix = if config.workspace.release_units == crate::config::ReleaseUnits::Independent {
+        let name = match &m.package {
+            Some(pkg) => Some(pkg.as_str().to_string()),
+            None => editor
+                .read_dependencies(content)
+                .map_err(|source| Error::Manifest {
+                    path: m.path.to_string(),
+                    source,
+                })?
+                .and_then(|d| d.package_id),
+        };
+        match name {
+            Some(pkg) => crate::bump::exec::package::tag_prefix_for(
+                &pkg,
+                &config.git.tag_prefix,
+                config.workspace.tag_template.as_deref(),
+            ),
+            None => config.git.tag_prefix.clone(),
+        }
+    } else {
+        config.git.tag_prefix.clone()
+    };
+    let latest = crate::git::latest_tag(&config.root_dir, Some(&prefix))?;
+    let Some(tag) = latest else {
+        return Ok(Version::new(0, 0, 0));
+    };
+    let stripped = tag.strip_prefix(&prefix).unwrap_or(tag.as_str());
+    Version::parse(stripped).map_err(|e| Error::Manifest {
+        path: m.path.to_string(),
+        source: manifest::Error::InvalidVersion(tag, e),
+    })
 }
 
 fn resolve_inherited_version(manifest_path: &str, root_dir: &Path) -> Result<Version, Error> {
@@ -170,7 +217,7 @@ fn compute_one<'a>(
     let versioning = config.manifest_versioning(m);
     match versioning {
         VersioningMode::Independent => {
-            let (editor, content, version, _inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+            let (editor, content, version, _inherited) = read_effective_manifest(config, m, plugin_manager)?;
             Ok(ComputeItem::Loaded(LoadedComputeEntry {
                 manifest: m,
                 editor,
@@ -184,7 +231,7 @@ fn compute_one<'a>(
             if matches!(m.kind, crate::config::ManifestKind::Template { .. }) {
                 return compute_template_sink(m, next, context, plugin_manager).map(ComputeItem::Template);
             }
-            let (editor, content, old, inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+            let (editor, content, old, inherited) = read_effective_manifest(config, m, plugin_manager)?;
             if inherited {
                 return Ok(ComputeItem::Loaded(LoadedComputeEntry {
                     manifest: m,

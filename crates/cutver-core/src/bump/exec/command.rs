@@ -48,6 +48,7 @@ pub const KNOWN_LOCKFILES: &[&str] = &[
     "composer.lock",
     "uv.lock",
     "pdm.lock",
+    "go.sum",
 ];
 
 pub fn is_known_lockfile(path: impl AsRef<Path>) -> bool {

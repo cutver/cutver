@@ -42,7 +42,7 @@ pub(crate) fn compute_for_package(
         if matches!(m.kind, ManifestKind::Template { .. }) {
             continue;
         }
-        let (editor, content, version, _inherited) = read_effective_manifest(m, &config.root_dir, plugin_manager)?;
+        let (editor, content, version, _inherited) = read_effective_manifest(config, m, plugin_manager)?;
         let change = if m.path == target_manifest.path {
             let new = editor.write_version(&content, next).map_err(|source| Error::Manifest {
                 path: m.path.to_string(),

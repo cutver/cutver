@@ -180,6 +180,7 @@ pub enum ManifestKind {
         field: String,
     },
     CargoPackage,
+    GoModule,
     Gradle {
         version_name_field: String,
         version_code_field: String,
@@ -225,7 +226,6 @@ pub struct PreflightCommand {
 
 /// Ordered `[preflight]` steps as declared in `cutver.toml`.
 pub type PreflightSteps = Vec<(String, PreflightCommand)>;
-
 /// Global `[preflight] default_timeout`.
 pub type PreflightDefault = Option<u64>;
 

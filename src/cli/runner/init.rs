@@ -220,6 +220,7 @@ struct ManifestJson<'a> {
 fn config_kind(kind: &DiscoveredKind) -> &'static str {
     match kind {
         DiscoveredKind::CargoPackage => "cargo-package",
+        DiscoveredKind::GoModule => "go-module",
         DiscoveredKind::Json { .. } => "json",
         DiscoveredKind::Gradle { .. } => "gradle",
         DiscoveredKind::Pyproject => "pyproject",

@@ -231,6 +231,7 @@ fn the_derivations_only_see_the_published_atoms() {
     let expected: BTreeSet<String> = [
         "json",
         "cargo-package",
+        "go-module",
         "gradle",
         "regex",
         "pyproject",

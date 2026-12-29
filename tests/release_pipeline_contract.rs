@@ -2610,6 +2610,13 @@ fn build_plugins_packages_and_smokes_cutver_mcp_beside_cutver() {
         smoke.contains("cutver-mcp") && smoke.contains("\"method\":\"initialize\""),
         "run-plugins.sh must verify the sibling `cutver-mcp` binary answers `initialize`"
     );
+    assert!(
+        smoke.contains("\"protocolVersion\"")
+            && smoke.contains("Cutver MCP server driving cutver ")
+            && !smoke.contains("\"params\":{}")
+            && !smoke.contains("\"cutverVersion\""),
+        "run-plugins.sh must send a valid rmcp `initialize` handshake and assert `serverInfo.description`"
+    );
 }
 
 #[test]

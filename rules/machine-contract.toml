@@ -201,3 +201,13 @@ statement = "A --report write that fails reports error.code report after the res
 surface = "cutver release bump --report"
 covers = ["failure-code:report"]
 evidence = "tests/e2e_rule_machine_contract.rs::a_report_write_failure_names_its_code_and_leaves_the_release_alone"
+
+[[rule]]
+id = "contract.failure-code.notes-sync"
+layer = "A0"
+kind = "rejection"
+level = "enforced"
+statement = "A refused notes-sync fails closed with error.code notes_sync without modifying tags or attestations."
+surface = "cutver release notes-sync"
+covers = ["failure-code:notes_sync"]
+evidence = "tests/e2e_notes_sync.rs::notes_sync_validates_dispatches_forge_and_preserves_tag_and_attestations"

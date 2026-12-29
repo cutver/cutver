@@ -19,6 +19,9 @@ author in any language can build the decoder from this page instead of from the 
 | `lifecycle.v1` | `on_pre_bump` | `PreBumpPayload` | `PreBumpResponse` |
 | `lifecycle.v1` | `on_post_bump` | `PostBumpPayload` | any JSON value, discarded |
 | `lifecycle.v1` | `on_post_release` | `PostReleasePayload` | any JSON value, discarded |
+| `forge.v1` | `upsert_release` | `ForgeUpsertReleaseRequest` | `ForgeUpsertReleaseResponse` |
+| `forge.v1` | `sync_notes` | `ForgeSyncNotesRequest` | `ForgeSyncNotesResponse` |
+| `forge.v1` | `upload_asset` | `ForgeUploadAssetRequest` | `ForgeUploadAssetResponse` |
 
 The capability and the operation travel together in the envelope and are coupled by the host
 (`crates/cutver-core/src/plugin/types.rs:90-123`); the payload and answer types are declared in `cutver-pdk`, one module per
@@ -165,6 +168,16 @@ because the entry does not exist and inventing one is the failure mode the field
 The two `on_post_*` answers are decoded as `serde_json::Value` and bound to nothing
 (`crates/cutver-core/src/plugin/manager/core.rs:207-217`): any JSON value is accepted, including `null`, and none of it reaches
 the release. The `protocol` key is still checked in those answers like in any other.
+
+## `forge.v1`
+
+Three idempotent release-host operations (`crates/cutver-pdk/src/forge.rs`, ADR-0014).
+
+| Operation | Request fields | Response fields |
+| :--- | :--- | :--- |
+| `upsert_release` | `root_dir`, `version`, `tag_name`, `commit_sha`, `title?`, `notes?`, `draft?`, `prerelease`, `dry_run` | `release_id?`, `release_url?`, `created`, `changed`, `dry_run` |
+| `sync_notes` | `root_dir`, `version`, `tag_name`, `commit_sha`, `notes`, `dry_run`, `source?` | `release_id?`, `release_url?`, `changed`, `dry_run` |
+| `upload_asset` | `root_dir`, `tag_name`, `path`, `name`, `sha256`, `mode`, `dry_run` | `asset_id?`, `asset_url?`, `uploaded`, `skipped`, `dry_run` |
 
 ## What this page does not cover
 

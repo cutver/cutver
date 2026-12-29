@@ -194,6 +194,21 @@ pub enum PluginError {
     AmbiguousVersioningPlugin { matches: Vec<PluginName> },
 
     #[error(
+        "no registered plugin declares capability 'forge.v1'.\n  \
+        Where: forge plugin resolution\n  \
+        Fix: configure a plugin declaring 'capabilities = [\"forge.v1\"]' under [plugins.<name>] in cutver.toml, or pass '--plugin <name>'."
+    )]
+    NoForgePlugin,
+
+    #[error(
+        "multiple plugins declare capability 'forge.v1': {}.\n  \
+        Where: forge plugin resolution\n  \
+        Fix: pass '--plugin <name>' to select one forge plugin explicitly.",
+        matches.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", ")
+    )]
+    AmbiguousForgePlugin { matches: Vec<PluginName> },
+
+    #[error(
         "could not resolve the Cutver plugin cache directory: neither '{variable}' nor '{fallback}' (or 'USERPROFILE' on Windows) is set.\n  \
         Where: resolving the plugin cache root before loading a WASM plugin artifact\n  \
         Fix: set '{variable}' to the directory that should hold installed plugins (for example, {variable}=~/.cache/cutver/plugins), or set '{fallback}' to the user's home directory."
@@ -245,7 +260,7 @@ pub enum PluginError {
     #[error(
         "registry entry for plugin '{name}' declares unknown capability '{capability}'.\n  \
         Where: validating the 'capabilities' field of the registry index entry for '{name}'\n  \
-        Fix: use one of the Cutver capabilities: manifest.v1, lifecycle.v1, changelog.v1, versioning.v1."
+        Fix: use one of the Cutver capabilities: manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1."
     )]
     RegistryUnknownCapability { name: String, capability: String },
 

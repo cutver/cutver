@@ -1,6 +1,6 @@
 # ADR-0014: Add `forge.v1` capability for typed forge release and notes-sync operations
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-24
 **Owner**: repository maintainer
 **Depends on**: [Pillar VII.1](../../CONTRACT.md) (ADR-ratified capability contracts)

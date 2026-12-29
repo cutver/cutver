@@ -239,6 +239,7 @@ impl ReleasePlan {
             deferred: false,
             rationale: self.rationale.clone(),
             root_dir: Some(self.root_dir.clone()),
+            notes: None,
         }
     }
 }

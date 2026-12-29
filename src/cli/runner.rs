@@ -7,6 +7,7 @@ pub mod external;
 pub mod gate;
 pub mod init;
 pub mod loading;
+pub mod notes_sync;
 pub mod open;
 pub mod plan;
 pub mod plugin;

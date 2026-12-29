@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::args::{optional_bool, optional_enum, optional_str, optional_str_array, require_str, root_prop};
 use crate::runner::{ContractError, CutverRunner, RunOutcome, outcome_to_tool_result};
 
-/// Returns the `tools/list` payload advertising the 9 read-only tools and 11 mutating tools.
+/// Returns the `tools/list` payload advertising the 9 read-only tools and 12 mutating tools.
 pub fn tools_list_result() -> Value {
     let mut tools = vec![
         tool_def(

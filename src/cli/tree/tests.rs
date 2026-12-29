@@ -34,6 +34,7 @@ fn dummy_summary() -> Summary {
         deferred: false,
         rationale: None,
         root_dir: None,
+        notes: None,
     }
 }
 

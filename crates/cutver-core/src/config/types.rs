@@ -4,14 +4,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-use super::artifact::Artifact;
-use super::gates::Gates;
-use super::git::Git;
-use super::hooks::Hooks;
-use super::needs::Needs;
 pub use super::path::{ManifestPath, PackageName};
-use super::publish::Publish;
-use super::release_notes::ReleaseNotes;
+use super::{
+    artifact::Artifact, gates::Gates, git::Git, hooks::Hooks, needs::Needs, publish::Publish,
+    release_notes::ReleaseNotes,
+};
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -92,6 +89,8 @@ pub enum ConfigError {
         "invalid `[gates] dir = \"{dir}\"` in cutver.toml: {reason}\n  Fix: declare a workspace-relative directory that stays inside the workspace, such as the default `.cutver/attestations`. A directory that names the workspace root or walks upwards would exempt the whole tree from the clean-tree guard."
     )]
     GatesDirInvalid { dir: String, reason: String },
+    #[error("{0}")]
+    ReleaseNotes(#[from] super::release_notes::ReleaseNotesConfigError),
 }
 
 impl ConfigError {
@@ -116,11 +115,10 @@ pub struct Config {
     pub workspace: super::workspace::Workspace,
     #[serde(default)]
     pub manifest: Vec<Manifest>,
-    /// Declared release assets, verified by `publish` before its first irreversible step (#326 S1).
+    /// Declared release assets verified by `publish` before its first irreversible step (#326 S1).
     #[serde(default)]
     pub artifact: Vec<Artifact>,
-    /// The attestation channel: where gate attestations live and which gates a release requires
-    /// (#326 S8, S11).
+    /// The attestation channel: where gate attestations live and required release gates (#326 S8, S11).
     #[serde(default)]
     pub gates: Gates,
     /// Optional per-phase needs reported by `doctor` and `plan` (#326 gap 8).

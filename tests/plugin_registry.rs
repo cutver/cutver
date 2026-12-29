@@ -224,6 +224,7 @@ fn capability_strings_map_to_the_existing_enum() {
         ("lifecycle.v1", Capability::LifecycleV1),
         ("changelog.v1", Capability::ChangelogV1),
         ("versioning.v1", Capability::VersioningV1),
+        ("forge.v1", Capability::ForgeV1),
     ];
 
     for (text, expected) in cases {

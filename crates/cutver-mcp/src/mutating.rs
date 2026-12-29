@@ -2,6 +2,7 @@
 //! (`#324` T5, S2, S4, S4a).
 
 pub mod defs;
+mod notes_sync;
 mod plugins;
 mod promote;
 
@@ -22,6 +23,7 @@ pub fn is_mutating_tool(name: &str) -> bool {
         "release_bump"
             | "release_promote"
             | "release_publish"
+            | "release_notes_sync"
             | "config_init"
             | "gate_attest"
             | "gate_add"
@@ -66,6 +68,7 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
             "dry_run",
             "package",
         ],
+        "release_notes_sync" => &["root", "tag", "notes_file", "plugin", "dry_run"],
         "config_init" => &["root", "update", "force", "no_template", "dry_run"],
         "gate_attest" => &["root", "gate", "commit", "conclusion", "run"],
         "gate_add" | "gate_remove" => &["root", "name", "dry_run"],
@@ -108,6 +111,7 @@ pub fn build_plan(
         "release_bump" => plan_release_bump(runner, &root, args),
         "release_promote" => promote::plan_release_promote(runner, &root, args),
         "release_publish" => plan_release_publish(runner, &root, args),
+        "release_notes_sync" => notes_sync::plan_release_notes_sync(runner, &root, args),
         "config_init" => plan_config_init(runner, &root, args),
         "gate_attest" => plan_gate_attest(&root, args),
         "gate_add" => plan_gate_toggle(runner, &root, args, "add"),

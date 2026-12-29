@@ -201,6 +201,28 @@ pub fn run(args: Cli) -> i32 {
                     json,
                 )
             }
+            ReleaseCommands::NotesSync {
+                tag,
+                notes_file,
+                plugin,
+                dry_run,
+                json,
+            } => {
+                let config = match load_config(&warnings, root, args.global.config) {
+                    Ok(c) => c,
+                    Err(code) => return code,
+                };
+                super::notes_sync::run_notes_sync(
+                    &config,
+                    &crate::bump::NotesSyncRequest {
+                        tag,
+                        notes_file,
+                        plugin,
+                        dry_run,
+                    },
+                    json,
+                )
+            }
         },
         Commands::Config { command } => match command {
             ConfigCommands::Init {

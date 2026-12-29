@@ -125,4 +125,22 @@ pub enum ReleaseCommands {
         #[arg(long, value_name = "NAME")]
         package: Option<String>,
     },
+    /// Synchronize published release notes for an existing tag through a `forge.v1` plugin without rewriting Git history, tags, or attestations
+    NotesSync {
+        /// Existing release tag whose published notes should be synchronized
+        #[arg(long, value_name = "TAG")]
+        tag: String,
+        /// Optional path to the release notes file (defaults to `[release_notes] path_for(tag)` when declared; pass `-` to read from stdin)
+        #[arg(long, value_name = "PATH")]
+        notes_file: Option<PathBuf>,
+        /// Target `forge.v1` plugin name when more than one plugin declares `forge.v1`
+        #[arg(long, value_name = "NAME")]
+        plugin: Option<String>,
+        /// Validate notes and preview the plugin dispatch without mutating the remote release
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the sync result as one JSON object on stdout instead of human text
+        #[arg(long)]
+        json: bool,
+    },
 }

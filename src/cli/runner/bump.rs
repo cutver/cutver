@@ -133,6 +133,8 @@ struct SummaryJson<'a> {
     /// — because in `plan --json` `changelog` is an object and `notes` is the entry (S4b).
     changelog_path: Option<String>,
     commit_message: &'a str,
+    /// Rendered release notes or declared `[release_notes]` body for this release (#499).
+    notes: Option<&'a str>,
 }
 
 /// One manifest the run rewrote, named as `plan --json`'s `manifests[]` names it: `from` is the
@@ -194,6 +196,7 @@ pub fn render_summary_json(summary: &Summary) -> Result<String, ReportError> {
         manifests,
         changelog_path,
         commit_message: &summary.commit_message,
+        notes: summary.notes.as_deref(),
     };
     serde_json::to_string(&crate::contract::Versioned::new(&fields)).map_err(|source| ReportError::Serialize { source })
 }

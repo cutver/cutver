@@ -226,14 +226,17 @@ fn run_staged(
     let plugin_manager = plan
         .plugin_manager()
         .expect("a release run loads its plugin manager before the guards run");
-    // The entry the host just rendered, not a second derivation: a plugin publishes exactly what
-    // the changelog says, heading included. `None` when the project declares no changelog.
+    // Prefer the declared `[release_notes]` file so `bump`, `publish`, and plugins read one source
+    // of truth (ADR-0014); otherwise carry the entry the host just rendered from `CHANGELOG.md`.
     let tag_prefix = git::TagPrefix::new(&plan.tag_prefix);
-    let release_notes = changelog_plan
-        .update
-        .as_ref()
-        .and_then(|update| update.updated.as_deref())
-        .and_then(|rendered| changelog::extract_latest_with_prefix(rendered, true, &tag_prefix));
+    let release_notes = match notes::read_declared_notes(config, &plan.tag)? {
+        Some(declared) => Some(declared),
+        None => changelog_plan
+            .update
+            .as_ref()
+            .and_then(|update| update.updated.as_deref())
+            .and_then(|rendered| changelog::extract_latest_with_prefix(rendered, true, &tag_prefix)),
+    };
     let mut transaction = MutationTransaction::new(repo);
     // Every fallible step from here to `transaction.commit()` routes its error through
     // `transaction.abort`, which rolls back now and folds any rollback failure into the returned
@@ -346,5 +349,6 @@ fn run_staged(
         deferred: published.deferred,
         rationale: plan.rationale,
         root_dir: Some(config.root_dir.clone()),
+        notes: release_notes,
     })
 }

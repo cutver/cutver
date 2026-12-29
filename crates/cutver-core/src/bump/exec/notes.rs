@@ -137,6 +137,54 @@ pub(crate) fn check_pending(config: &Config, tag: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Reads the non-blank declared `[release_notes]` file for `tag`, or `Ok(None)` when undeclared or absent.
+pub(crate) fn read_declared_notes(config: &Config, tag: &str) -> Result<Option<String>, Error> {
+    if !config.release_notes.declared {
+        return Ok(None);
+    }
+    let path = config.root_dir.join(config.release_notes.path_for(tag));
+    Ok(read_notes(&path))
+}
+
+/// Validates a tag's notes text against breaking commits in its range when `[release_notes]` is declared.
+pub(crate) fn validate_tag_notes(config: &Config, tag: &str, notes: &str, source_label: &str) -> Result<(), Error> {
+    if !config.release_notes.declared {
+        return Ok(());
+    }
+    if notes.trim().is_empty() {
+        return Err(Error::NotesGate(format!(
+            "the release notes for '{tag}' are blank at '{source_label}'\n  Where: `cutver release notes-sync`, before dispatching any `forge.v1` plugin\n  Fix: write non-empty release notes and re-run. Nothing was synced."
+        )));
+    }
+    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
+    let floor = floor_version(config, &prefix);
+    let Some(version) = tag_version(tag, &prefix) else {
+        return Ok(());
+    };
+    if floor.as_ref().is_some_and(|floor| &version < floor) {
+        return Ok(());
+    }
+    let existing = tags_by_version(config, &prefix)?;
+    let previous = existing
+        .iter()
+        .rev()
+        .find(|(existing, _)| existing < &version)
+        .map(|(_, name)| name.as_str());
+    let unnamed = unnamed_breaking(config, tag, previous, tag, notes)?;
+    if !unnamed.is_empty() {
+        let hashes = unnamed
+            .iter()
+            .map(|entry| entry.short_hash.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(Error::NotesGate(format!(
+            "the release notes for '{tag}' do not name {} breaking commit(s) of its range: {hashes}\n  Where: `cutver release notes-sync`, before dispatching any `forge.v1` plugin\n  Fix: name each one in '{source_label}' by its pull request (`#<number>`) or 7-character short hash and re-run. Nothing was synced.",
+            unnamed.len()
+        )));
+    }
+    Ok(())
+}
+
 /// The existing tags a notes rule can apply to, oldest first.
 fn tags_by_version(config: &Config, prefix: &git::TagPrefix) -> Result<Vec<(Version, String)>, Error> {
     let mut in_scope: Vec<(Version, String)> = Vec::new();

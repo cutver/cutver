@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 ///
 /// Every `bump` result carries them: what the run read, what it computed, what it wrote, what it
 /// tagged, what it published and why it chose the level it chose.
-const SUMMARY_KEYS: [&str; 21] = [
+const SUMMARY_KEYS: [&str; 22] = [
     "source",
     "current",
     "next",
@@ -57,6 +57,7 @@ const SUMMARY_KEYS: [&str; 21] = [
     "deferred",
     "rationale",
     "root_dir",
+    "notes",
 ];
 
 /// The keys `PublishSummary` reports, in declaration order.
@@ -136,6 +137,7 @@ fn release_summary() -> Summary {
         }),
         // A UTF-8 path, so the serialized value is the same string on every host.
         root_dir: Some(PathBuf::from("/repo")),
+        notes: Some("## 1.3.0\n\n- Added notes field.".to_string()),
     }
 }
 
@@ -178,6 +180,7 @@ fn a_bump_result_serializes_with_every_field_a_consumer_reads() {
     assert_eq!(parsed["publish_push"], true);
     assert_eq!(parsed["deferred"], false);
     assert_eq!(parsed["root_dir"], "/repo");
+    assert_eq!(parsed["notes"], "## 1.3.0\n\n- Added notes field.");
     // The deduced level travels with the counts it was deduced from, so a consumer can explain the
     // number it reads instead of trusting it.
     assert_eq!(parsed["rationale"]["level"], "minor");

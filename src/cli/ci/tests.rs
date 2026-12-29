@@ -231,6 +231,7 @@ fn released(next: semver::Version) -> Summary {
         deferred: false,
         rationale: None,
         root_dir: None,
+        notes: None,
     }
 }
 

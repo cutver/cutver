@@ -5,7 +5,9 @@
 //! `crate::plugin::dto::*` caller resolving against the same path.
 pub use cutver_pdk::PROTOCOL_VERSION;
 pub use cutver_pdk::{
-    ChangelogRenderRequest, ChangelogRenderResponse, ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry,
+    ChangelogRenderRequest, ChangelogRenderResponse, ForgeAssetConflictMode, ForgeSyncNotesRequest,
+    ForgeSyncNotesResponse, ForgeUploadAssetRequest, ForgeUploadAssetResponse, ForgeUpsertReleaseRequest,
+    ForgeUpsertReleaseResponse, ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry,
     ManifestReadDependenciesRequest, ManifestReadDependenciesResponse, ManifestReadLockfileRequest,
     ManifestReadLockfileResponse, ManifestReadRequest, ManifestReadResponse, ManifestWriteDependencyRequest,
     ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse, PluginCommitEntry, PluginContributor,

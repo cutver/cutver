@@ -120,12 +120,22 @@ fn run_step(root: &Path, step: &Step) -> Result<(), Error> {
 /// no output to capture. The process plugin driver calls `crate::proc::run_capture` instead, because
 /// it spawns a program rather than a line for the shell to interpret.
 pub(crate) fn run_supervised(command: &str, dir: &Path, timeout: Option<Duration>) -> Result<Ended, SupervisionError> {
+    let empty = std::collections::BTreeMap::new();
+    run_supervised_with_env(command, dir, timeout, &empty)
+}
+
+/// Runs `command` through the platform shell in `dir` with extra environment variables, killing the
+/// whole process tree at `timeout`.
+pub(crate) fn run_supervised_with_env(
+    command: &str,
+    dir: &Path,
+    timeout: Option<Duration>,
+    env: &std::collections::BTreeMap<String, String>,
+) -> Result<Ended, SupervisionError> {
     let (shell, flag) = crate::proc::shell();
     let mut cmd = Command::new(shell);
-    cmd.arg(flag).arg(command).current_dir(dir);
+    cmd.arg(flag).arg(command).current_dir(dir).envs(env);
     crate::proc::apply_child_stdio(&mut cmd);
-    // The budget starts before the spawn, the same way `run_capture` takes it: spawn latency is part
-    // of the invocation, and reading the clock after the spawn would hand it to the command for free.
     let start = Instant::now();
     let mut child = crate::proc::spawn_group(&mut cmd).map_err(SupervisionError::Spawn)?;
     crate::proc::supervise(&mut child, start, timeout).map_err(SupervisionError::Wait)

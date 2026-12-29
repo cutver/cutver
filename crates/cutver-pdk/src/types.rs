@@ -78,7 +78,16 @@ pub enum PluginOperation {
     ReadLockfile,
     OnPreBump,
     OnPostBump,
+    OnPostCommit,
+    OnPrePublish,
+    OnPostTag,
+    OnPostPush,
     OnPostRelease,
+    OnPrePromote,
+    OnPostPromote,
+    OnPostNotesSync,
+    OnRollback,
+    OnPublishFailed,
     Render,
     Compute,
     UpsertRelease,
@@ -97,7 +106,16 @@ impl PluginOperation {
             Self::ReadLockfile => "read_lockfile",
             Self::OnPreBump => "on_pre_bump",
             Self::OnPostBump => "on_post_bump",
+            Self::OnPostCommit => "on_post_commit",
+            Self::OnPrePublish => "on_pre_publish",
+            Self::OnPostTag => "on_post_tag",
+            Self::OnPostPush => "on_post_push",
             Self::OnPostRelease => "on_post_release",
+            Self::OnPrePromote => "on_pre_promote",
+            Self::OnPostPromote => "on_post_promote",
+            Self::OnPostNotesSync => "on_post_notes_sync",
+            Self::OnRollback => "on_rollback",
+            Self::OnPublishFailed => "on_publish_failed",
             Self::Render => "render",
             Self::Compute => "compute",
             Self::UpsertRelease => "upsert_release",
@@ -125,7 +143,16 @@ impl FromStr for PluginOperation {
             "read_lockfile" => Ok(Self::ReadLockfile),
             "on_pre_bump" => Ok(Self::OnPreBump),
             "on_post_bump" => Ok(Self::OnPostBump),
+            "on_post_commit" => Ok(Self::OnPostCommit),
+            "on_pre_publish" => Ok(Self::OnPrePublish),
+            "on_post_tag" => Ok(Self::OnPostTag),
+            "on_post_push" => Ok(Self::OnPostPush),
             "on_post_release" => Ok(Self::OnPostRelease),
+            "on_pre_promote" => Ok(Self::OnPrePromote),
+            "on_post_promote" => Ok(Self::OnPostPromote),
+            "on_post_notes_sync" => Ok(Self::OnPostNotesSync),
+            "on_rollback" => Ok(Self::OnRollback),
+            "on_publish_failed" => Ok(Self::OnPublishFailed),
             "render" => Ok(Self::Render),
             "compute" => Ok(Self::Compute),
             "upsert_release" => Ok(Self::UpsertRelease),
@@ -144,7 +171,7 @@ impl fmt::Display for ParsePluginOperationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute, upsert_release, sync_notes, upload_asset",
+            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset",
             self.0
         )
     }
@@ -183,7 +210,16 @@ mod tests {
             (PluginOperation::ReadLockfile, "read_lockfile"),
             (PluginOperation::OnPreBump, "on_pre_bump"),
             (PluginOperation::OnPostBump, "on_post_bump"),
+            (PluginOperation::OnPostCommit, "on_post_commit"),
+            (PluginOperation::OnPrePublish, "on_pre_publish"),
+            (PluginOperation::OnPostTag, "on_post_tag"),
+            (PluginOperation::OnPostPush, "on_post_push"),
             (PluginOperation::OnPostRelease, "on_post_release"),
+            (PluginOperation::OnPrePromote, "on_pre_promote"),
+            (PluginOperation::OnPostPromote, "on_post_promote"),
+            (PluginOperation::OnPostNotesSync, "on_post_notes_sync"),
+            (PluginOperation::OnRollback, "on_rollback"),
+            (PluginOperation::OnPublishFailed, "on_publish_failed"),
             (PluginOperation::Render, "render"),
             (PluginOperation::Compute, "compute"),
             (PluginOperation::UpsertRelease, "upsert_release"),
@@ -208,7 +244,7 @@ mod tests {
         let operation = "bogus".parse::<PluginOperation>().unwrap_err();
         assert_eq!(
             operation.to_string(),
-            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_release, render, compute, upsert_release, sync_notes, upload_asset"
+            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset"
         );
     }
 }

@@ -27,6 +27,7 @@ use crate::plugin::PluginManager;
 
 mod commands;
 mod context;
+mod hooks;
 mod post_release;
 mod resume;
 mod validate;
@@ -261,14 +262,19 @@ pub(crate) fn finalize(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
     // #326 gap 8: the publish need is answered before the tag, which is this phase's first
     // irreversible step. A dry run tags nothing, so it refuses nothing (S7).
     needs::check(scope.config, &[needs::Phase::Publish], Stage::Committed, scope.dry_run)?;
+    let ch = crate::semver_bump::channel_of(scope.version);
+    hooks::pre_publish(scope, ch)?;
     let tag_skipped = create_tag(scope)?;
+    let on_fail = |step: &str, err: Error| hooks::failed(scope, ch, step, err);
+    hooks::post_tag(scope, ch).map_err(|e| on_fail("post_tag", e))?;
     if let Phase::Inline = scope.phase {
-        push_branch(scope, pushes)?;
+        push_branch(scope, pushes).map_err(|e| on_fail("push_branch", e))?;
     }
-    push_release_tag(scope, pushes)?;
-    let floating_tag = handle_floating_tag(scope, pushes)?;
-    let commands = commands::run(scope)?;
-    let post_release = post_release::dispatch(scope)?;
+    push_release_tag(scope, pushes).map_err(|e| on_fail("push_release_tag", e))?;
+    let floating_tag = handle_floating_tag(scope, pushes).map_err(|e| on_fail("floating_tag", e))?;
+    hooks::post_push(scope, &pushes.performed_refs, ch).map_err(|e| on_fail("post_push", e))?;
+    let commands = commands::run(scope).map_err(|e| on_fail("publish_commands", e))?;
+    let post_release = post_release::dispatch(scope).map_err(|e| on_fail("post_release", e))?;
     Ok(Published {
         tag_skipped,
         floating_tag,

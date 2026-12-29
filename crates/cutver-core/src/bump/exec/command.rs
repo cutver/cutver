@@ -58,10 +58,54 @@ pub fn is_known_lockfile(path: impl AsRef<Path>) -> bool {
         .is_some_and(|name| KNOWN_LOCKFILES.contains(&name))
 }
 
+/// Extra lifecycle variables available in `[hooks]` templates without altering `InterpolationContext`.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct HookVars<'a> {
+    pub commit: &'a str,
+    pub channel: &'a str,
+    pub package: Option<&'a str>,
+}
+
 /// Renders a configured shell command against the release interpolation context. The one authority
 /// shared by the hooks and `[publish].commands` (Pillar V.6).
 pub fn format_command(template: &str, context: &crate::changelog::InterpolationContext) -> Result<String, Error> {
     crate::changelog::interpolate_string(template, context).map_err(Error::Changelog)
+}
+
+/// Renders a `[hooks]` command template with `{version}`, `{previous_version}`, `{tag}`, `{commit}`,
+/// `{channel}`, and `{package}` variables.
+pub(crate) fn format_hook_command(
+    template: &str,
+    context: &crate::changelog::InterpolationContext,
+    vars: &HookVars<'_>,
+) -> Result<String, Error> {
+    let mut value = serde_json::to_value(context)
+        .map_err(|e| Error::Changelog(crate::changelog::Error::TemplateRender { detail: e.to_string() }))?;
+    if let Some(map) = value.as_object_mut() {
+        map.insert("commit".to_string(), serde_json::Value::String(vars.commit.to_string()));
+        map.insert(
+            "channel".to_string(),
+            serde_json::Value::String(vars.channel.to_string()),
+        );
+        map.insert(
+            "package".to_string(),
+            serde_json::Value::String(vars.package.unwrap_or_default().to_string()),
+        );
+    }
+    let normalized = template
+        .replace("{version}", "{{ version }}")
+        .replace("{previous_version}", "{{ previous_version }}")
+        .replace("{tag}", "{{ tag }}")
+        .replace("{commit}", "{{ commit }}")
+        .replace("{channel}", "{{ channel }}")
+        .replace("{package}", "{{ package }}");
+    let env = minijinja::Environment::new();
+    env.render_str(&normalized, minijinja::Value::from(minijinja::value::Serde(&value)))
+        .map_err(|e| {
+            Error::Changelog(crate::changelog::Error::TemplateRender {
+                detail: format!("{e:#}"),
+            })
+        })
 }
 
 /// Runs one `[publish]` command through the shared bounded spawn, so a command that outlives

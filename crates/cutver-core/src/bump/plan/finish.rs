@@ -151,7 +151,7 @@ impl ReleasePlan {
 
         let mut mutate = Vec::new();
         if let Some(raw) = &config.hooks.pre_bump {
-            let command = format_command(raw, &self.interp_ctx)?;
+            let command = format_command(&raw.commands().join(" && "), &self.interp_ctx)?;
             mutate.push(format!("hook pre_bump: {command}"));
         }
         for manifest in &self.manifests {
@@ -164,7 +164,7 @@ impl ReleasePlan {
             mutate.push(format!("changelog {}: prepend {}", changelog.path, changelog.prepends));
         }
         if let Some(raw) = &config.hooks.post_bump {
-            let command = format_command(raw, &self.interp_ctx)?;
+            let command = format_command(&raw.commands().join(" && "), &self.interp_ctx)?;
             mutate.push(format!("hook post_bump: {command}"));
         }
         mutate.push(format!("commit: {}", self.commit_message));

@@ -70,7 +70,22 @@ pub(super) const GIT_KEYS: &[&str] = &[
 ];
 /// `[release_notes]` is closed too: where notes live and where the gate starts, nothing else.
 pub(super) const RELEASE_NOTES_KEYS: &[&str] = &["dir", "since"];
-pub(super) const HOOKS_KEYS: &[&str] = &["pre_bump", "post_bump", "default_timeout"];
+pub(crate) const HOOKS_KEYS: &[&str] = &[
+    "pre_bump",
+    "post_bump",
+    "post_commit",
+    "pre_publish",
+    "post_tag",
+    "post_push",
+    "post_release",
+    "pre_promote",
+    "post_promote",
+    "post_notes_sync",
+    "on_rollback",
+    "on_publish_failed",
+    "default_timeout",
+    "stage_paths",
+];
 pub(super) const PUBLISH_KEYS: &[&str] = &["push", "commands", "default_timeout"];
 /// `[[artifact]]` is a closed key set: a typo here is rejected exactly like one in `[publish]`.
 pub(super) const ARTIFACT_KEYS: &[&str] = &["glob", "at_least", "description"];

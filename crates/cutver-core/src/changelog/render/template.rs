@@ -230,15 +230,21 @@ pub fn normalize_legacy_tokens(template: &str) -> String {
                 continue;
             }
 
-            // Check if this is `{version}`
+            // Check known legacy `{token}` placeholders.
             let remaining: String = chars[i..].iter().collect();
-            if remaining.starts_with("{version}") {
-                result.push_str("{{ version }}");
-                i += "{version}".len();
-                continue;
-            } else if remaining.starts_with("{tag}") {
-                result.push_str("{{ tag }}");
-                i += "{tag}".len();
+            let matched = [
+                ("{version}", "{{ version }}"),
+                ("{previous_version}", "{{ previous_version }}"),
+                ("{tag}", "{{ tag }}"),
+                ("{commit}", "{{ commit }}"),
+                ("{channel}", "{{ channel }}"),
+                ("{package}", "{{ package }}"),
+            ]
+            .into_iter()
+            .find(|(token, _)| remaining.starts_with(token));
+            if let Some((token, replacement)) = matched {
+                result.push_str(replacement);
+                i += token.len();
                 continue;
             } else {
                 result.push(chars[i]);

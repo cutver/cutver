@@ -18,6 +18,8 @@ pub enum Error {
     EmptyNotesStream,
     #[error("{0}")]
     NotesGate(String),
+    #[error("{0}")]
+    Hook(String),
     #[error("workspace graph drift: {0}")]
     WorkspaceGraph(String),
     #[error(
@@ -372,13 +374,11 @@ impl ChangelogDrift {
 pub struct Change {
     pub path: String,
     pub old: Version,
-    /// What rollback restores. `None` means the target did not exist before the run (#261).
+    /// What rollback restores. `None` means absent before run (#261).
     pub original: Option<String>,
     pub new: String,
     pub changed: bool,
 }
-
-/// Level or strategy to increment the version in the release pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BumpLevel {
     Patch,

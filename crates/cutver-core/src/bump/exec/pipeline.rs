@@ -1,5 +1,9 @@
 use crate::bump::exec::changelog::apply_changelog;
-use crate::bump::exec::hooks::{run_plugin_post_bump, run_plugin_pre_bump, run_post_bump_hook, run_pre_bump_hook};
+use crate::bump::exec::command::HookVars;
+use crate::bump::exec::hooks::{
+    run_on_rollback_best_effort, run_plugin_post_bump, run_plugin_pre_bump, run_post_bump_hook, run_post_commit,
+    run_post_promote, run_pre_bump_hook, run_pre_promote,
+};
 use crate::bump::exec::manifest::apply;
 use crate::bump::exec::needs;
 use crate::bump::exec::notes;
@@ -208,6 +212,25 @@ fn run_staged(
         preflight::run(repo, &preflight_plan)?;
     }
 
+    let target_channel = crate::semver_bump::channel_of(&prepared.next_version).to_string();
+    let pre_vars = HookVars {
+        commit: "",
+        channel: &target_channel,
+        package: request.package,
+    };
+    if promote_only {
+        run_pre_promote(
+            config,
+            plugin_manager.as_ref(),
+            &prepared.interp_ctx,
+            &prepared.current_version,
+            &prepared.next_version,
+            &prepared.tag,
+            &target_channel,
+            request.package,
+            dry_run,
+        )?;
+    }
     run_plugin_pre_bump(
         plugin_manager.as_ref(),
         repo,
@@ -217,7 +240,7 @@ fn run_staged(
         &prepared.tag,
         dry_run,
     )?;
-    let summary_pre_bump = run_pre_bump_hook(config, &prepared.interp_ctx, dry_run)?;
+    let summary_pre_bump = run_pre_bump_hook(config, &prepared.interp_ctx, &pre_vars, dry_run)?;
 
     // Stage 2: the release scope, the manifest changes and the changelog entry. It stays here so the
     // changelog is still read after the steps above, which is what the pre-write order always was.
@@ -242,6 +265,22 @@ fn run_staged(
     // `transaction.abort`, which rolls back now and folds any rollback failure into the returned
     // error. Relying on the drop guard alone would discard those failures, because `Drop` cannot
     // report anything (#261).
+    let abort_with = |tx: &mut MutationTransaction, err: Error| -> Error {
+        let rolled = tx.abort(err);
+        run_on_rollback_best_effort(
+            config,
+            plugin_manager.as_ref(),
+            &plan.interp_ctx,
+            &plan.current_version,
+            &plan.next_version,
+            &plan.tag,
+            &target_channel,
+            plan.package_name.as_deref(),
+            &rolled,
+            dry_run,
+        );
+        rolled
+    };
     let (touched, mut paths_to_stage) = apply(
         plan.changes(),
         plan.target_versions(),
@@ -249,9 +288,9 @@ fn run_staged(
         dry_run,
         &mut transaction,
     )
-    .map_err(|e| transaction.abort(e))?;
+    .map_err(|e| abort_with(&mut transaction, e))?;
     apply_changelog(changelog_plan.update, dry_run, &mut transaction, &mut paths_to_stage)
-        .map_err(|e| transaction.abort(e))?;
+        .map_err(|e| abort_with(&mut transaction, e))?;
 
     run_plugin_post_bump(
         plugin_manager.as_ref(),
@@ -262,52 +301,37 @@ fn run_staged(
         &paths_to_stage,
         dry_run,
     )
-    .map_err(|e| transaction.abort(e))?;
-    let summary_post_bump = run_post_bump_hook(config, repo, &plan.interp_ctx, dry_run, &mut paths_to_stage)
-        .map_err(|e| transaction.abort(e))?;
+    .map_err(|e| abort_with(&mut transaction, e))?;
+    let summary_post_bump = run_post_bump_hook(config, repo, &plan.interp_ctx, &pre_vars, dry_run, &mut paths_to_stage)
+        .map_err(|e| abort_with(&mut transaction, e))?;
 
-    git::stage(repo, &paths_to_stage, dry_run).map_err(|e| transaction.abort(Error::Stage(e)))?;
+    git::stage(repo, &paths_to_stage, dry_run).map_err(|e| abort_with(&mut transaction, Error::Stage(e)))?;
     if !dry_run {
         transaction.mark_staged();
     }
-    // The point of no return. Once this line succeeds a commit exists, so the files can no longer be
-    // rolled back: `transaction.commit()` must stay immediately below, never later. Everything that
-    // can be validated without a commit is already done above — the tag name (Phase 1), the tag
-    // collisions, the preflight, the changelog render and every hook that mutates files. Everything
-    // that follows genuinely needs the commit, so it cannot be moved earlier:
-    //
-    //   * the annotated tag names the release commit, so it cannot be created before it exists;
-    //   * both pushes send that commit and that tag, so they cannot precede either of them;
-    //   * the floating major tag is moved onto the release commit, and only after the release push
-    //     succeeded (#263);
-    //   * the publish commands publish what the pushes sent.
-    //
-    // Deliberately not reordered: `transaction.commit()` stays here. Moving it after the tag or the
-    // pushes would leave the drop guard armed while a commit exists, and a later failure would then
-    // rewrite files underneath an existing commit — worse than a clean failure. Every failure below
-    // therefore names the commit that already landed and how to unwind it.
-    // #326 gap 8: the last look at `[needs.bump]` before the point of no return. `prepare` already
-    // asked, and this asks again because everything between them can still make a need unmet — a
-    // preflight step, a hook or a plugin mutating the file a `path` need names — and because the
-    // commit is the step that cannot be rolled back while the rewrites above can.
-    needs::check(config, &[needs::Phase::Bump], needs::Stage::Unwritten, dry_run).map_err(|e| transaction.abort(e))?;
+    // Point of no return: commit lands before tag/push so rollback never rewrites committed files (#263).
+    needs::check(config, &[needs::Phase::Bump], needs::Stage::Unwritten, dry_run)
+        .map_err(|e| abort_with(&mut transaction, e))?;
     git::commit_ext(repo, &plan.commit_message, dry_run, paths_to_stage.is_empty())
-        .map_err(|e| transaction.abort(Error::Commit(e)))?;
+        .map_err(|e| abort_with(&mut transaction, Error::Commit(e)))?;
     transaction.commit();
-    // The sha every post-commit failure names. Empty on a dry run, where nothing is written and the
-    // only post-commit step that can still fail is a plugin dispatch.
     let release_commit = if dry_run {
         String::new()
     } else {
         git::rev_parse(repo, "HEAD")?
     };
-    // Publication is ordered by dependency: the branch, then the release tag, then the floating
-    // major tag. Each push names exactly one ref, so a rejected ref can never roll back a ref that
-    // already landed, and the floating tag moves only after the release push succeeded (#263).
-    //
-    // Publishing lives in `publish::finalize` so `cutver publish` can run the very same code from a
-    // separate process once the built artifacts pass their smoke (#259). The branch push is part of
-    // it: the tag must exist before the branch reaches the remote (finding R4-001).
+    run_post_commit(
+        config,
+        plugin_manager.as_ref(),
+        &plan.interp_ctx,
+        &plan.next_version,
+        &plan.tag,
+        &release_commit,
+        &target_channel,
+        plan.package_name.as_deref(),
+        dry_run,
+    )?;
+    // Publish in dependency order via `publish::finalize` (shared with `cutver release publish`, #259).
     let mut push_commands = publish::PushLog::default();
     let published = publish::finalize(
         &PublicationScope {
@@ -326,6 +350,20 @@ fn run_staged(
         },
         &mut push_commands,
     )?;
+    if promote_only {
+        run_post_promote(
+            config,
+            plugin_manager.as_ref(),
+            &plan.interp_ctx,
+            &plan.current_version,
+            &plan.next_version,
+            &plan.tag,
+            &release_commit,
+            &target_channel,
+            plan.package_name.as_deref(),
+            dry_run,
+        )?;
+    }
 
     Ok(Summary {
         source: plan.source,

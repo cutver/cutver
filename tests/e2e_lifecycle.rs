@@ -176,7 +176,7 @@ post_bump = "echo \"lockfile-version-1.3.0\" > Cargo.lock"
 "#;
     fixture.write("package.json", PACKAGE_JSON);
     fixture.write("Cargo.toml", CARGO_TOML);
-    fixture.write("Cargo.lock", "lockfile-version-1.2.3\n");
+    fixture.write("Cargo.lock", CARGO_LOCK);
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
     fixture.write("cutver.toml", toml);
     init_git_repo(fixture);
@@ -227,7 +227,7 @@ post_bump = "echo \"lockfile-root-1.3.0\" > Cargo.lock && echo \"lockfile-nested
 "#;
     fixture.write("package.json", PACKAGE_JSON);
     fixture.write("Cargo.toml", CARGO_TOML);
-    fixture.write("Cargo.lock", "lockfile-root-1.2.3\n");
+    fixture.write("Cargo.lock", CARGO_LOCK);
     fixture.write("crates/core/Cargo.lock", "lockfile-nested-1.2.3\n");
     fixture.write("App/Cargo.lock", "lockfile-app-1.2.3\n");
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
@@ -295,7 +295,7 @@ post_bump = "echo \"lockfile-version-1.3.0\" > Cargo.lock && echo \"arbitrary-mo
 "#;
     fixture.write("package.json", PACKAGE_JSON);
     fixture.write("Cargo.toml", CARGO_TOML);
-    fixture.write("Cargo.lock", "lockfile-version-1.2.3\n");
+    fixture.write("Cargo.lock", CARGO_LOCK);
     fixture.write("unrelated.txt", "unrelated-initial\n");
     fixture.write("CHANGELOG.md", CHANGELOG_MD);
     fixture.write("cutver.toml", toml);

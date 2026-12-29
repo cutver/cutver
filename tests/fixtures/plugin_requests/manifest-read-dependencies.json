@@ -1,0 +1,1 @@
+{"protocol":"1","capability":"manifest.v1","operation":"read_dependencies","payload":{"content":"{\"name\":\"app\",\"version\":\"1.0.0\"}\n","path":"packages/app/package.json"}}

@@ -20,11 +20,11 @@ mod tests;
 pub(crate) use changelog::{ChangelogPlan, ChangelogPlanParams, assemble_scope, prepare_changelog, preview_notes};
 pub(crate) use command::format_command;
 pub(crate) use guard::{TagCollision, build_context, bump_level_name, find_tag_collision, validate_tag_name};
-pub(crate) use manifest::{compute, current_source};
+pub(crate) use manifest::{compute, current_source, read_effective_manifest};
 
 #[allow(unused_imports)]
 pub(crate) use command::{is_known_lockfile, run_publish_command};
-pub use doctor::{doctor, doctor_changelog};
+pub use doctor::{DoctorDiagnosis, doctor, doctor_changelog, doctor_full};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
 pub use pipeline::{run, run_deferred_publish, run_promote, run_with_first_release};
 pub use publish::{PublishRequest, PublishSummary, run_publish};

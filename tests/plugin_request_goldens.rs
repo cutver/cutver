@@ -51,7 +51,8 @@ use std::path::{Path, PathBuf};
 
 use cutver::plugin::driver::process::encode_invocation;
 use cutver::plugin::dto::{
-    ChangelogRenderRequest, ManifestReadRequest, ManifestWriteRequest, PluginCommitEntry, PluginInvocation,
+    ChangelogRenderRequest, ManifestDependencyKind, ManifestReadDependenciesRequest, ManifestReadLockfileRequest,
+    ManifestReadRequest, ManifestWriteDependencyRequest, ManifestWriteRequest, PluginCommitEntry, PluginInvocation,
     PostBumpPayload, PostReleasePayload, PreBumpPayload, VersioningComputeRequest,
 };
 use cutver::plugin::types::{PluginCall, PluginName};
@@ -92,6 +93,24 @@ fn goldens() -> Vec<Golden> {
             call: PluginCall::ManifestWrite,
             request: manifest_write,
             sha256: "62481dd6e86b7e1348cfce7c201a8efc30e9cbcc419ac3c39f8e8f623a5c1cff",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/manifest-read-dependencies.json",
+            call: PluginCall::ManifestReadDependencies,
+            request: manifest_read_dependencies,
+            sha256: "a0002a12b0c782245531068996131b69c0ddb689ef2ce0d547c38ad6641de5f4",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/manifest-write-dependency-requirement.json",
+            call: PluginCall::ManifestWriteDependencyRequirement,
+            request: manifest_write_dependency_requirement,
+            sha256: "84f7def34c0c9ea726b60b144d23471a8b6ebd4655bea246880a43fb3ec6d8c3",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/manifest-read-lockfile.json",
+            call: PluginCall::ManifestReadLockfile,
+            request: manifest_read_lockfile,
+            sha256: "908c5193ec885d0f87207a521b5afcce26e2d33dc01d564248bddc17a903035a",
         },
         Golden {
             fixture: "tests/fixtures/plugin_requests/versioning-compute.json",
@@ -170,6 +189,34 @@ fn manifest_write(call: PluginCall) -> PluginInvocation {
         next_version: "1.2.4".to_string(),
     };
     PluginInvocation::new(call, &request).expect("the manifest write request serializes")
+}
+
+fn manifest_read_dependencies(call: PluginCall) -> PluginInvocation {
+    let request = ManifestReadDependenciesRequest {
+        path: "packages/app/package.json".to_string(),
+        content: "{\"name\":\"app\",\"version\":\"1.0.0\"}\n".to_string(),
+    };
+    PluginInvocation::new(call, &request).expect("the manifest read_dependencies request serializes")
+}
+
+fn manifest_write_dependency_requirement(call: PluginCall) -> PluginInvocation {
+    let request = ManifestWriteDependencyRequest {
+        path: "packages/app/package.json".to_string(),
+        content: "{\"dependencies\":{\"core\":\"^1.0.0\"}}\n".to_string(),
+        dependency: "core".to_string(),
+        kind: ManifestDependencyKind::Normal,
+        current_requirement: "^1.0.0".to_string(),
+        next_requirement: "^1.1.0".to_string(),
+    };
+    PluginInvocation::new(call, &request).expect("the manifest write_dependency_requirement request serializes")
+}
+
+fn manifest_read_lockfile(call: PluginCall) -> PluginInvocation {
+    let request = ManifestReadLockfileRequest {
+        path: "custom.lock".to_string(),
+        content: "[]\n".to_string(),
+    };
+    PluginInvocation::new(call, &request).expect("the manifest read_lockfile request serializes")
 }
 
 /// `versioning.v1` on a first release, so `previous_tag` is absent.
@@ -282,10 +329,13 @@ fn every_request_shape_the_host_can_write_has_a_golden() {
             PluginCall::PostRelease => 4,
             PluginCall::ChangelogRender => 5,
             PluginCall::VersioningCompute => 6,
+            PluginCall::ManifestReadDependencies => 7,
+            PluginCall::ManifestWriteDependencyRequirement => 8,
+            PluginCall::ManifestReadLockfile => 9,
         }
     }
 
-    let mut pinned = [false; 7];
+    let mut pinned = [false; 10];
     for golden in goldens() {
         pinned[index(golden.call)] = true;
     }

@@ -6,10 +6,12 @@
 //! and replay refusals), and full backward compatibility with legacy `2025-11-25` and `2025-06-18`
 //! handshake-based clients.
 
-use std::io::Cursor;
+use std::collections::VecDeque;
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 
 use cutver_mcp::Server;
 use cutver_mcp::protocol::{SERVER_INFO_URI, error_code};
@@ -43,20 +45,87 @@ fn modern_meta(version: &str, client_caps: Value) -> Value {
     })
 }
 
-fn round_trip(server: &mut Server, requests: &[Value]) -> Vec<Value> {
-    let mut input = String::new();
-    for req in requests {
-        input.push_str(&serde_json::to_string(req).expect("serialize request"));
-        input.push('\n');
+struct ChanWriter(mpsc::Sender<Vec<u8>>);
+
+impl Write for ChanWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0
+            .send(buf.to_vec())
+            .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "channel closed"))?;
+        Ok(buf.len())
     }
-    let mut output = Vec::new();
-    server
-        .run_loop(Cursor::new(input.as_bytes()), &mut output)
-        .expect("run_loop");
-    let text = String::from_utf8(output).expect("utf8 output");
-    text.lines()
-        .map(|line| serde_json::from_str::<Value>(line).expect("valid JSON-RPC line"))
-        .collect()
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+struct ChanReader {
+    rx: mpsc::Receiver<Vec<u8>>,
+    buf: VecDeque<u8>,
+}
+
+impl Read for ChanReader {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if self.buf.is_empty() {
+            match self.rx.recv() {
+                Ok(chunk) => self.buf.extend(chunk),
+                Err(_) => return Ok(0),
+            }
+        }
+        let n = out.len().min(self.buf.len());
+        for slot in out.iter_mut().take(n) {
+            *slot = self.buf.pop_front().unwrap_or_default();
+        }
+        Ok(n)
+    }
+}
+
+fn round_trip(server: &mut Server, requests: &[Value]) -> Vec<Value> {
+    let (c2s_tx, c2s_rx) = mpsc::channel::<Vec<u8>>();
+    let (s2c_tx, s2c_rx) = mpsc::channel::<Vec<u8>>();
+    let mut client_in = ChanWriter(c2s_tx);
+    let server_in = ChanReader {
+        rx: c2s_rx,
+        buf: VecDeque::new(),
+    };
+    let server_out = ChanWriter(s2c_tx);
+    let mut client_out = BufReader::new(ChanReader {
+        rx: s2c_rx,
+        buf: VecDeque::new(),
+    });
+    let mut server_clone = server.clone();
+
+    std::thread::scope(|scope| {
+        let handle = scope.spawn(move || server_clone.run_loop(server_in, server_out));
+        let mut responses = Vec::new();
+        for req in requests {
+            let mut line = serde_json::to_string(req).expect("serialize request");
+            line.push('\n');
+            if client_in.write_all(line.as_bytes()).is_err() {
+                break;
+            }
+            if req.get("id").is_some() {
+                let mut resp_line = String::new();
+                match client_out.read_line(&mut resp_line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        responses.push(serde_json::from_str::<Value>(resp_line.trim()).expect("valid JSON-RPC line"));
+                    }
+                }
+            }
+        }
+        drop(client_in);
+        let mut trailing = String::new();
+        while matches!(client_out.read_line(&mut trailing), Ok(n) if n > 0) {
+            if !trailing.trim().is_empty() {
+                responses.push(serde_json::from_str::<Value>(trailing.trim()).expect("valid JSON-RPC line"));
+            }
+            trailing.clear();
+        }
+        handle.join().expect("server thread panicked").expect("run_loop");
+        responses
+    })
 }
 
 fn by_id(responses: &[Value], id: i64) -> &Value {

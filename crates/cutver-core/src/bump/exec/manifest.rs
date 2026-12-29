@@ -33,6 +33,14 @@ pub(crate) fn current_source<'a>(
     config: &'a Config,
     plugin_manager: Option<&Arc<PluginManager>>,
 ) -> Result<(SourceEntry<'a>, Box<dyn manifest::ManifestEditor>, Version), Error> {
+    let (entry, editor, version, _content) = current_source_with_content(config, plugin_manager)?;
+    Ok((entry, editor, version))
+}
+
+pub(crate) fn current_source_with_content<'a>(
+    config: &'a Config,
+    plugin_manager: Option<&Arc<PluginManager>>,
+) -> Result<(SourceEntry<'a>, Box<dyn manifest::ManifestEditor>, Version, String), Error> {
     let entry = config.primary_manifest().ok_or_else(|| Error::Read {
         path: config.version.current_source.clone(),
         source: io::Error::new(io::ErrorKind::NotFound, "current_source manifest entry not found"),
@@ -50,7 +58,7 @@ pub(crate) fn current_source<'a>(
         manifest: entry,
         path: entry.path.to_string(),
     };
-    Ok((source_entry, editor, version))
+    Ok((source_entry, editor, version, content))
 }
 
 /// Reads a manifest's effective version, resolving Cargo `version.workspace = true`

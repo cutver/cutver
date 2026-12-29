@@ -120,8 +120,7 @@ mod tests {
                 events: Vec::new(),
                 manifest_match: Vec::new(),
                 permissions: Default::default(),
-                timeout_seconds: None,
-                config: None,
+                ..Default::default()
             },
         );
         config

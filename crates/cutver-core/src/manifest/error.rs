@@ -42,4 +42,6 @@ pub enum Error {
         "version is inherited via 'version.workspace = true'; declare the workspace root Cargo.toml containing [workspace.package] as primary instead"
     )]
     WorkspaceInheritedVersion,
+    #[error("manifest adapter does not support workspace operation '{operation}'")]
+    UnsupportedWorkspaceOperation { operation: &'static str },
 }

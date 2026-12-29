@@ -4,12 +4,16 @@
 //! resolves it (#326 S4).
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::bump::Error;
 use crate::bump::exec::TagCollision;
+use crate::config::Config;
 use crate::conventional::{self, ConventionalCommit};
 use crate::git;
+use crate::plugin::PluginManager;
 use crate::policy::{Policy, PolicyVerdict};
+use crate::workspace;
 
 /// What a plan names when the project declares no changelog at all.
 pub(super) const NAMED_NOTHING: &str = "(no `[changelog] path`)";
@@ -128,4 +132,24 @@ pub(super) fn undeclared_compatibility(
         level: level.to_string(),
         range: format!("{previous_tag}..HEAD"),
     })
+}
+
+/// Evaluates ADR-0017 Phase 1 read-only workspace graph guards.
+pub(super) fn check_workspace_graph(
+    config: &Config,
+    plugin_manager: Option<&Arc<PluginManager>>,
+    read_only: bool,
+    blockers: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> Result<(), Error> {
+    let diag = workspace::inspect_workspace(config, plugin_manager)?;
+    warnings.extend(diag.warnings());
+    if !diag.has_blocking_drift() {
+        return Ok(());
+    }
+    if read_only {
+        blockers.extend(diag.blocker_lines());
+        return Ok(());
+    }
+    Err(Error::WorkspaceGraph(diag.render_summary()))
 }

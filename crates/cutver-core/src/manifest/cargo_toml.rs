@@ -1,6 +1,9 @@
 use super::{Error, ManifestEditor};
+use crate::workspace::{DeclaredDependencies, LockfileEntry};
 use semver::Version;
 use toml_edit::{DocumentMut, Item, Value, value};
+
+mod workspace;
 
 /// Classification of a `Cargo.toml` manifest's version ownership.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,6 +74,18 @@ impl ManifestEditor for CargoEditor {
             inspect_cargo_manifest(content)?,
             CargoManifestRole::WorkspaceInherited
         ))
+    }
+
+    fn read_dependencies(&self, content: &str) -> Result<Option<DeclaredDependencies>, Error> {
+        workspace::read_dependencies(content).map(Some)
+    }
+
+    fn lockfile_paths(&self) -> Vec<String> {
+        vec!["Cargo.lock".to_string()]
+    }
+
+    fn read_lockfile(&self, content: &str) -> Result<Option<Vec<LockfileEntry>>, Error> {
+        workspace::read_lockfile(content).map(Some)
     }
 }
 
@@ -164,3 +179,5 @@ fn apply_version_item(item: Option<&mut Item>, version: &Version) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workspace_tests;

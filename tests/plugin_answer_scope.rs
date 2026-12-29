@@ -110,6 +110,7 @@ fn the_same_question_in_two_workspaces_gets_each_workspaces_own_answer() {
             permissions: Default::default(),
             timeout_seconds: None,
             config: None,
+            ..Default::default()
         },
     )]);
 

@@ -13,6 +13,7 @@ mod changelog;
 mod invocation;
 mod lifecycle;
 mod manifest;
+mod manifest_workspace;
 mod types;
 mod versioning;
 
@@ -20,5 +21,10 @@ pub use changelog::{ChangelogRenderRequest, ChangelogRenderResponse, PluginCommi
 pub use invocation::{PROTOCOL_VERSION, PluginInvocation};
 pub use lifecycle::{PostBumpPayload, PostReleasePayload, PreBumpPayload, PreBumpResponse};
 pub use manifest::{ManifestReadRequest, ManifestReadResponse, ManifestWriteRequest, ManifestWriteResponse};
+pub use manifest_workspace::{
+    ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry, ManifestReadDependenciesRequest,
+    ManifestReadDependenciesResponse, ManifestReadLockfileRequest, ManifestReadLockfileResponse,
+    ManifestWriteDependencyRequest, ManifestWriteDependencyResponse,
+};
 pub use types::{Capability, ParseCapabilityError, ParsePluginOperationError, PluginOperation};
 pub use versioning::{VersioningComputeRequest, VersioningComputeResponse};

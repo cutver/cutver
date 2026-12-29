@@ -373,8 +373,7 @@ fn test_render_body_with_plugin_mock() {
         events: vec![],
         manifest_match: vec![],
         permissions: Default::default(),
-        timeout_seconds: None,
-        config: None,
+        ..Default::default()
     };
 
     let mut drivers = HashMap::new();

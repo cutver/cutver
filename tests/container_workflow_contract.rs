@@ -45,8 +45,6 @@ const RELEASE_TAG_JOB: &str = "promote";
 /// The promotion step declaring the release tags. Both tag series are declared in this one step, so
 /// a rule slice narrower than the step would compare half of the tags.
 const RELEASE_TAG_STEP: &str = "Extract release tags";
-/// The only `tags:` rule the build job may declare.
-const BUILD_REHEARSAL: &str = "type=raw,value=rehearsal-${{ github.run_id }}-${{ github.run_attempt }}";
 
 /// Every job in the file, in declaration order: the pull-request rehearsal, one publishing build, its
 /// smoke, and the promotion. The lean `build-and-push` and `smoke` jobs are gone (T9, S10), so an entry
@@ -197,23 +195,28 @@ fn the_container_workflow_builds_and_smokes_one_image() {
 
 /// #259 (S3): "The container smoke runs against an unpushed digest or a non-`latest` tag."
 ///
-/// Pushing the release tags in the build step meant a broken image was served as `:0.18.0` and as
-/// `:latest` for the whole duration of the smoke. The build may now push exactly one rehearsal ref,
-/// and no tag a user or an installer resolves.
+/// Each platform builds natively on its own runner (no QEMU emulation) and pushes strictly by
+/// digest with no tag, so no release tag exists before both native smokes pass and parallel runners
+/// never race on a shared tag.
 #[test]
-fn the_container_build_job_pushes_only_a_rehearsal_tag() {
+fn the_container_build_job_pushes_only_native_digests_without_release_tags() {
     let workflow = repo_text(CONTAINER);
+    assert!(
+        !workflow.contains("setup-qemu-action"),
+        "the container workflow must build and smoke natively without `setup-qemu-action`"
+    );
+
     let build = container_job(&workflow, BUILD);
-    assert_eq!(
-        container_tag_rules(&build),
-        vec![BUILD_REHEARSAL.to_string()],
-        "the build job must push exactly the rehearsal tag `{BUILD_REHEARSAL}`: any release tag there \
-         is served to users before its smoke has run"
+    assert!(
+        container_tag_rules(&build).is_empty(),
+        "the build job must push zero tags (digests only): any release tag there is served before \
+         both native smokes run"
     );
     assert!(
-        build.iter().any(|line| line.trim() == "push: true"),
-        "the build job must still push: the smoke runs on another runner and pulls the digest from \
-         the registry"
+        build
+            .iter()
+            .any(|line| line.contains("push-by-digest=true,name-canonical=true,push=true")),
+        "the build job must push strictly by digest with canonical names"
     );
     assert!(
         build.iter().any(|line| line.trim() == "load: false"),
@@ -222,19 +225,24 @@ fn the_container_build_job_pushes_only_a_rehearsal_tag() {
     assert!(
         build
             .iter()
-            .any(|line| line.trim() == "digest: ${{ steps.build.outputs.digest }}"),
-        "the build job must still expose the digest its smoke and the promotion pull"
+            .any(|line| line.trim() == "name: oci-digest-${{ matrix.arch }}"),
+        "the build job must upload each platform digest as `oci-digest-${{{{ matrix.arch }}}}`"
     );
+    for expected in [
+        "platform: linux/amd64",
+        "runner: ubuntu-latest",
+        "platform: linux/arm64",
+        "runner: ubuntu-24.04-arm",
+    ] {
+        assert!(
+            build.iter().any(|line| line.trim().contains(expected)),
+            "the build matrix must include `{expected}` for native multi-arch builds"
+        );
+    }
 }
 
-/// #259 (S3) and T9 (S10): a release tag may only exist after the smoke that verified those exact
-/// bytes, and both tag series name one image.
-///
-/// The job declaring the release tags must need both the build and its smoke, and must retag the
-/// smoked digest. A promotion that needs only the build publishes an image nothing verified; one that
-/// rebuilds publishes bytes the smoke never executed. Every digest the promotion retags has to be that
-/// one source: a second `needs.…outputs.digest` is the second image T9 deleted, and it would leave
-/// `:latest` and `:plugins` pointing at different bytes again.
+/// #259 (S3) and T9 (S10): a release tag may only exist after both native smokes verify those exact
+/// digests, and both tag series name the single assembled multi-arch manifest list.
 #[test]
 fn the_container_release_tags_are_promoted_only_after_the_smoke_passes() {
     let workflow = repo_text(CONTAINER);
@@ -262,41 +270,34 @@ fn the_container_release_tags_are_promoted_only_after_the_smoke_passes() {
              on an image that failed verification. needs = {needs:?}"
         );
     }
-
-    let smoked = format!("@${{{{ needs.{BUILD}.outputs.digest }}}}");
-    let sources: Vec<&&str> = promote.iter().filter(|line| line.contains(".outputs.digest")).collect();
     assert!(
-        !sources.is_empty(),
-        "the promotion must retag the digest its smoke pulled, never a fresh build"
+        promote.iter().any(|line| line.trim() == "pattern: oci-digest-*"),
+        "the promotion must download all platform digests (`pattern: oci-digest-*`)"
     );
-    for line in sources {
+    let retag_step = container_step(&promote, "Retag the smoked digest into both tag series");
+    for required in [
+        "for arch in amd64 arm64; do",
+        "amd64.digest",
+        "arm64.digest",
+        "docker buildx imagetools create \"${args[@]}\" \"$AMD64_SOURCE\" \"$ARM64_SOURCE\"",
+    ] {
         assert!(
-            line.contains(&smoked),
-            "every tag the promotion writes must come from the one smoked digest `{smoked}`: a \
-             second source is a second image, and `:latest` and `:plugins` stop naming the same bytes. \
-             found `{}`",
-            line.trim()
+            retag_step.iter().any(|line| line.contains(required)),
+            "the retag step must verify and assemble both native digests: missing `{required}`"
         );
     }
-    assert!(
-        promote
-            .iter()
-            .any(|line| line.contains("docker buildx imagetools create")),
-        "the promotion must retag with `docker buildx imagetools create`: a rebuild or a re-push \
-         there publishes an artifact the smoke never executed"
-    );
     assert!(
         !promote.iter().any(|line| line.contains("docker/build-push-action")),
         "the promotion must not build: a rebuild publishes bytes the smoke never ran"
     );
     assert!(
         !promote.iter().any(|line| line.trim() == "push: true"),
-        "the promotion must not push a build: the smoked digest is already in the registry"
+        "the promotion must not push a build: the smoked digests are already in the registry"
     );
 }
 
-/// The behaviour the ordering fix must leave alone. Losing a trigger silently stops publishing the
-/// image; losing a platform silently ships an amd64-only image under a multi-arch tag.
+/// The behaviour the native multi-arch migration must leave alone. Losing a trigger silently stops
+/// publishing the image; losing a platform silently ships a single-arch image under a multi-arch tag.
 #[test]
 fn the_container_workflow_keeps_its_triggers_platforms_and_smoke_digests() {
     let workflow = repo_text(CONTAINER);
@@ -313,28 +314,28 @@ fn the_container_workflow_keeps_its_triggers_platforms_and_smoke_digests() {
 
     let build = container_job(&workflow, BUILD);
     assert!(
-        build
-            .iter()
-            .any(|line| line.trim() == "platforms: linux/amd64,linux/arm64"),
-        "the build job must keep both platforms: a single-arch image under a multi-arch tag breaks \
-         every arm64 pull"
-    );
-    assert!(
         build.iter().any(|line| line.trim() == "packages: write"),
         "the build job must still be allowed to push to the registry"
     );
 
     let smoke = container_job(&workflow, SMOKE);
-    let pulled = format!("@${{{{ needs.{BUILD}.outputs.digest }}}}");
-    assert!(
-        smoke.iter().any(|line| line.contains(&pulled)),
-        "the smoke must pull `{pulled}`: a tag there smokes whatever the tag resolves to, not the \
-         artifact this run built"
-    );
     assert!(
         container_needs(&smoke).iter().any(|need| *need == BUILD),
         "the smoke must need its build, or it pulls a digest from another run"
     );
+    for expected in [
+        "platform: linux/amd64",
+        "runner: ubuntu-latest",
+        "platform: linux/arm64",
+        "runner: ubuntu-24.04-arm",
+        "name: oci-digest-${{ matrix.arch }}",
+        "image=\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${digest}\"",
+    ] {
+        assert!(
+            smoke.iter().any(|line| line.contains(expected)),
+            "the smoke job must include `{expected}`: each architecture smokes its own native digest"
+        );
+    }
 }
 
 /// The gate, stripped back off a rule: the `enable=` value as a whole, the same condition spliced after
@@ -395,4 +396,50 @@ fn a_stable_release_still_emits_the_tag_set_it_emitted_before_the_prerelease_gat
         "a stable release must emit exactly the tags it emitted before T7; stripping the prerelease \
          gate left {stripped:?}"
     );
+}
+
+#[test]
+fn the_promoted_image_carries_slsa_build_provenance() {
+    let workflow = repo_text(CONTAINER);
+    let promote = container_job(&workflow, RELEASE_TAG_JOB);
+    for permission in [
+        "      id-token: write",
+        "      attestations: write",
+        "      artifact-metadata: write",
+    ] {
+        assert!(
+            promote.contains(&permission),
+            "the `{RELEASE_TAG_JOB}` job must declare `{}` so `actions/attest@v4` can mint and push \
+             the SLSA provenance bundle for the promoted OCI image",
+            permission.trim()
+        );
+    }
+    let body = promote.join("\n");
+    let retag_at = body
+        .find("docker buildx imagetools create")
+        .expect("the promotion must retag the smoked digests before attesting them");
+    let inspect_at = body
+        .find("docker buildx imagetools inspect")
+        .expect("the promotion must resolve the pushed multi-arch manifest digest before attesting it");
+    let attest_at = body
+        .find("uses: actions/attest@v4")
+        .expect("the promotion must attest SLSA build provenance with `actions/attest@v4`");
+    assert!(
+        retag_at < inspect_at && inspect_at < attest_at,
+        "the SLSA provenance attestation must run after creating and inspecting the multi-arch manifest"
+    );
+    assert!(
+        body.contains("echo \"digest=$manifest_digest\" >> \"$GITHUB_OUTPUT\""),
+        "the promote step must export the resolved multi-arch manifest digest as `digest`"
+    );
+    for required in [
+        "subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}",
+        "subject-digest: ${{ steps.promote.outputs.digest }}",
+        "push-to-registry: true",
+    ] {
+        assert!(
+            promote.iter().any(|line| line.trim() == required),
+            "the OCI provenance step must set `{required}`"
+        );
+    }
 }

@@ -35,8 +35,7 @@ repository a run touches. Those surfaces, with the code that shows each:
 Report through the private advisory form: https://github.com/cutver/cutver/security/advisories/new
 
 Private vulnerability reporting is enabled for this repository; it was verified on 2026-11-24. That
-form is the only channel this project runs — no security address, no chat, no discussions board — so a
-message sent anywhere else is a message nobody reads.
+form is the preferred channel. If you cannot use the GitHub form, email `security@cutver.dev` directly.
 
 **Do not open a public issue with reproduction details or an exploit.** The form exists so the fix can
 land before the technique is public; a public issue spends that advantage in the first comment.

@@ -1,6 +1,6 @@
 # ADR-0009: Sign an attestation over a frozen projection, with two trust roots
 
-**Status**: accepted, deferred — see the status note
+**Status**: superseded by [ADR-0021](0021-tamper-resistant-gate-attestations-with-sigstore-and-dsse.md)
 **Date**: 2026-12-08
 **Owner**: repository maintainer
 **Review date**: 2027-12-08
@@ -12,7 +12,7 @@
 > the taxonomy alone; what reopens it is a consumer outside the machine that writes the record, or a
 > decision that `[gates] require` must stop being self-attestation.
 
-**Implementation**: not started, and not scheduled.
+**Superseded by**: [ADR-0021](0021-tamper-resistant-gate-attestations-with-sigstore-and-dsse.md) (tracked in #561).
 
 ## Context
 

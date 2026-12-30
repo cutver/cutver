@@ -39,6 +39,7 @@ on:
 permissions:
   contents: write
   id-token: write
+  attestations: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -280,7 +281,7 @@ jobs:
 
       - name: Save Release Notes Artifact
         if: steps.cutver.outputs.released == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: RELEASE_NOTES.md
@@ -301,15 +302,14 @@ jobs:
             target: x86_64-unknown-linux-musl
             slug: linux-musl-x86_64
             archive: tar.gz
-          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             slug: linux-arm64
             archive: tar.gz
-          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             slug: linux-musl-arm64
             archive: tar.gz
-            use_cross: true
           # Match smoke-plugins below: build Intel macOS natively on `macos-15-intel` so a release
           # requests only one `macos-latest` (arm64) runner at a time instead of contending for two.
           - os: macos-15-intel
@@ -342,30 +342,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Install musl tools
-        if: matrix.target == 'x86_64-unknown-linux-musl'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-
-      - name: Install aarch64 gcc compiler
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
-
-      - name: Install cross
-        if: matrix.use_cross == true
-        uses: taiki-e/install-action@cross
-
-      - name: Build (cross)
-        if: matrix.use_cross == true
-        run: |
-          cross build --locked --release --features plugins --target ${{ matrix.target }}
-          cross build --locked --release -p cutver-mcp --target ${{ matrix.target }}
+        if: matrix.target == 'x86_64-unknown-linux-musl' || matrix.target == 'aarch64-unknown-linux-musl'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools musl-dev
 
       - name: Build
-        if: matrix.use_cross != true
         run: |
           cargo build --locked --release --features plugins --target ${{ matrix.target }}
           cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}
         env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'aarch64-linux-gnu-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}
+          CC_aarch64_unknown_linux_musl: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}
 
       - name: Package (unix)
         if: matrix.archive == 'tar.gz'
@@ -413,7 +399,7 @@ jobs:
           done
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: asset-plugins-${{ matrix.slug }}
           path: dist/*
@@ -458,7 +444,7 @@ jobs:
           ref: ${{ needs.version.outputs.commit }}
 
       - name: Download asset artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: asset-plugins-${{ matrix.slug }}
           path: dist
@@ -513,7 +499,7 @@ jobs:
           ref: ${{ needs.version.outputs.commit }}
 
       - name: Download the smoke-tested binary
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: asset-plugins-linux-x86_64
           path: ${{ runner.temp }}/asset
@@ -533,7 +519,7 @@ jobs:
           COMMIT: ${{ needs.version.outputs.commit }}
 
       - name: Upload the attestations
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: attestations
           path: .cutver/attestations
@@ -550,6 +536,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      attestations: write
     steps:
       # This job is the only place the release is published, and `cutver release publish` is what makes it
       # irreversible: it creates the tag, pushes it, moves the floating major tag, runs
@@ -637,7 +624,7 @@ jobs:
         run: cutver plugin restore
 
       - name: Download the rendered release notes
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: release-notes
           # Outside the workspace on purpose: nothing transient belongs in the checkout. The notes are
@@ -650,7 +637,7 @@ jobs:
       # attestation is a machine record, not a source; the directory is exempt from the clean-tree
       # guard, so landing it in the workspace does not dirty the tree `cutver release publish` validates.
       - name: Download the gate attestations
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: attestations
           path: .cutver/attestations
@@ -670,7 +657,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
 
       - name: Download all asset artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: asset-*
@@ -682,7 +669,7 @@ jobs:
           sha256sum cutver-plugins-* > SHA256SUMS
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@v4
 
       - name: Sign SHA256SUMS with Cosign
         run: |
@@ -690,6 +677,11 @@ jobs:
             --yes \
             --bundle dist/SHA256SUMS.bundle \
             dist/SHA256SUMS
+
+      - name: Attest SLSA build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: 'dist/cutver-plugins-*'
 
       - name: Upload binaries into the draft release
         env:
@@ -901,8 +893,10 @@ jobs:
 
           sed -i 's/^          //' Formula/cutver.rb
 
-          git config user.name "cutver-release[bot]"
-          git config user.email "${{ secrets.CUTVER_APP_ID }}+cutver-release[bot]@users.noreply.github.com"
+          bot_slug="${{ steps.bot-token.outputs.app-slug }}"
+          bot_slug="${bot_slug:-cutver-release}"
+          git config user.name "${bot_slug}[bot]"
+          git config user.email "${{ secrets.CUTVER_APP_ID }}+${bot_slug}[bot]@users.noreply.github.com"
           git add Formula/cutver.rb
 
           if git diff --staged --quiet; then
@@ -971,8 +965,10 @@ jobs:
               f.write('\n')
           "
 
-          git config user.name "cutver-release[bot]"
-          git config user.email "${{ secrets.CUTVER_APP_ID }}+cutver-release[bot]@users.noreply.github.com"
+          bot_slug="${{ steps.bot-token.outputs.app-slug }}"
+          bot_slug="${bot_slug:-cutver-release}"
+          git config user.name "${bot_slug}[bot]"
+          git config user.email "${{ secrets.CUTVER_APP_ID }}+${bot_slug}[bot]@users.noreply.github.com"
           git add bucket/cutver.json
 
           if git diff --staged --quiet; then
@@ -1025,15 +1021,17 @@ jobs:
           bash scripts/winget-submit.sh "${VERSION}" winget
 
       - name: Smoke test fresh Cutver installation
-        # Pinned by commit, not by the floating `v1` tag: this step installs the binary users get, so
+        # Pinned by commit to v1.5.0, not by the floating `v1` tag: this step installs the binary users get, so
         # whatever runs here has to be a commit someone reviewed, not whatever `v1` points at today.
         # `plugins: true` is mandatory, not a preference: the lean archive is no longer published, so
         # the action's default resolution would ask for an asset this release does not carry.
-        uses: cutver/setup@f5750f14d73e8b98fd94227ea1ef631493504616
+        # `verify-signature: "true"` verifies `SHA256SUMS.bundle` using the cosign installed above.
+        uses: cutver/setup@886b52ae9acfc2d2ccd7e6501e7b01f3b38d9fb6
         with:
           version: ${{ needs.version.outputs.tag }}
           plugins: "true"
           cache: "false"
+          verify-signature: "true"
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify installed binary

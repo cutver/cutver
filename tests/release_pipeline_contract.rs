@@ -2568,7 +2568,6 @@ fn build_plugins_packages_and_smokes_cutver_mcp_beside_cutver() {
     let workflow = repo_text(".github/workflows/release.yml");
     let build = code(job(&workflow, "build-plugins"));
     for required in [
-        "cross build --locked --release -p cutver-mcp --target ${{ matrix.target }}",
         "cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}",
         "cp target/${{ matrix.target }}/release/cutver-mcp \"$OUT/\"",
         "Copy-Item \"target/${{ matrix.target }}/release/cutver-mcp.exe\" \"$out/\"",
@@ -2644,5 +2643,70 @@ fn release_commits_and_tags_require_ssh_signing_before_mutating() {
                 .unwrap_or_else(|| panic!("job `{job_id}` must configure `{needle}`"));
             assert!(at < gate_at, "`{needle}` must run before `{gate}` in job `{job_id}`");
         }
+    }
+}
+
+#[test]
+fn the_release_attests_slsa_build_provenance_before_promotion() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let publish = code(job(&workflow, "publish"));
+    for permission in ["      id-token: write", "      attestations: write"] {
+        assert!(
+            publish.contains(permission),
+            "the `publish` job must declare `{}` so `actions/attest@v4` can publish SLSA build provenance",
+            permission.trim()
+        );
+    }
+    let download_at = publish
+        .find("Download all asset artifacts")
+        .expect("the publish job must download all asset artifacts");
+    let sums_at = publish
+        .find("Generate SHA256SUMS")
+        .expect("the publish job must generate SHA256SUMS");
+    let attest_step = step_containing(&publish, "uses: actions/attest@v4");
+    assert!(
+        attest_step.contains("subject-path: 'dist/cutver-plugins-*'"),
+        "the SLSA provenance step must attest `dist/cutver-plugins-*`: {attest_step}"
+    );
+    let attest_at = publish
+        .find("uses: actions/attest@v4")
+        .expect("the publish job must attest SLSA build provenance");
+    let promote_at = publish
+        .find(PROMOTE_STABLE)
+        .expect("the publish job must promote the draft release");
+    assert!(
+        download_at < attest_at && sums_at < attest_at && attest_at < promote_at,
+        "SLSA build provenance must run after downloading assets and generating SHA256SUMS, and \
+         before promoting the draft release"
+    );
+}
+
+#[test]
+fn linux_arm64_builds_natively_on_ubuntu_arm_without_cross() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let build = code(job(&workflow, "build-plugins"));
+    for target in ["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl"] {
+        let entry = format!("- os: ubuntu-24.04-arm\n            target: {target}");
+        assert!(
+            build.contains(&entry),
+            "build-plugins must build `{target}` natively on `ubuntu-24.04-arm`"
+        );
+    }
+    for forbidden in ["taiki-e/install-action@cross", "cross build", "gcc-aarch64-linux-gnu"] {
+        assert!(
+            !build.contains(forbidden),
+            "build-plugins must not use `{forbidden}` now that Linux ARM64 builds natively"
+        );
+    }
+    for required in [
+        "if: matrix.target == 'x86_64-unknown-linux-musl' || matrix.target == 'aarch64-unknown-linux-musl'",
+        "sudo apt-get update && sudo apt-get install -y musl-tools musl-dev",
+        "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}",
+        "CC_aarch64_unknown_linux_musl: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}",
+    ] {
+        assert!(
+            build.contains(required),
+            "build-plugins must configure native musl tooling: missing `{required}`"
+        );
     }
 }

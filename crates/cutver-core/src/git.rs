@@ -7,8 +7,11 @@
 //! [`remote`].
 
 pub mod command;
+#[cfg(feature = "git-gix")]
+pub mod gix_adapter;
 pub mod log;
 pub mod ops;
+pub mod port;
 pub mod remote;
 pub mod status;
 pub mod tags;
@@ -24,6 +27,11 @@ pub use tests_support::init_test_repo;
 
 // Re-export types
 pub use types::{CommitSha, Error, RawCommit, TagError, TagName, TagPrefix};
+
+// Re-export hexagonal port and adapters
+#[cfg(feature = "git-gix")]
+pub use gix_adapter::GixReadAdapter;
+pub use port::{GitCliAdapter, GitPort, GitReader, GitWriter, HybridGitAdapter};
 
 // Re-export command execution / helpers
 pub use command::{run_git, stdout_text};

@@ -29,10 +29,22 @@ extism = { version = "1.42", optional = true }
 # enabling ureq's default (rustls) features adds NO new crates to Cargo.lock.
 ureq = { version = "3", optional = true }
 sha2 = { version = "0.11", optional = true }
+gix = { version = "0.91", optional = true, default-features = false, features = [
+    "revision",
+    "mailmap",
+    "status",
+    "sha1",
+    "index",
+    "attributes",
+    "excludes",
+    "dirwalk",
+    "blob-diff",
+] }
 
 [features]
 default = []
 plugins = ["dep:extism", "dep:ureq", "dep:sha2", "cutver-pdk/schema"]
+git-gix = ["dep:gix"]
 
 [dev-dependencies]
 # Unit tests inside the engine build temporary repositories and manifests. `tempfile` is already in

@@ -26,6 +26,7 @@ default = []
 # The CLI owns the flag and the engine owns the dependency: forwarding keeps one switch instead of
 # two spellings, and keeps the WebAssembly runtime out of every build that does not ask for it.
 plugins = ["cutver-core/plugins"]
+git-gix = ["cutver-core/git-gix"]
 
 [dev-dependencies]
 # `clap` is already a direct dependency above, so this adds NO new crates to Cargo.lock. The parity

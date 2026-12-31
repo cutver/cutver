@@ -11,6 +11,7 @@
 //! says so by name. `cutver_core::policy` arrived with `cutver-core 0.2.0`.
 
 pub use cutver_core::atomic;
+pub use cutver_core::attest;
 pub use cutver_core::bump;
 pub use cutver_core::changelog;
 pub use cutver_core::config;

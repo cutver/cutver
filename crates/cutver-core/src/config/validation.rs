@@ -123,7 +123,7 @@ fn validate_template_path(template: &str) -> Option<ManifestPath> {
 pub(super) mod keys;
 
 use keys::{
-    ARTIFACT_KEYS, CHANGELOG_KEYS, GATES_KEYS, GIT_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS, PUBLISH_KEYS,
+    ARTIFACT_KEYS, CHANGELOG_KEYS, GIT_KEYS, MANIFEST_KEYS, PERMISSIONS_KEYS, PLUGIN_KEYS, PUBLISH_KEYS,
     RELEASE_NOTES_KEYS, ROOT_KEYS, VERSION_KEYS, WORKSPACE_KEYS,
 };
 
@@ -147,7 +147,7 @@ pub(crate) fn reject_unknown_keys(text: &str) -> Result<(), ConfigError> {
             "release_notes" => check_section(value, RELEASE_NOTES_KEYS, "release_notes")?,
             "hooks" => crate::config::hooks::check(value)?,
             "publish" => check_section(value, PUBLISH_KEYS, "publish")?,
-            "gates" => check_section(value, GATES_KEYS, "gates")?,
+            "gates" => crate::config::gates::check(value)?,
             "manifest" => check_manifests(value)?,
             "artifact" => check_artifacts(value)?,
             "needs" => crate::config::needs::check(value)?,

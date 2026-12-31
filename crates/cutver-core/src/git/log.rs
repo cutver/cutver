@@ -8,6 +8,7 @@ mod authors;
 mod package;
 mod range;
 
+#[cfg(feature = "git-gix")]
 pub(crate) use authors::is_bot;
 pub use authors::{
     first_time_contributors, list_authors_before, list_authors_between, list_authors_since, resolve_author,

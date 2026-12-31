@@ -164,6 +164,46 @@ pub fn record(
     record_for_package(config, gate, commit, conclusion, run, None)
 }
 
+/// Optional metadata and signature fields attached when recording an attestation (ADR-0021).
+#[derive(Debug, Clone, Default)]
+pub struct RecordOptions<'a> {
+    pub run: Option<&'a str>,
+    pub package: Option<&'a str>,
+    pub timestamp: Option<String>,
+    pub artifacts: Option<Vec<ArtifactDigest>>,
+    pub signature: Option<AttestationSignature>,
+}
+
+/// Formats a [`std::time::SystemTime`] as an RFC 3339 UTC instant (`YYYY-MM-DDTHH:MM:SSZ`).
+pub fn format_rfc3339_utc(time: std::time::SystemTime) -> String {
+    let secs = time
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let hour = rem / 3_600;
+    let min = (rem % 3_600) / 60;
+    let sec = rem % 60;
+    let (year, month, day) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{min:02}:{sec:02}Z")
+}
+
+/// Howard Hinnant's days-to-civil algorithm (inverse of civil-to-days since 1970-01-01).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    (year, m as u32, d as u32)
+}
+
 /// Records one verdict optionally scoped to a workspace `package` (ADR-0017 Phase 3).
 pub fn record_for_package(
     config: &Config,
@@ -172,6 +212,27 @@ pub fn record_for_package(
     conclusion: Conclusion,
     run: Option<&str>,
     package: Option<&str>,
+) -> Result<Recorded, AttestError> {
+    record_with_options(
+        config,
+        gate,
+        commit,
+        conclusion,
+        RecordOptions {
+            run,
+            package,
+            ..RecordOptions::default()
+        },
+    )
+}
+
+/// Records one verdict with optional timestamp, artifact digests, and signature (ADR-0021).
+pub fn record_with_options(
+    config: &Config,
+    gate: &GateName,
+    commit: &str,
+    conclusion: Conclusion,
+    options: RecordOptions<'_>,
 ) -> Result<Recorded, AttestError> {
     let commit = CommitSha::parse(commit).map_err(|error| AttestError::InvalidCommit {
         commit: commit.to_string(),
@@ -185,13 +246,11 @@ pub fn record_for_package(
         commit: commit.as_str().to_string(),
         conclusion,
         verified_at: crate::changelog::format_date(std::time::SystemTime::now()),
-        run: run.map(str::to_string),
-        package: package.map(str::to_string),
-        // Reserved and inert: nothing attests an instant, an artifact digest or a signature yet
-        // (#449 S2), so a record this binary writes keeps the bytes it always had.
-        timestamp: None,
-        artifacts: None,
-        signature: None,
+        run: options.run.map(str::to_string),
+        package: options.package.map(str::to_string),
+        timestamp: options.timestamp,
+        artifacts: options.artifacts,
+        signature: options.signature,
     };
     let path = path_of(config, gate);
     write(config, gate, &path, &attestation)?;

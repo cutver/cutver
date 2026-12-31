@@ -88,6 +88,38 @@ pub(crate) fn verify_gates(config: &Config, requested: &[GateName], commit: &str
         if !attested.conclusion.passed() {
             return Err(failed_gate(config, gate, commit, attested));
         }
+        verify_gate_trust(config, gate, commit, attested)?;
+    }
+    Ok(())
+}
+
+fn verify_gate_trust(config: &Config, gate: &GateName, commit: &str, attested: &Attestation) -> Result<(), Error> {
+    let Some(trust) = config.gates.trust.clone() else {
+        return Ok(());
+    };
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let policy = crate::attest::VerificationPolicy {
+        expected_commit: commit.to_string(),
+        expected_package: None,
+        root_dir: config.root_dir.clone(),
+        now_unix,
+        trust,
+    };
+    let report =
+        crate::attest::verify_attestation_with_policy(attested, &policy).map_err(|err| Error::GateUntrusted {
+            gate: gate.to_string(),
+            commit: commit.to_string(),
+            detail: err.to_string(),
+        })?;
+    if !report.passed() {
+        return Err(Error::GateUntrusted {
+            gate: gate.to_string(),
+            commit: commit.to_string(),
+            detail: report.failure_summary(),
+        });
     }
     Ok(())
 }

@@ -151,6 +151,14 @@ pub enum Error {
         recorded: String,
     },
     #[error(
+        "required gate '{gate}' failed `[gates.trust]` verification for commit {commit}: {detail}\n  Where: `cutver release publish` gate trust verification, before the tag, the pushes and the publish commands\n  Fix: re-attest '{gate}' with a trusted signer or run `cutver gate verify {gate} --commit {commit}` for details. Nothing was tagged, pushed or executed."
+    )]
+    GateUntrusted {
+        gate: String,
+        commit: String,
+        detail: String,
+    },
+    #[error(
         "declared artifact glob '{pattern}' escapes the workspace root '{root}'\n  Where: resolving `[[artifact]]` declarations, before anything is tagged, pushed or executed\n  Fix: declare a glob relative to the workspace root that never walks out of it: no leading separator or drive, and no '..'. Nothing was tagged, pushed or executed."
     )]
     ArtifactGlobEscapes { pattern: String, root: String },

@@ -89,8 +89,17 @@ pub(crate) const HOOKS_KEYS: &[&str] = &[
 pub(super) const PUBLISH_KEYS: &[&str] = &["push", "commands", "default_timeout"];
 /// `[[artifact]]` is a closed key set: a typo here is rejected exactly like one in `[publish]`.
 pub(super) const ARTIFACT_KEYS: &[&str] = &["glob", "at_least", "description"];
-/// `[gates]` is a closed key set too: the attestation channel has exactly two knobs.
-pub(super) const GATES_KEYS: &[&str] = &["dir", "require"];
+/// `[gates]` is a closed key set: the attestation directory, required gates, and optional trust policy.
+pub(crate) const GATES_KEYS: &[&str] = &["dir", "require", "trust"];
+/// `[gates.trust]` policy keys (ADR-0021).
+pub(crate) const GATES_TRUST_KEYS: &[&str] = &[
+    "require_signed",
+    "issuer",
+    "workflow_ref",
+    "public_keys",
+    "max_age_seconds",
+    "trust_root_path",
+];
 /// `[needs.<phase>]` accepts the two checks that are decidable locally. `network` is deliberately
 /// absent: a probe the lean build cannot make would be a declaration nothing verifies (#326 gap 8).
 pub(crate) const NEEDS_KEYS: &[&str] = &["env", "path"];

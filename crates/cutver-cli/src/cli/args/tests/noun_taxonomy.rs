@@ -156,6 +156,7 @@ fn gate_attest_joins_the_gate_family_with_the_flags_it_had() {
                 conclusion,
                 run,
                 json,
+                ..
             },
     } = parses(&[
         "gate",
@@ -183,6 +184,8 @@ fn gate_attest_joins_the_gate_family_with_the_flags_it_had() {
             commit: "abc1234".into(),
             conclusion: Conclusion::Success,
             run: None,
+            sign_key: None,
+            artifact: Vec::new(),
             json,
         }
         .wants_json(),
@@ -248,10 +251,9 @@ fn the_first_level_is_a_noun_and_the_moved_verbs_are_gone() {
         );
     }
     assert!(
-        !root
-            .find_subcommand("gate")
+        root.find_subcommand("gate")
             .is_some_and(|gate| gate.get_subcommands().any(|sub| sub.get_name() == "verify")),
-        "S2 reserves `gate verify` for ADR-0009: this feature leaves the slot free, it does not fill it"
+        "ADR-0021 fills the reserved `gate verify` slot"
     );
 }
 

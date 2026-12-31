@@ -27,6 +27,7 @@ default = []
 # two spellings, and keeps the WebAssembly runtime out of every build that does not ask for it.
 plugins = ["cutver-core/plugins"]
 git-gix = ["cutver-core/git-gix"]
+attest-verify = ["cutver-core/attest-verify"]
 
 [dev-dependencies]
 # `clap` is already a direct dependency above, so this adds NO new crates to Cargo.lock. The parity
@@ -50,6 +51,7 @@ wat = "1"
 # digests, so the CLI needs it as a test-only dependency rather than as a second declaration of a
 # runtime dependency it no longer has. Already in Cargo.lock.
 sha2 = "0.11"
+zeroize = "1"
 
 # `tempfile` is already in Cargo.lock as a transitive dependency of `cbindgen`
 # (build tooling) and `wasmtime` (pulled in by the optional `extism` dependency),

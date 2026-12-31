@@ -17,6 +17,7 @@ pub use cutver_core::changelog;
 pub use cutver_core::config;
 pub use cutver_core::contract;
 pub use cutver_core::conventional;
+pub use cutver_core::engine;
 pub use cutver_core::git;
 pub use cutver_core::init;
 pub use cutver_core::manifest;

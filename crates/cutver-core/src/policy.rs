@@ -52,6 +52,16 @@ pub enum Policy {
     ResumeTag,
     /// Every `[publish] commands` entry is attested as done for the release commit.
     ResumeCommand,
+    /// Release channel is restricted to an explicit allowlist of branch names (ADR-0023).
+    BranchRestriction,
+    /// Active release freeze window blocks non-emergency releases (ADR-0023).
+    FreezeWindow,
+    /// Minimum required attested gates before release proceeds (ADR-0023).
+    MinimumGates,
+    /// Release commits must carry a valid signature (ADR-0023).
+    SignedCommits,
+    /// Release tags must carry a valid signature (ADR-0023).
+    SignedTags,
 }
 
 /// Whether the policy held.

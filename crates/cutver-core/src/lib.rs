@@ -20,6 +20,7 @@ pub mod changelog;
 pub mod config;
 pub mod contract;
 pub mod conventional;
+pub mod engine;
 pub mod git;
 pub mod init;
 pub mod manifest;

@@ -328,6 +328,7 @@ crate root => pub use cutver_core::changelog
 crate root => pub use cutver_core::config
 crate root => pub use cutver_core::contract
 crate root => pub use cutver_core::conventional
+crate root => pub use cutver_core::engine
 crate root => pub use cutver_core::git
 crate root => pub use cutver_core::init
 crate root => pub use cutver_core::manifest

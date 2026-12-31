@@ -292,3 +292,104 @@ fn the_machine_contract_has_one_home() {
          `crate::contract::…`: {leftovers:?}"
     );
 }
+
+/// Legacy production direct I/O sites inside `crates/cutver-core/src/` outside `ports/`, `proc.rs`,
+/// and `atomic.rs` (ADR-0023 ratchet). Counts may only shrink as modules migrate onto `EnginePorts`.
+const DIRECT_IO_EDGES: [(&str, usize); 15] = [
+    ("crates/cutver-core/src/bump/exec/transaction.rs", 1),
+    ("crates/cutver-core/src/changelog/render/template.rs", 1),
+    ("crates/cutver-core/src/config/needs.rs", 1),
+    ("crates/cutver-core/src/git/command.rs", 1),
+    ("crates/cutver-core/src/git/log/authors.rs", 2),
+    ("crates/cutver-core/src/git/ops.rs", 5),
+    ("crates/cutver-core/src/git/remote.rs", 2),
+    ("crates/cutver-core/src/plugin/cache.rs", 1),
+    ("crates/cutver-core/src/plugin/driver.rs", 2),
+    ("crates/cutver-core/src/plugin/driver/baseline.rs", 1),
+    ("crates/cutver-core/src/plugin/driver/process.rs", 1),
+    ("crates/cutver-core/src/plugin/install/apply.rs", 2),
+    ("crates/cutver-core/src/plugin/manage/restore.rs", 1),
+    ("crates/cutver-core/src/plugin/manage/update.rs", 1),
+    ("crates/cutver-core/src/preflight.rs", 1),
+];
+
+fn production_direct_io_count(text: &str) -> usize {
+    const NEEDLES: [&str; 6] = [
+        "std::process::Command",
+        "Command::new",
+        "std::env::var",
+        "env::var",
+        "std::fs::write",
+        "fs::write",
+    ];
+    let mut count = 0;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("#[cfg(test)]") {
+            break;
+        }
+        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        if NEEDLES.iter().any(|needle| trimmed.contains(needle)) {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn is_direct_io_governed(name: &str) -> bool {
+    name.starts_with("crates/cutver-core/src/")
+        && !name.ends_with("/tests.rs")
+        && !name.contains("/tests/")
+        && !name.ends_with("/tests_support.rs")
+        && !name.starts_with("crates/cutver-core/src/ports/")
+        && name != "crates/cutver-core/src/ports.rs"
+        && name != "crates/cutver-core/src/proc.rs"
+        && name != "crates/cutver-core/src/atomic.rs"
+}
+
+fn recorded_io_edge(name: &str) -> Option<usize> {
+    DIRECT_IO_EDGES
+        .iter()
+        .find(|(pinned, _)| *pinned == name)
+        .map(|(_, count)| *count)
+}
+
+/// ADR-0023 direct I/O ratchet: no new `Command::new`, `env::var`, or `fs::write` outside ports.
+#[test]
+fn cutver_core_direct_io_only_shrinks() {
+    let mut crept = Vec::new();
+    let mut seen = Vec::new();
+    for (name, text) in source_files() {
+        if !is_direct_io_governed(&name) {
+            continue;
+        }
+        let count = production_direct_io_count(&text);
+        if count == 0 {
+            continue;
+        }
+        seen.push(name.clone());
+        match recorded_io_edge(&name) {
+            None => crept.push(format!("{name} has {count} direct I/O site(s) and is not recorded")),
+            Some(cap) if count > cap => crept.push(format!("{name} grew from {cap} to {count} direct I/O site(s)")),
+            Some(cap) if count < cap => crept.push(format!(
+                "{name} shrank from {cap} to {count}: lower its DIRECT_IO_EDGES entry"
+            )),
+            Some(_) => {}
+        }
+    }
+    assert!(
+        crept.is_empty(),
+        "new direct I/O inside `cutver-core` must go through `ports/` (ADR-0023): {crept:?}"
+    );
+    let stale: Vec<&str> = DIRECT_IO_EDGES
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| !seen.iter().any(|found| found == name))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these files no longer have direct I/O; delete their DIRECT_IO_EDGES entry: {stale:?}"
+    );
+}

@@ -1,10 +1,10 @@
-# cutver-pdk's public surface, pinned. `crates/cutver-pdk/tests/api_signatures/main.rs`
+# cutver-pdk's public surface, pinned. `crates/cutver-pdk/tests/api_signatures.rs`
 # derives this file from `src/`; read its module comment before editing a line.
 # One line per pinned declaration, as `<module path> => <declaration>`.
 # Refresh: API_SNAPSHOT=update cargo test -p cutver-pdk --test api_signatures
 # The refresh is refused until `[package] version` in this crate's manifest moves:
 # the version and the surface it names move in the same commit.
-format 1
+format 2
 version 0.4.0
 
 changelog => pub struct ChangelogRenderRequest { pub root_dir: String, pub version: String, pub tag_name: String, pub previous_tag: Option<String>, pub release_date: String, pub commits: Vec<PluginCommitEntry>, pub repository: Option<String>, pub compare_url: Option<String>, pub is_prerelease: bool, pub contributors: Vec<PluginContributor>, }
@@ -104,7 +104,15 @@ schema => pub struct ManifestV1Schema { pub read_request: ManifestReadRequest, p
 schema => pub struct PluginContractSchema { pub invocation: PluginInvocation, pub capability: Capability, pub operation: PluginOperation, pub manifest_v1: ManifestV1Schema, pub lifecycle_v1: LifecycleV1Schema, pub changelog_v1: ChangelogV1Schema, pub versioning_v1: VersioningV1Schema, pub forge_v1: ForgeV1Schema, }
 schema => pub struct VersioningV1Schema { pub compute_request: VersioningComputeRequest, pub compute_response: VersioningComputeResponse, }
 types => impl Capability pub const fn as_str(&self) -> &'static str
+types => impl FromStr for Capability
+types => impl FromStr for PluginOperation
 types => impl PluginOperation pub const fn as_str(&self) -> &'static str
+types => impl fmt::Display for Capability
+types => impl fmt::Display for ParseCapabilityError
+types => impl fmt::Display for ParsePluginOperationError
+types => impl fmt::Display for PluginOperation
+types => impl std::error::Error for ParseCapabilityError
+types => impl std::error::Error for ParsePluginOperationError
 types => pub enum Capability { ManifestV1, LifecycleV1, ChangelogV1, VersioningV1, ForgeV1, }
 types => pub enum PluginOperation { Read, Write, ReadDependencies, WriteDependencyRequirement, ReadLockfile, OnPreBump, OnPostBump, OnPostCommit, OnPrePublish, OnPostTag, OnPostPush, OnPostRelease, OnPrePromote, OnPostPromote, OnPostNotesSync, OnRollback, OnPublishFailed, Render, Compute, UpsertRelease, SyncNotes, UploadAsset, }
 types => pub struct ParseCapabilityError(pub String);

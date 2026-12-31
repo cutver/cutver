@@ -666,16 +666,22 @@ dependencies = [
  "serde",
  "serde_json",
  "syn 3.0.10",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
 name = "cutver-mcp"
 version = "0.1.0"
 dependencies = [
+ "quote",
  "rmcp",
  "serde",
  "serde_json",
+ "syn 3.0.10",
+ "tempfile",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

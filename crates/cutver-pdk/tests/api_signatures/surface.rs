@@ -16,7 +16,7 @@ pub(crate) const UPDATE_ENV: &str = "API_SNAPSHOT";
 pub(crate) const UPDATE_VALUE: &str = "update";
 /// The format of the file this test reads. A different number is a newer file, and reading it half-way
 /// would be worse than refusing it.
-const FORMAT: &str = "1";
+const FORMAT: &str = "2";
 /// The one command a red tells the reader to run.
 pub(crate) const REFRESH: &str = "API_SNAPSHOT=update cargo test -p cutver-pdk --test api_signatures";
 
@@ -29,12 +29,13 @@ pub(crate) const REFRESH: &str = "API_SNAPSHOT=update cargo test -p cutver-pdk -
 struct Snapshot {
     version: String,
     surface: Vec<String>,
+    format_matches: bool,
 }
 
 impl Snapshot {
     fn render(&self) -> String {
         let mut text = String::new();
-        text.push_str("# cutver-pdk's public surface, pinned. `crates/cutver-pdk/tests/api_signatures/main.rs`\n");
+        text.push_str("# cutver-pdk's public surface, pinned. `crates/cutver-pdk/tests/api_signatures.rs`\n");
         text.push_str("# derives this file from `src/`; read its module comment before editing a line.\n");
         text.push_str("# One line per pinned declaration, as `<module path> => <declaration>`.\n");
         text.push_str(&format!("# Refresh: {REFRESH}\n"));
@@ -53,7 +54,7 @@ impl Snapshot {
 /// The verdict for one crate root. `Err` carries the whole explanation, because a gate that fails
 /// with `assertion failed` is a gate the next reader bypasses.
 pub(crate) fn gate(root: &Path) -> Result<(), String> {
-    let current = collect(root);
+    let current = collect(root)?;
     let snapshot = root.join(SNAPSHOT);
     let committed = read_snapshot(&snapshot)?.ok_or_else(|| {
         format!(
@@ -61,6 +62,15 @@ pub(crate) fn gate(root: &Path) -> Result<(), String> {
             snapshot.display()
         )
     })?;
+
+    if !committed.format_matches {
+        return Err(format!(
+            "{} uses an older snapshot format (expected format {FORMAT}). Move `[package] version` in {} \
+             and refresh the snapshot:\n\n  {REFRESH}\n",
+            snapshot.display(),
+            root.join("Cargo.toml").display(),
+        ));
+    }
 
     let moved = current.surface != committed.surface;
     let version_stands_still = current.version == committed.version;
@@ -102,7 +112,7 @@ pub(crate) fn gate(root: &Path) -> Result<(), String> {
 /// The only writer, and the enforcement of S4: a refresh while the version stands still is refused,
 /// so a surface change can never be absorbed by running the refresh instead of moving the version.
 pub(crate) fn refresh(root: &Path) -> Result<(), String> {
-    let current = collect(root);
+    let current = collect(root)?;
     let snapshot = root.join(SNAPSHOT);
     if let Some(committed) = read_snapshot(&snapshot)?
         && committed.version == current.version
@@ -128,6 +138,7 @@ fn read_snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     };
     let text = text.replace("\r\n", "\n");
     let mut format_seen = false;
+    let mut format_matches = false;
     let mut version = None;
     let mut surface = Vec::new();
     for line in text.lines() {
@@ -137,14 +148,8 @@ fn read_snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
         }
         if let Some(written) = line.strip_prefix("format ") {
             let written = written.trim();
-            if written != FORMAT {
-                return Err(format!(
-                    "{} was written in format {written}, which this test does not read; refresh it with \
-                     `{REFRESH}`",
-                    path.display()
-                ));
-            }
             format_seen = true;
+            format_matches = written == FORMAT;
         } else if let Some(written) = line.strip_prefix("version ") {
             version = Some(written.trim().to_string());
         } else {
@@ -153,8 +158,7 @@ fn read_snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
     }
     if !format_seen {
         return Err(format!(
-            "{} has no `format {FORMAT}` line, so it was not written by this test; refresh it with \
-             `{REFRESH}`",
+            "{} has no `format` line, so it was not written by this test; refresh it with `{REFRESH}`",
             path.display()
         ));
     }
@@ -162,7 +166,11 @@ fn read_snapshot(path: &Path) -> Result<Option<Snapshot>, String> {
         version.ok_or_else(|| format!("{} has no `version` line; refresh it with `{REFRESH}`", path.display()))?;
     surface.sort();
     surface.dedup();
-    Ok(Some(Snapshot { version, surface }))
+    Ok(Some(Snapshot {
+        version,
+        surface,
+        format_matches,
+    }))
 }
 
 /// What moved, named line by line. Both sides are sorted and deduplicated, so a diff is arithmetic.
@@ -219,13 +227,30 @@ fn differences(current: &Snapshot, committed: &Snapshot) -> String {
 
 /// Derive one crate root's surface: the manifest's version, and the pinned declarations of every
 /// module reachable through `mod` declarations from `src/lib.rs`.
-fn collect(root: &Path) -> Snapshot {
+fn collect(root: &Path) -> Result<Snapshot, String> {
     let version = manifest_version(&root.join("Cargo.toml"));
     let mut surface = Vec::new();
-    collect_file(&root.join("src").join("lib.rs"), "", &mut surface);
+    let mut blind_spots = Vec::new();
+    collect_file(&root.join("src").join("lib.rs"), "", &mut surface, &mut blind_spots);
+    if !blind_spots.is_empty() {
+        return Err(format!(
+            "macro-generated items are invisible to the `syn`-based API surface gate (#500, ADR-0024):\n{}\n\
+             Move declarative generation into an audited proc-macro or teach `api_signatures` how to expand it \
+             before adding macros under `src/`.",
+            blind_spots
+                .iter()
+                .map(|spot| format!("  - {spot}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ));
+    }
     surface.sort();
     surface.dedup();
-    Snapshot { version, surface }
+    Ok(Snapshot {
+        version,
+        surface,
+        format_matches: true,
+    })
 }
 
 /// `[package] version`, read as TOML rather than scanned: hand-parsing a manifest is how the lock
@@ -250,10 +275,10 @@ fn manifest_version(manifest: &Path) -> String {
         .to_string()
 }
 
-fn collect_file(file: &Path, module: &str, surface: &mut Vec<String>) {
+fn collect_file(file: &Path, module: &str, surface: &mut Vec<String>, blind_spots: &mut Vec<String>) {
     let text = std::fs::read_to_string(file).unwrap_or_else(|err| panic!("failed to read {}: {err}", file.display()));
     let parsed = syn::parse_file(&text).unwrap_or_else(|err| panic!("failed to parse {}: {err}", file.display()));
-    collect_items(&parsed.items, module, &child_dir(file), file, surface);
+    collect_items(&parsed.items, module, &child_dir(file), file, surface, blind_spots);
 }
 
 /// Where a `mod name;` declared in this file resolves to. Rust looks beside the file for
@@ -282,10 +307,17 @@ fn resolve_module(dir: &Path, name: &str) -> Option<PathBuf> {
     nested.is_file().then_some(nested)
 }
 
-fn collect_items(items: &[syn::Item], module: &str, dir: &Path, file: &Path, surface: &mut Vec<String>) {
+fn collect_items(
+    items: &[syn::Item],
+    module: &str,
+    dir: &Path,
+    file: &Path,
+    surface: &mut Vec<String>,
+    blind_spots: &mut Vec<String>,
+) {
     for item in items {
         match item {
-            syn::Item::Mod(declaration) => collect_module(declaration, module, dir, file, surface),
+            syn::Item::Mod(declaration) => collect_module(declaration, module, dir, file, surface, blind_spots),
             syn::Item::Use(re_export) if is_pinned(&re_export.vis, &re_export.attrs) => {
                 // Flattened rather than pinned verbatim: rustfmt re-wraps a use group when a
                 // neighbouring name grows, and reformatting is not a surface change.
@@ -339,32 +371,51 @@ fn collect_items(items: &[syn::Item], module: &str, dir: &Path, file: &Path, sur
             syn::Item::Trait(item) if is_pinned(&item.vis, &item.attrs) => {
                 push(surface, module, trait_surface(item));
             }
-            syn::Item::Impl(item) if !has_cfg_test(&item.attrs) && item.trait_.is_none() => {
-                // Inherent impls only: a trait impl's contract is the trait's own definition, which
-                // is pinned where the trait is declared.
-                for member in impl_surface(item) {
-                    push(surface, module, member);
+            syn::Item::Impl(item) if !has_cfg_test(&item.attrs) => match item.trait_.is_some() {
+                false => {
+                    for member in impl_surface(item) {
+                        push(surface, module, member);
+                    }
                 }
-            }
-            syn::Item::Macro(item) if has_macro_export(&item.attrs) => {
-                push(
-                    surface,
-                    module,
-                    format!(
-                        "pub {} !",
-                        item.ident.as_ref().map_or_else(
-                            || panic!("a `#[macro_export]` macro in {module} has no name; this test cannot pin it"),
-                            ToString::to_string,
-                        )
-                    ),
-                );
+                true => {
+                    push(surface, module, trait_impl_surface(item));
+                }
+            },
+            syn::Item::Macro(item) if !has_cfg_test(&item.attrs) => {
+                if has_macro_export(&item.attrs) {
+                    push(
+                        surface,
+                        module,
+                        format!(
+                            "pub {} !",
+                            item.ident.as_ref().map_or_else(
+                                || panic!("a `#[macro_export]` macro in {module} has no name; this test cannot pin it"),
+                                ToString::to_string,
+                            )
+                        ),
+                    );
+                } else {
+                    let at = if module.is_empty() { "crate root" } else { module };
+                    let kind = match &item.ident {
+                        Some(name) => format!("macro_rules! {name}"),
+                        None => format!("item macro `{}`", normalize(&item.mac.path)),
+                    };
+                    blind_spots.push(format!("{} ({at}): {kind}", file.display()));
+                }
             }
             _ => {}
         }
     }
 }
 
-fn collect_module(declaration: &syn::ItemMod, module: &str, dir: &Path, file: &Path, surface: &mut Vec<String>) {
+fn collect_module(
+    declaration: &syn::ItemMod,
+    module: &str,
+    dir: &Path,
+    file: &Path,
+    surface: &mut Vec<String>,
+    blind_spots: &mut Vec<String>,
+) {
     // `#[cfg(test)] mod tests;` is most of this crate's test code. It is not published surface, and
     // walking it would pin helper structs a reader never sees in a release.
     if has_cfg_test(&declaration.attrs) {
@@ -376,7 +427,7 @@ fn collect_module(declaration: &syn::ItemMod, module: &str, dir: &Path, file: &P
         push(surface, module, format!("pub mod {name}"));
     }
     match &declaration.content {
-        Some((_, items)) => collect_items(items, &child, &dir.join(&name), file, surface),
+        Some((_, items)) => collect_items(items, &child, &dir.join(&name), file, surface, blind_spots),
         None => {
             let child_file = resolve_module(dir, &name).unwrap_or_else(|| {
                 panic!(
@@ -386,7 +437,7 @@ fn collect_module(declaration: &syn::ItemMod, module: &str, dir: &Path, file: &P
                     file.display()
                 )
             });
-            collect_file(&child_file, &child, surface);
+            collect_file(&child_file, &child, surface, blind_spots);
         }
     }
 }
@@ -500,6 +551,27 @@ fn trait_surface(item: &syn::ItemTrait) -> String {
         }
     }
     normalize(item.to_token_stream())
+}
+
+fn trait_impl_surface(item: &syn::ItemImpl) -> String {
+    let mut head = String::from("impl");
+    if item.unsafety.is_some() {
+        head = format!("unsafe {head}");
+    }
+    if !item.generics.params.is_empty() {
+        head.push_str(&normalize(item.generics.to_token_stream()));
+    }
+    if let Some((path, _)) = &item.trait_ {
+        head.push(' ');
+        head.push_str(&normalize(path));
+        head.push_str(" for ");
+    }
+    head.push_str(&normalize(&item.self_ty));
+    if let Some(where_clause) = &item.generics.where_clause {
+        head.push(' ');
+        head.push_str(&normalize(where_clause));
+    }
+    head
 }
 
 fn impl_surface(item: &syn::ItemImpl) -> Vec<String> {

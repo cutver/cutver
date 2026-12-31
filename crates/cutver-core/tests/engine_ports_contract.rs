@@ -55,7 +55,7 @@ fn setup_repo() -> (tempfile::TempDir, Config) {
     run_git(root, &["add", "lib.rs"]);
     run_git(root, &["commit", "-m", "feat: add run", "-q"]);
 
-    let cfg = cutver_core::config::load(&root.join("cutver.toml")).expect("load config");
+    let cfg = cutver_core::config::load(root.join("cutver.toml")).expect("load config");
     (dir, cfg)
 }
 

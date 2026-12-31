@@ -7,6 +7,8 @@
 format 2
 version 0.1.0
 
+crate root => pub fn cutver_op(attr: TokenStream, item: TokenStream) -> TokenStream
 crate root => pub fn derive_cutver_domain_type(input: TokenStream) -> TokenStream
 crate root => pub fn derive_cutver_error(input: TokenStream) -> TokenStream
 crate root => pub fn derive_cutver_event(input: TokenStream) -> TokenStream
+op => impl Parse for OpArgs

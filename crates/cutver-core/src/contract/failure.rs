@@ -27,7 +27,7 @@ pub enum FailureCode {
 
 impl FailureCode {
     /// The stable, lowercase snake_case string the envelope carries in `error.code`.
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Attest => "attest",
             Self::Bump => "bump",

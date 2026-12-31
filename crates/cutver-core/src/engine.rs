@@ -33,7 +33,7 @@ pub use policy_eval::{EnginePolicyReport, FreezeWindow, PolicyContext, PolicyEng
 #[derive(Debug, Error)]
 pub enum EngineError {
     #[error(transparent)]
-    Bump(#[from] bump::Error),
+    Bump(Box<bump::Error>),
     #[error(transparent)]
     Git(#[from] crate::git::Error),
     #[error(transparent)]
@@ -50,6 +50,12 @@ pub enum EngineError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Serialization(#[from] serde_json::Error),
+}
+
+impl From<bump::Error> for EngineError {
+    fn from(err: bump::Error) -> Self {
+        Self::Bump(Box::new(err))
+    }
 }
 
 /// Serialized release plan snapshot bound to a cryptographic [`crate::ports::PlanDigest`].

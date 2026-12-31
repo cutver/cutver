@@ -6,6 +6,7 @@ members = [
     "crates/cutver-core",
     "crates/cutver-cli",
     "crates/cutver-mcp",
+    "crates/xtask",
 ]
 default-members = ["crates/cutver-cli"]
 

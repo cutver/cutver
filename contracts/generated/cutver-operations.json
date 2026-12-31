@@ -1,0 +1,290 @@
+{
+  "errors": [
+    {
+      "code": "attest",
+      "exit_code": 1,
+      "summary": "gate attestation signing or verification failed"
+    },
+    {
+      "code": "bump",
+      "exit_code": 1,
+      "summary": "release bump, promote, or rollback failed"
+    },
+    {
+      "code": "changelog",
+      "exit_code": 1,
+      "summary": "changelog extraction or rendering failed"
+    },
+    {
+      "code": "changelog_check",
+      "exit_code": 1,
+      "summary": "changelog drift check failed"
+    },
+    {
+      "code": "config",
+      "exit_code": 1,
+      "summary": "configuration loading or validation failed"
+    },
+    {
+      "code": "doctor",
+      "exit_code": 1,
+      "summary": "workspace doctor execution failed"
+    },
+    {
+      "code": "external",
+      "exit_code": 1,
+      "summary": "external subcommand execution failed"
+    },
+    {
+      "code": "init",
+      "exit_code": 1,
+      "summary": "configuration initialization failed"
+    },
+    {
+      "code": "notes_sync",
+      "exit_code": 1,
+      "summary": "release notes synchronization failed"
+    },
+    {
+      "code": "open",
+      "exit_code": 1,
+      "summary": "repository URL resolution or open failed"
+    },
+    {
+      "code": "plan",
+      "exit_code": 1,
+      "summary": "release plan computation failed"
+    },
+    {
+      "code": "plugin",
+      "exit_code": 1,
+      "summary": "plugin discovery, grant, or invocation failed"
+    },
+    {
+      "code": "promote",
+      "exit_code": 1,
+      "summary": "channel promotion failed"
+    },
+    {
+      "code": "publish",
+      "exit_code": 1,
+      "summary": "release publish phase failed"
+    },
+    {
+      "code": "report",
+      "exit_code": 1,
+      "summary": "report rendering or file write failed"
+    }
+  ],
+  "operations": [
+    {
+      "feature_gate": null,
+      "id": "release.plan",
+      "mutating": false,
+      "noun": "release",
+      "requires_authorization": false,
+      "verb": "plan"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.bump",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "bump"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.apply",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "apply"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.promote",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "promote"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.publish",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "publish"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.notes_sync",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "notes-sync"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.status",
+      "mutating": false,
+      "noun": "release",
+      "requires_authorization": false,
+      "verb": "status"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.commits",
+      "mutating": false,
+      "noun": "release",
+      "requires_authorization": false,
+      "verb": "commits"
+    },
+    {
+      "feature_gate": null,
+      "id": "release.rollback",
+      "mutating": true,
+      "noun": "release",
+      "requires_authorization": true,
+      "verb": "rollback"
+    },
+    {
+      "feature_gate": null,
+      "id": "doctor.check",
+      "mutating": false,
+      "noun": "doctor",
+      "requires_authorization": false,
+      "verb": "check"
+    },
+    {
+      "feature_gate": null,
+      "id": "doctor.fix",
+      "mutating": true,
+      "noun": "doctor",
+      "requires_authorization": true,
+      "verb": "fix"
+    },
+    {
+      "feature_gate": null,
+      "id": "workspace.list",
+      "mutating": false,
+      "noun": "workspace",
+      "requires_authorization": false,
+      "verb": "list"
+    },
+    {
+      "feature_gate": null,
+      "id": "workspace.graph",
+      "mutating": false,
+      "noun": "workspace",
+      "requires_authorization": false,
+      "verb": "graph"
+    },
+    {
+      "feature_gate": null,
+      "id": "workspace.affected",
+      "mutating": false,
+      "noun": "workspace",
+      "requires_authorization": false,
+      "verb": "affected"
+    },
+    {
+      "feature_gate": null,
+      "id": "manifest.list",
+      "mutating": false,
+      "noun": "manifest",
+      "requires_authorization": false,
+      "verb": "list"
+    },
+    {
+      "feature_gate": null,
+      "id": "manifest.check",
+      "mutating": false,
+      "noun": "manifest",
+      "requires_authorization": false,
+      "verb": "check"
+    },
+    {
+      "feature_gate": null,
+      "id": "manifest.set",
+      "mutating": true,
+      "noun": "manifest",
+      "requires_authorization": true,
+      "verb": "set"
+    },
+    {
+      "feature_gate": null,
+      "id": "manifest.diff",
+      "mutating": false,
+      "noun": "manifest",
+      "requires_authorization": false,
+      "verb": "diff"
+    },
+    {
+      "feature_gate": null,
+      "id": "gate.list",
+      "mutating": false,
+      "noun": "gate",
+      "requires_authorization": false,
+      "verb": "list"
+    },
+    {
+      "feature_gate": null,
+      "id": "gate.add",
+      "mutating": true,
+      "noun": "gate",
+      "requires_authorization": true,
+      "verb": "add"
+    },
+    {
+      "feature_gate": null,
+      "id": "gate.remove",
+      "mutating": true,
+      "noun": "gate",
+      "requires_authorization": true,
+      "verb": "remove"
+    },
+    {
+      "feature_gate": null,
+      "id": "gate.attest",
+      "mutating": true,
+      "noun": "gate",
+      "requires_authorization": true,
+      "verb": "attest"
+    },
+    {
+      "feature_gate": "attest-verify",
+      "id": "gate.verify",
+      "mutating": false,
+      "noun": "gate",
+      "requires_authorization": false,
+      "verb": "verify"
+    },
+    {
+      "feature_gate": null,
+      "id": "config.show",
+      "mutating": false,
+      "noun": "config",
+      "requires_authorization": false,
+      "verb": "show"
+    },
+    {
+      "feature_gate": null,
+      "id": "config.validate",
+      "mutating": false,
+      "noun": "config",
+      "requires_authorization": false,
+      "verb": "validate"
+    },
+    {
+      "feature_gate": null,
+      "id": "repo.info",
+      "mutating": false,
+      "noun": "repo",
+      "requires_authorization": false,
+      "verb": "info"
+    }
+  ],
+  "schemaVersion": 1
+}

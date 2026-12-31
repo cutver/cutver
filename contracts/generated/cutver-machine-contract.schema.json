@@ -1,0 +1,390 @@
+{
+  "$defs": {
+    "DoctorReport": {
+      "required": [
+        "ok",
+        "checks",
+        "version_drift",
+        "warnings",
+        "plugins",
+        "needs"
+      ],
+      "type": "object"
+    },
+    "EngineEvent": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "run_started"
+            },
+            "operation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "operation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "phase_changed"
+            },
+            "phase": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "phase"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "step_progress"
+            },
+            "step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "step",
+            "detail"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "plan_computed"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "digest",
+            "tag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "warning"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "process_output"
+            },
+            "line": {
+              "type": "string"
+            },
+            "stream": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "stream",
+            "line"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "rollback_triggered"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "run_finished"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ok",
+            "summary"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ErrorEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "$ref": "#/$defs/FailureCode"
+            },
+            "exitCode": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "exitCode",
+            "message"
+          ],
+          "type": "object"
+        },
+        "schemaVersion": {
+          "const": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "error"
+      ],
+      "type": "object"
+    },
+    "EventEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/EngineEvent"
+        },
+        "phase": {
+          "$ref": "#/$defs/RunPhase"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "run_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tier": {
+          "$ref": "#/$defs/EventTier"
+        },
+        "ts": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "run_id",
+        "seq",
+        "ts",
+        "repo",
+        "tier",
+        "phase",
+        "event"
+      ],
+      "type": "object"
+    },
+    "EventTier": {
+      "enum": [
+        "lifecycle",
+        "stream"
+      ],
+      "type": "string"
+    },
+    "FailureCode": {
+      "enum": [
+        "attest",
+        "bump",
+        "changelog",
+        "changelog_check",
+        "config",
+        "doctor",
+        "external",
+        "init",
+        "notes_sync",
+        "open",
+        "plan",
+        "plugin",
+        "promote",
+        "publish",
+        "report"
+      ],
+      "type": "string"
+    },
+    "OperationId": {
+      "enum": [
+        "release.plan",
+        "release.bump",
+        "release.apply",
+        "release.promote",
+        "release.publish",
+        "release.notes_sync",
+        "release.status",
+        "release.commits",
+        "release.rollback",
+        "doctor.check",
+        "doctor.fix",
+        "workspace.list",
+        "workspace.graph",
+        "workspace.affected",
+        "manifest.list",
+        "manifest.check",
+        "manifest.set",
+        "manifest.diff",
+        "gate.list",
+        "gate.add",
+        "gate.remove",
+        "gate.attest",
+        "gate.verify",
+        "config.show",
+        "config.validate",
+        "repo.info"
+      ],
+      "type": "string"
+    },
+    "OperationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "feature_gate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/OperationId"
+        },
+        "mutating": {
+          "type": "boolean"
+        },
+        "noun": {
+          "type": "string"
+        },
+        "requires_authorization": {
+          "type": "boolean"
+        },
+        "verb": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "noun",
+        "verb",
+        "mutating",
+        "requires_authorization",
+        "feature_gate"
+      ],
+      "type": "object"
+    },
+    "PlanDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "PublishDocument": {
+      "required": [
+        "tag",
+        "commit",
+        "dry_run",
+        "tag_skipped",
+        "pushed_refs",
+        "floating_tag_moved",
+        "publish_commands",
+        "post_release"
+      ],
+      "type": "object"
+    },
+    "ReleaseDocument": {
+      "required": [
+        "released",
+        "deferred",
+        "version",
+        "tag",
+        "commit",
+        "manifests",
+        "publish_commands",
+        "commit_message"
+      ],
+      "type": "object"
+    },
+    "RunPhase": {
+      "enum": [
+        "load_config",
+        "inspect_git",
+        "compute_plan",
+        "preflight",
+        "await_auth",
+        "apply",
+        "hooks",
+        "git",
+        "publish",
+        "rollback",
+        "finished"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://cutver.dev/schemas/cutver-machine-contract.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "schemaVersion"
+  ],
+  "title": "Cutver Machine Contract",
+  "type": "object"
+}

@@ -9,10 +9,13 @@
 //! library embedders) renders the exact same machine documents from one single source of truth
 //! (#438, #498, ADR-0023).
 
+pub mod catalog;
 pub mod doctor;
 pub mod events;
 pub mod failure;
 pub mod release;
+
+pub use catalog::{ERROR_CATALOG, ErrorSpec, OPERATION_CATALOG, OperationSpec};
 
 pub use doctor::{
     BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,

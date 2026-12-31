@@ -422,7 +422,7 @@ fn failure_code_atoms() -> BTreeSet<String> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()
-        .position(|line| line.contains("pub fn as_str(self)"))
+        .position(|line| line.contains("fn as_str(self)"))
         .expect("FailureCode::as_str is where the published code strings live");
     let mut atoms = BTreeSet::new();
     for line in &lines[start + 1..] {

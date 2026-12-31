@@ -12,10 +12,11 @@ body:
         this form asks for the outcome and for the boundary the request sits on.
 
         The boundary is Pillar VII.1 of [the architectural and quality contract](https://github.com/cutver/cutver/blob/main/CONTRACT.md):
-        GitHub is a channel and never an identity, the core grows no HTTP client and no provider SDK,
-        and plugins extend the four typed slots and nothing else. A request that crosses that line is
-        a maintainer's call, stated in the pull request and in the changelog — the point of asking here
-        is that nobody discovers it in review.
+        cutver is a modular, feature-gated release platform whose default core stays lean and offline,
+        while opt-in Cargo features on `cutver-core` and the CLI may enable plugins, native Git,
+        network transports, cryptography, and integrations. Five plugin capabilities ship today
+        (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`, `ForgeV1`). Every addition must
+        preserve operational safety, memory safety, and performance.
 
   - type: textarea
     id: outcome
@@ -50,9 +51,10 @@ body:
       label: Does it stay inside the scope boundary?
       description: Answer for the request, not for the implementation you have in mind. A "no" is not a rejection — it is a scope decision, which is a different and slower path than a feature.
       options:
-        - "Yes — it stays inside the repository: stdio, exit codes, files."
-        - "Yes — it fits one of the four typed plugin slots: ManifestV1, LifecycleV1, ChangelogV1, VersioningV1."
-        - "No — it needs a new capability in the core, so this is a scope decision for the maintainer."
+        - "Yes — it stays inside the default offline core: stdio, exit codes, files."
+        - "Yes — it fits one of the five typed plugin slots: ManifestV1, LifecycleV1, ChangelogV1, VersioningV1, ForgeV1."
+        - "Yes — it is an opt-in platform feature (Cargo feature on cutver-core / CLI, including network, Git, or crypto) that preserves safety, memory safety, and performance."
+        - "No — it requires a new wire contract, breaking change, or scope decision for the maintainer."
     validations:
       required: true
 

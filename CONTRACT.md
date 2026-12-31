@@ -7,9 +7,23 @@
 
 ## Vision & Objective
 
-`cutver` is a mission-critical release orchestration engine. It touches canonical Git histories, mutates package manifests across diverse ecosystems, generates changelogs, tags releases, and triggers production deployment hooks.
+`cutver` is a modular, feature-gated release platform built around an embeddable Rust engine
+(`cutver-core`), shared wire contract (`cutver-pdk`), CLI (`cutver`), and sibling adapters
+(`cutver-mcp`, CI actions, and plugins). It touches canonical Git histories, mutates package
+manifests across diverse ecosystems, generates changelogs, tags releases, and triggers production
+deployment hooks.
 
-Because developers and automated CI/CD pipelines entrust `cutver` with their canonical versioning and release workflows, software quality in this project is not an afterthought—it is a non-negotiable prerequisite.
+Downstream integrators embedding `cutver-core` and operators using the `cutver` CLI may enable
+capabilities on demand (including WASM plugins, native Git adapters, network transports,
+cryptographic attestations, and forge or registry integrations). Three invariants are never
+compromised as the platform evolves:
+
+1. **Operational safety**: two-phase compute/apply, RAII atomic rollback, fail-closed guards,
+   non-destructive Git defaults, and zero ambient authority.
+2. **Memory safety**: safe Rust boundaries, pure-Rust defaults avoiding unsafe C toolchains unless
+   explicitly justified, and isolated plugin runtimes.
+3. **Performance and on-demand footprint**: a lean, fast, offline-capable `default = []` build,
+   zero runtime cost for disabled features, and measured latency and binary size per release.
 
 ---
 
@@ -56,6 +70,7 @@ own level inline.
 | Functional Core, Imperative Shell | **Judgement** | Review of the boundary: no walk tells a domain module from an adapter, so the seam is a human call |
 | Two-Phase Mutation & Atomic Rollback | **Judgement** | Review of the transaction seam; `tests/e2e_*` exercise the behaviour without proving it |
 | Concurrency Boundaries & Mutation Serialization | **Judgement** | Review: where a spawn may appear is a design property, not a measurable one |
+| Memory Safety & Pure-Rust Boundaries | **Judgement** | Review: safe-Rust boundaries and pure-Rust dependency choices are architectural calls |
 | Surgical Diffs (Zero Collateral Damage) | **Judgement** | Review; `tests/e2e_*` exercise the diff without proving byte preservation |
 | Non-Destructive Git Operations | **Judgement** | Review: fail-closed is exercised, never proven |
 | Cross-Platform Parity & Path Normalization | **Target** | The change that touches path handling states the platforms it exercised |
@@ -114,6 +129,10 @@ Every command that mutates files or Git state must adhere to a strict two-phase 
   1. Read-only filesystem discovery (traversing monorepo directories with hundreds of packages).
   2. Pure in-memory computation (AST parsing across multiple manifests in `compute()` or drift analysis in `doctor()`).
 
+### 4. Memory Safety & Pure-Rust Boundaries
+- **Safe Rust by default**: `cutver-core`, `cutver-pdk`, `cutver`, and `cutver-mcp` use safe Rust. `unsafe` is forbidden in domain logic and requires explicit safety justification, a narrow boundary wrapper, and audit if ever unavoidable at an OS interface.
+- **Pure-Rust dependency preference**: Optional platform capabilities prefer pure-Rust, memory-safe crates (such as `gix`, `rustls`, `ed25519-dalek`, and `p256`) over C/C++ bindings (`libgit2`, `OpenSSL`, `aws-lc-rs`) so default and release builds preserve memory safety and cross-target portability without C toolchains.
+
 ---
 
 ## 🛡️ Pillar II: Git & Filesystem Surgical Invariants
@@ -143,7 +162,7 @@ Every command that mutates files or Git state must adhere to a strict two-phase 
   - `CommitSha`: Strongly typed Git commit hash with hexadecimal and length validation.
   - `ManifestPath`: Workspace-relative or canonicalized repository path with strictly normalized forward slashes (`/`).
   - `PluginName`: Validated plugin identifier ensuring ASCII alphanumeric, hyphens, and underscores, strictly non-empty.
-  - `Capability`: Canonical enum representing decoupled microkernel capabilities shipped in `cutver-pdk` (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`) and any future versioned capability ratified by an ADR under Pillar VII.1.
+  - `Capability`: Canonical enum representing decoupled microkernel capabilities shipped in `cutver-pdk` (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`, `ForgeV1`) and any future versioned capability ratified by an ADR under Pillar VII.1.
 - Parse inputs at boundaries into rich domain types (`Version`, `BumpLevel`, `ManifestPath`, `TagName`, `ConventionalCommit`).
 - Make invalid states unrepresentable through the type system.
 
@@ -283,9 +302,9 @@ Every error surfaced to the user must answer three questions:
 - **Transactional Rollback (`on_post_bump`)**: Must execute within the `MutationTransaction` boundary before the Git commit. If a post-mutation plugin fails, the RAII transaction drop guard must restore all modified manifests and unstaged Git files to their exact pre-run bytes.
 
 ### 4. Zero Footprint Regressions
-- The WebAssembly runtime engine (Extism) must remain gated behind the optional Cargo feature flag `plugins` (`cargo build --features plugins`).
-- **Minimal CLI installations without plugins must reach no WebAssembly runtime at all**: without `--features plugins`, the resolved dependency graph contains neither `extism` nor `wasmtime`. That shape invariant replaced the `~4 MB` binary-size budget, which nothing ever executed — a budget with no threshold, no tool and no check, while the documentation quoted three different numbers. It is **enforced** in `tests/lean_dependency_graph.rs` (the feature wiring) and by a `cargo tree` step in `scripts/check.sh` and in `ci.yml` (the graph itself).
-- **Size is reported, never enforced.** Binary size is a channel cost — container layers, download — and startup latency is the user cost; both are measured per release and published, and neither is a merge gate. The number is gone; the measurement is not.
+- **On-demand feature-gated subsystems**: Optional platform runtimes and heavy subsystems (WASM via Extism/Wasmtime, native Git via `gix`, optional network/HTTP/TLS transports, Sigstore/DSSE verification) remain gated behind explicit, composable Cargo features in `cutver-core` and forwarded to the `cutver` CLI.
+- **Minimal CLI installations without plugins reach no WebAssembly runtime at all**: `default = []` stays the lean, offline-capable core. Without `--features plugins`, the resolved dependency graph contains neither `extism` nor `wasmtime`. That shape invariant replaced the `~4 MB` binary-size budget, which nothing ever executed. It is **enforced** in `tests/lean_dependency_graph.rs` (the feature wiring) and by a `cargo tree` step in `scripts/check.sh` and in `ci.yml` (the graph itself).
+- **Size and performance are reported, never gated on an arbitrary byte ceiling**: Binary size is a channel cost (container layers, download) and startup or hot-path latency is the user cost. Both are measured and reported per release so opt-in features pay only for what they enable.
 
 ---
 
@@ -294,9 +313,9 @@ Every error surfaced to the user must answer three questions:
 ### 1. What `cutver` May Become
 The pillars above govern how well something is built; this one governs whether it belongs. Growth is welcome — the tool earns its size — but scope is a decision, not an accretion, so a feature can be cleanly implemented and still be out of scope.
 
-- **GitHub is a channel, never an identity.** Every integration with a code host degrades to stdio and exit codes: `cutver` works in a repository with no remote, no token and no network, and a CI integration is a consumer of the machine contract rather than a dependency of the core.
-- **The core grows no HTTP client and no provider SDK.** Network access exists only behind the `plugins` feature, for the plugin registry and its install path, and never as a general-purpose capability of the core.
-- **Plugins extend only versioned, ADR-ratified capability contracts in `cutver-pdk`.** Four capabilities ship today (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`). Opening a new capability slot (such as `forge.v1`, `check.v1`, or `publish.v1`) requires an accepted ADR specifying its wire DTOs, failure semantics, and explicit permission boundary before implementation, and ships additively without breaking existing `v1` plugins. `cutver-core` stays an ecosystem-agnostic execution engine: it receives typed projections (manifests, workspace packages, dependency edges, lockfile entries) supplied uniformly by built-in adapters or `cutver-pdk` plugins, runs pure graph, validation, and atomic transaction logic with no language-specific orchestration rules, and returns deterministic results. Capabilities that require atomic workspace transactions, deterministic dependency graphs and cascades, transactional remediation, or Git graph guarantees live in `cutver-core` (likewise ratified by an ADR before changing release-unit semantics), not in a plugin.
+- **Modular release platform, offline-capable by default.** `cutver` is an extensible release platform whose capabilities can be enabled on demand in `cutver-core` and the `cutver` CLI via Cargo features. Every core workflow still degrades cleanly to local stdio, files, and exit codes when a repository has no remote, no token, or no network, and no single forge (GitHub, GitLab, Gitea) ever becomes an identity lock-in.
+- **On-demand core and CLI capabilities (including network, Git, and cryptography).** `cutver-core` and the `cutver` CLI may integrate network transports, native Git engines, cryptographic attestation and signing stacks, and forge or registry adapters when gated behind explicit Cargo features (such as `plugins`, `git-gix`, `git-gix-net`, `attest-sigstore`, or `network`). Anyone embedding `cutver-core` or building `cutver` selects the exact capability set they need while `default = []` stays lean and offline (`tests/lean_dependency_graph.rs`).
+- **Non-negotiable guardrails and ADR-ratified growth.** Every capability added to the platform must preserve operational safety (two-phase compute/apply, atomic rollback, fail-closed guards, zero ambient authority), memory safety (safe Rust and pure-Rust defaults, isolated plugin boundaries), and performance (no hot-path or default-build regressions). Five `cutver-pdk` plugin capabilities ship today (`ManifestV1`, `LifecycleV1`, `ChangelogV1`, `VersioningV1`, `ForgeV1`). Opening new versioned plugin slots (such as `check.v1` or `publish.v1`) or introducing major native adapters requires an accepted ADR specifying contracts, feature gates, failure semantics, and permission boundaries before implementation, shipping additively without breaking existing `v1` consumers.
 
 Crossing this boundary is a **judgement** call for the maintainer, stated in the pull request and recorded in the changelog, never an implementation detail discovered in review.
 

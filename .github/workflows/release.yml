@@ -369,8 +369,7 @@ jobs:
       - name: Package (unix)
         if: matrix.archive == 'tar.gz'
         run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
+          VERSION="${{ needs.version.outputs.version }}"
           OUT="cutver-plugins-${VERSION}-${{ matrix.slug }}"
           mkdir "$OUT"
           cp target/${{ matrix.target }}/release/cutver "$OUT/"
@@ -383,8 +382,7 @@ jobs:
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $tag = "${{ needs.version.outputs.tag }}"
-          $version = $tag.Substring(1)
+          $version = "${{ needs.version.outputs.version }}"
           $out = "cutver-plugins-$version-${{ matrix.slug }}"
           New-Item -ItemType Directory -Path $out | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/cutver.exe" "$out/"
@@ -846,7 +844,7 @@ jobs:
           DIST_TOKEN: ${{ steps.bot-token.outputs.token }}
         run: |
           TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
+          VERSION="${{ needs.version.outputs.version }}"
 
           # S8: a package manager is the "just make it work" channel, and asking a user to know what
           # a WASM plugin is before choosing a formula was a support question invented here. The
@@ -927,7 +925,7 @@ jobs:
           DIST_TOKEN: ${{ steps.bot-token.outputs.token }}
         run: |
           TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
+          VERSION="${{ needs.version.outputs.version }}"
 
           # S8: `scoop install cutver` installs the plugin-enabled build, the same choice the formula
           # above made: one build per package manager, and it is the functional superset.
@@ -1021,7 +1019,7 @@ jobs:
           set -euo pipefail
 
           TAG="${{ needs.version.outputs.tag }}"
-          VERSION="${TAG#v}"
+          VERSION="${{ needs.version.outputs.version }}"
 
           # The three files `microsoft/winget-pkgs` requires, from the same `dist/SHA256SUMS` the
           # Homebrew and Scoop steps above read: a manifest whose hash came from anywhere else would
@@ -1034,12 +1032,12 @@ jobs:
           bash scripts/winget-submit.sh "${VERSION}" winget
 
       - name: Smoke test fresh Cutver installation
-        # Pinned by commit to v1.5.0, not by the floating `v1` tag: this step installs the binary users get, so
-        # whatever runs here has to be a commit someone reviewed, not whatever `v1` points at today.
+        # Pinned by commit to main after PR #23 (namespaced <pkg>-v<semver> tags), not by the floating `v1` tag:
+        # this step installs the binary users get, so whatever runs here has to be a commit someone reviewed.
         # `plugins: true` is mandatory, not a preference: the lean archive is no longer published, so
         # the action's default resolution would ask for an asset this release does not carry.
         # `verify-signature: "true"` verifies `SHA256SUMS.bundle` using the cosign installed above.
-        uses: cutver/setup@886b52ae9acfc2d2ccd7e6501e7b01f3b38d9fb6
+        uses: cutver/setup@6d579545b384a09ed7fa2f6221a05b323846df45
         with:
           version: ${{ needs.version.outputs.tag }}
           plugins: "true"

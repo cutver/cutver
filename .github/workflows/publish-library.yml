@@ -1,0 +1,68 @@
+name: Publish library crate
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Workspace library crate to publish to crates.io"
+        required: true
+        type: choice
+        options:
+          - cutver-macros
+          - cutver-pdk
+          - cutver-core
+      confirm:
+        description: "Type the exact version in crates/<package>/Cargo.toml to publish it"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.package }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Read the declared version
+        id: version
+        env:
+          PKG: ${{ inputs.package }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "crates/$PKG/Cargo.toml" | head -1)
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "$PKG declares $version"
+
+      - name: Refuse a confirmation that does not match the manifest
+        env:
+          DECLARED: ${{ steps.version.outputs.value }}
+          CONFIRMED: ${{ inputs.confirm }}
+        run: |
+          if [ "$DECLARED" != "$CONFIRMED" ]; then
+            echo "::error::confirmation '$CONFIRMED' does not match the declared version '$DECLARED'"
+            exit 1
+          fi
+
+      - name: Refuse an already published version
+        env:
+          PKG: ${{ inputs.package }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if curl -fsS "https://crates.io/api/v1/crates/$PKG/$VERSION" -o /dev/null 2>/dev/null; then
+            echo "::error::$PKG $VERSION is already published and cannot be replaced."
+            exit 1
+          fi
+
+      - name: Verify the package
+        env:
+          PKG: ${{ inputs.package }}
+        run: cargo publish -p "$PKG" --dry-run --locked
+
+      - name: Publish
+        env:
+          PKG: ${{ inputs.package }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish -p "$PKG" --locked

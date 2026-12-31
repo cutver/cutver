@@ -1,12 +1,12 @@
 # ADR-0022: Hybrid gix read-only Git adapter behind GitPort
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-31
 **Owner**: repository maintainer
 **Review date**: 2027-06-30
 **Issue**: #563
 
-**Implementation**: tracked in #563 (not started).
+**Implementation**: complete (merged in #568).
 
 ## Context
 

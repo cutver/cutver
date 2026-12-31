@@ -8,7 +8,7 @@
 **Issue**: #561
 **Supersedes**: [ADR-0009](0009-sign-an-attestation-over-a-frozen-projection.md)
 
-**Implementation**: tracked in #561 (not started).
+**Implementation**: offline DSSE + Ed25519 (`--features attest-verify`), `[gates.trust]`, and `gate verify` merged in #568; keyless Sigstore OIDC (`--features attest-sigstore`) remains optional follow-up.
 
 ## Context
 

@@ -1,12 +1,12 @@
 # ADR-0024: Compile-time metaprogramming and single-source contract codegen
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-31
 **Owner**: repository maintainer
 **Review date**: 2027-06-30
 **Issue**: #500 (prerequisite), #564, #498, #267
 
-**Implementation**: planned across Waves 1 and 2 (prerequisite `#500` lands before any macro).
+**Implementation**: complete (`crates/cutver-macros`, `OPERATION_CATALOG`/`ERROR_CATALOG`, `crates/xtask` codegen emitting JSON Schemas and `@cutver/contract`, verified by `contract_codegen_parity`).
 
 ## Context
 

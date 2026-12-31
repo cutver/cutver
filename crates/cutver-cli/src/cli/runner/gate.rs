@@ -23,6 +23,7 @@ use super::dispatch::print_error;
 use super::loading::load_config_with_path;
 
 mod attest;
+mod inspect;
 mod verify;
 
 /// The next-steps block `add` and `remove` print, verbatim.
@@ -99,6 +100,8 @@ pub fn run_gate(
         GateCommands::Verify { gate, commit, json } => {
             verify::run(warnings, root, config_override, verify::Request { gate, commit, json })
         }
+        GateCommands::Inspect { gate, json } => inspect::run_inspect(warnings, root, config_override, gate, json),
+        GateCommands::Trust { json } => inspect::run_trust(warnings, root, config_override, json),
     }
 }
 

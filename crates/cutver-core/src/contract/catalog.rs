@@ -40,6 +40,38 @@ impl OperationSpec {
     }
 }
 
+const fn ro(
+    id: &'static str,
+    noun: &'static str,
+    verb: &'static str,
+    feature_gate: Option<&'static str>,
+) -> OperationSpec {
+    OperationSpec {
+        id,
+        noun,
+        verb,
+        mutating: false,
+        requires_authorization: false,
+        feature_gate,
+    }
+}
+
+const fn rw(
+    id: &'static str,
+    noun: &'static str,
+    verb: &'static str,
+    feature_gate: Option<&'static str>,
+) -> OperationSpec {
+    OperationSpec {
+        id,
+        noun,
+        verb,
+        mutating: true,
+        requires_authorization: true,
+        feature_gate,
+    }
+}
+
 /// Declarative metadata describing one canonical [`FailureCode`] entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ErrorSpec {
@@ -48,295 +80,65 @@ pub struct ErrorSpec {
     pub summary: &'static str,
 }
 
+const fn err(code: FailureCode, summary: &'static str) -> ErrorSpec {
+    ErrorSpec {
+        code: code.as_str(),
+        exit_code: 1,
+        summary,
+    }
+}
+
 /// Canonical catalog of Cutver platform operations projected into MCP, host, and TypeScript.
 pub const OPERATION_CATALOG: &[OperationSpec] = &[
-    OperationSpec {
-        id: "release.plan",
-        noun: "release",
-        verb: "plan",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.bump",
-        noun: "release",
-        verb: "bump",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.apply",
-        noun: "release",
-        verb: "apply",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.promote",
-        noun: "release",
-        verb: "promote",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.publish",
-        noun: "release",
-        verb: "publish",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.notes_sync",
-        noun: "release",
-        verb: "notes-sync",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.status",
-        noun: "release",
-        verb: "status",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.commits",
-        noun: "release",
-        verb: "commits",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "release.rollback",
-        noun: "release",
-        verb: "rollback",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "doctor.check",
-        noun: "doctor",
-        verb: "check",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "doctor.fix",
-        noun: "doctor",
-        verb: "fix",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "workspace.list",
-        noun: "workspace",
-        verb: "list",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "workspace.graph",
-        noun: "workspace",
-        verb: "graph",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "workspace.affected",
-        noun: "workspace",
-        verb: "affected",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "manifest.list",
-        noun: "manifest",
-        verb: "list",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "manifest.check",
-        noun: "manifest",
-        verb: "check",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "manifest.set",
-        noun: "manifest",
-        verb: "set",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "manifest.diff",
-        noun: "manifest",
-        verb: "diff",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "gate.list",
-        noun: "gate",
-        verb: "list",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "gate.add",
-        noun: "gate",
-        verb: "add",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "gate.remove",
-        noun: "gate",
-        verb: "remove",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "gate.attest",
-        noun: "gate",
-        verb: "attest",
-        mutating: true,
-        requires_authorization: true,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "gate.verify",
-        noun: "gate",
-        verb: "verify",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: Some("attest-verify"),
-    },
-    OperationSpec {
-        id: "config.show",
-        noun: "config",
-        verb: "show",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "config.validate",
-        noun: "config",
-        verb: "validate",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
-    OperationSpec {
-        id: "repo.info",
-        noun: "repo",
-        verb: "info",
-        mutating: false,
-        requires_authorization: false,
-        feature_gate: None,
-    },
+    ro("release.plan", "release", "plan", None),
+    rw("release.bump", "release", "bump", None),
+    rw("release.apply", "release", "apply", None),
+    rw("release.promote", "release", "promote", None),
+    rw("release.publish", "release", "publish", None),
+    rw("release.notes_sync", "release", "notes-sync", None),
+    ro("release.status", "release", "status", None),
+    ro("release.commits", "release", "commits", None),
+    rw("release.rollback", "release", "rollback", None),
+    ro("release.verify", "release", "verify", None),
+    ro("doctor.check", "doctor", "check", None),
+    rw("doctor.fix", "doctor", "fix", None),
+    ro("workspace.list", "workspace", "list", None),
+    ro("workspace.graph", "workspace", "graph", None),
+    ro("workspace.affected", "workspace", "affected", None),
+    ro("manifest.list", "manifest", "list", None),
+    ro("manifest.check", "manifest", "check", None),
+    rw("manifest.set", "manifest", "set", None),
+    ro("manifest.diff", "manifest", "diff", None),
+    ro("gate.list", "gate", "list", None),
+    rw("gate.add", "gate", "add", None),
+    rw("gate.remove", "gate", "remove", None),
+    rw("gate.attest", "gate", "attest", None),
+    ro("gate.verify", "gate", "verify", Some("attest-verify")),
+    ro("gate.inspect", "gate", "inspect", None),
+    ro("gate.trust", "gate", "trust", None),
+    ro("config.show", "config", "show", None),
+    ro("config.validate", "config", "validate", None),
+    ro("config.schema", "config", "schema", None),
+    ro("repo.info", "repo", "info", None),
 ];
 
 /// Canonical catalog of every [`FailureCode`] exported to schemas and `@cutver/contract`.
 pub const ERROR_CATALOG: &[ErrorSpec] = &[
-    ErrorSpec {
-        code: FailureCode::Attest.as_str(),
-        exit_code: 1,
-        summary: "gate attestation signing or verification failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Bump.as_str(),
-        exit_code: 1,
-        summary: "release bump, promote, or rollback failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Changelog.as_str(),
-        exit_code: 1,
-        summary: "changelog extraction or rendering failed",
-    },
-    ErrorSpec {
-        code: FailureCode::ChangelogCheck.as_str(),
-        exit_code: 1,
-        summary: "changelog drift check failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Config.as_str(),
-        exit_code: 1,
-        summary: "configuration loading or validation failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Doctor.as_str(),
-        exit_code: 1,
-        summary: "workspace doctor execution failed",
-    },
-    ErrorSpec {
-        code: FailureCode::External.as_str(),
-        exit_code: 1,
-        summary: "external subcommand execution failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Init.as_str(),
-        exit_code: 1,
-        summary: "configuration initialization failed",
-    },
-    ErrorSpec {
-        code: FailureCode::NotesSync.as_str(),
-        exit_code: 1,
-        summary: "release notes synchronization failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Open.as_str(),
-        exit_code: 1,
-        summary: "repository URL resolution or open failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Plan.as_str(),
-        exit_code: 1,
-        summary: "release plan computation failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Plugin.as_str(),
-        exit_code: 1,
-        summary: "plugin discovery, grant, or invocation failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Promote.as_str(),
-        exit_code: 1,
-        summary: "channel promotion failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Publish.as_str(),
-        exit_code: 1,
-        summary: "release publish phase failed",
-    },
-    ErrorSpec {
-        code: FailureCode::Report.as_str(),
-        exit_code: 1,
-        summary: "report rendering or file write failed",
-    },
+    err(FailureCode::Attest, "gate attestation signing or verification failed"),
+    err(FailureCode::Bump, "release bump, promote, or rollback failed"),
+    err(FailureCode::Changelog, "changelog extraction or rendering failed"),
+    err(FailureCode::ChangelogCheck, "changelog drift check failed"),
+    err(FailureCode::Config, "configuration loading or validation failed"),
+    err(FailureCode::Doctor, "workspace doctor execution failed"),
+    err(FailureCode::External, "external subcommand execution failed"),
+    err(FailureCode::Init, "configuration initialization failed"),
+    err(FailureCode::NotesSync, "release notes synchronization failed"),
+    err(FailureCode::Open, "repository URL resolution or open failed"),
+    err(FailureCode::Plan, "release plan computation failed"),
+    err(FailureCode::Plugin, "plugin discovery, grant, or invocation failed"),
+    err(FailureCode::Promote, "channel promotion failed"),
+    err(FailureCode::Publish, "release publish phase failed"),
+    err(FailureCode::Report, "report rendering or file write failed"),
 ];
 
 #[cfg(test)]
@@ -362,7 +164,7 @@ mod tests {
 
     #[test]
     fn error_catalog_covers_every_failure_code_once() {
-        let codes: Vec<FailureCode> = [
+        let codes = [
             FailureCode::Attest,
             FailureCode::Bump,
             FailureCode::Changelog,
@@ -378,9 +180,7 @@ mod tests {
             FailureCode::Promote,
             FailureCode::Publish,
             FailureCode::Report,
-        ]
-        .into_iter()
-        .collect();
+        ];
         let catalog_codes: BTreeSet<&str> = ERROR_CATALOG.iter().map(|e| e.code).collect();
         assert_eq!(catalog_codes.len(), ERROR_CATALOG.len());
         assert_eq!(ERROR_CATALOG.len(), codes.len());

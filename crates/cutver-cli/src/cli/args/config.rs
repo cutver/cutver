@@ -45,4 +45,10 @@ pub enum ConfigCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Emit the canonical Draft 2020-12 JSON Schema for Cutver's machine contract
+    Schema {
+        /// Format output as JSON (schema output is always JSON)
+        #[arg(long)]
+        json: bool,
+    },
 }

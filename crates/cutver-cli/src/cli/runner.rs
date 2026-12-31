@@ -16,6 +16,7 @@ pub mod plan;
 pub mod plugin;
 pub mod publish;
 pub mod release_ops;
+pub mod release_verify;
 pub mod repo_info;
 pub mod workspace;
 

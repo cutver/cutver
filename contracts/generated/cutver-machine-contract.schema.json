@@ -273,6 +273,7 @@
         "release.status",
         "release.commits",
         "release.rollback",
+        "release.verify",
         "doctor.check",
         "doctor.fix",
         "workspace.list",
@@ -287,8 +288,11 @@
         "gate.remove",
         "gate.attest",
         "gate.verify",
+        "gate.inspect",
+        "gate.trust",
         "config.show",
         "config.validate",
+        "config.schema",
         "repo.info"
       ],
       "type": "string"

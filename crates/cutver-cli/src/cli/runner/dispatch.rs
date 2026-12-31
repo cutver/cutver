@@ -237,6 +237,20 @@ pub fn run(args: Cli) -> i32 {
                     Err(code) => code,
                 }
             }
+            ReleaseCommands::Apply {
+                level,
+                digest,
+                channel,
+                dry_run,
+                json,
+            } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::release_verify::run_release_apply(&c, level, &digest, channel, dry_run, json),
+                Err(code) => code,
+            },
+            ReleaseCommands::Verify { json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::release_verify::run_release_verify(&c, json),
+                Err(code) => code,
+            },
         },
         Commands::Config { command } => match command {
             ConfigCommands::Init {
@@ -260,6 +274,7 @@ pub fn run(args: Cli) -> i32 {
                 Ok(c) => super::config_ops::run_config_validate(&c, json),
                 Err(code) => code,
             },
+            ConfigCommands::Schema { .. } => super::config_ops::run_config_schema(),
         },
         Commands::Repo { command } => match command {
             RepoCommands::Open {

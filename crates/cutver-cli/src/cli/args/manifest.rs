@@ -33,13 +33,25 @@ pub enum ManifestCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Preview pure in-memory unified diffs for updating manifests to a target version
+    Diff {
+        /// Target SemVer version (for example `1.2.3`)
+        #[arg(value_name = "VERSION")]
+        version: String,
+        /// Optional package name filter in independent workspaces
+        #[arg(long, value_name = "NAME")]
+        package: Option<String>,
+        /// Print unified diffs as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 impl ManifestCommands {
     /// Whether this action asked for machine output on stdout.
     pub fn wants_json(&self) -> bool {
         match self {
-            Self::List { json } | Self::Check { json } | Self::Set { json, .. } => *json,
+            Self::List { json } | Self::Check { json } | Self::Set { json, .. } | Self::Diff { json, .. } => *json,
         }
     }
 }

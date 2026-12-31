@@ -14,8 +14,10 @@ pub mod doctor;
 pub mod events;
 pub mod failure;
 pub mod release;
+pub mod schema;
 
 pub use catalog::{ERROR_CATALOG, ErrorSpec, OPERATION_CATALOG, OperationSpec};
+pub use schema::machine_contract_schema;
 
 pub use doctor::{
     BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,

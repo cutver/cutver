@@ -121,11 +121,13 @@ Inspects, validates, and surgically updates declared manifests under atomic roll
 cutver manifest list [--json]
 cutver manifest check [--json]
 cutver manifest set <VERSION> [--path <PATH>] [--dry-run] [--json]
+cutver manifest diff <VERSION> [--package <NAME>] [--json]
 ```
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
 | | `--path <PATH>` | `set` only: limit update to one declared non-template manifest path. |
+| | `--package <NAME>` | `diff` only: limit in-memory unified diff to one declared package. |
 | | `--dry-run` | `set` only: preview edits without writing to disk. |
 | | `--json` | Prints the result as one compact JSON object on stdout. |
 

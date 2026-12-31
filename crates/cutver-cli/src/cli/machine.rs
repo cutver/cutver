@@ -41,12 +41,15 @@ pub fn wants_machine(command: &Commands) -> bool {
             | ReleaseCommands::NotesSync { json, .. }
             | ReleaseCommands::Status { json }
             | ReleaseCommands::Commits { json, .. }
-            | ReleaseCommands::Rollback { json, .. } => *json,
+            | ReleaseCommands::Rollback { json, .. }
+            | ReleaseCommands::Apply { json, .. }
+            | ReleaseCommands::Verify { json } => *json,
         },
         Commands::Config { command } => match command {
-            ConfigCommands::Init { json, .. } | ConfigCommands::Show { json } | ConfigCommands::Validate { json } => {
-                *json
-            }
+            ConfigCommands::Init { json, .. }
+            | ConfigCommands::Show { json }
+            | ConfigCommands::Validate { json }
+            | ConfigCommands::Schema { json } => *json,
         },
         // `gate` asks for the envelope per action: `add`, `remove`, `list` and `attest` each carry `--json`,
         // which the argument type answers for, the way `plugin`'s subcommands do.
@@ -90,7 +93,9 @@ pub fn wants_json_stdout(command: &Commands) -> bool {
             | ReleaseCommands::NotesSync { json, .. }
             | ReleaseCommands::Status { json }
             | ReleaseCommands::Commits { json, .. }
-            | ReleaseCommands::Rollback { json, .. } => *json,
+            | ReleaseCommands::Rollback { json, .. }
+            | ReleaseCommands::Apply { json, .. }
+            | ReleaseCommands::Verify { json } => *json,
         },
         other => wants_machine(other),
     }

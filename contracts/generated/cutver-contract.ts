@@ -29,6 +29,7 @@ export type OperationId =
   | "release.status"
   | "release.commits"
   | "release.rollback"
+  | "release.verify"
   | "doctor.check"
   | "doctor.fix"
   | "workspace.list"
@@ -43,8 +44,11 @@ export type OperationId =
   | "gate.remove"
   | "gate.attest"
   | "gate.verify"
+  | "gate.inspect"
+  | "gate.trust"
   | "config.show"
   | "config.validate"
+  | "config.schema"
   | "repo.info"
 ;
 
@@ -67,6 +71,7 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   { id: "release.status", noun: "release", verb: "status", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "release.commits", noun: "release", verb: "commits", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "release.rollback", noun: "release", verb: "rollback", mutating: true, requires_authorization: true, feature_gate: null },
+  { id: "release.verify", noun: "release", verb: "verify", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "doctor.check", noun: "doctor", verb: "check", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "doctor.fix", noun: "doctor", verb: "fix", mutating: true, requires_authorization: true, feature_gate: null },
   { id: "workspace.list", noun: "workspace", verb: "list", mutating: false, requires_authorization: false, feature_gate: null },
@@ -81,8 +86,11 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   { id: "gate.remove", noun: "gate", verb: "remove", mutating: true, requires_authorization: true, feature_gate: null },
   { id: "gate.attest", noun: "gate", verb: "attest", mutating: true, requires_authorization: true, feature_gate: null },
   { id: "gate.verify", noun: "gate", verb: "verify", mutating: false, requires_authorization: false, feature_gate: "attest-verify" },
+  { id: "gate.inspect", noun: "gate", verb: "inspect", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "gate.trust", noun: "gate", verb: "trust", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "config.show", noun: "config", verb: "show", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "config.validate", noun: "config", verb: "validate", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "config.schema", noun: "config", verb: "schema", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "repo.info", noun: "repo", verb: "info", mutating: false, requires_authorization: false, feature_gate: null },
 ] as const;
 

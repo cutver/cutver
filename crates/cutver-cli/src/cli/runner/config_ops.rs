@@ -79,6 +79,19 @@ pub fn run_config_validate(config: &Config, json: bool) -> i32 {
     0
 }
 
+pub fn run_config_schema() -> i32 {
+    match serde_json::to_string_pretty(&crate::contract::machine_contract_schema()) {
+        Ok(text) => {
+            println!("{text}");
+            0
+        }
+        Err(err) => {
+            print_error(FailureCode::Config, format!("failed to render schema JSON: {err}"));
+            1
+        }
+    }
+}
+
 fn print_json<T: Serialize>(doc: T) -> i32 {
     match serde_json::to_string(&Versioned::new(&doc)) {
         Ok(line) => {

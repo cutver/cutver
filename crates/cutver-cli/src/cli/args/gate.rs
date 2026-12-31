@@ -84,6 +84,21 @@ pub enum GateCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect one recorded gate attestation from `[gates] dir`
+    Inspect {
+        /// Gate name whose attestation should be inspected
+        #[arg(value_name = "GATE")]
+        gate: String,
+        /// Print the attestation summary as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show the resolved `[gates.trust]` verification policy
+    Trust {
+        /// Print the resolved trust policy as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 impl GateCommands {
@@ -96,7 +111,9 @@ impl GateCommands {
             | Self::Remove { json, .. }
             | Self::List { json, .. }
             | Self::Attest { json, .. }
-            | Self::Verify { json, .. } => *json,
+            | Self::Verify { json, .. }
+            | Self::Inspect { json, .. }
+            | Self::Trust { json } => *json,
         }
     }
 }

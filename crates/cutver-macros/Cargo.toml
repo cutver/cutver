@@ -1,0 +1,17 @@
+[package]
+name = "cutver-macros"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.0"
+authors = ["Row0902"]
+description = "Compile-time proc-macros for the Cutver release platform"
+license = "MIT"
+repository = "https://github.com/cutver/cutver"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }

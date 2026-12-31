@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/cutver-macros",
     "crates/cutver-pdk",
     "crates/cutver-core",
     "crates/cutver-cli",

@@ -68,6 +68,7 @@ pub fn run_manifest(config: &Config, command: ManifestCommands) -> i32 {
             dry_run,
             json,
         } => run_set(config, &version, path.as_deref(), dry_run, json),
+        ManifestCommands::Diff { version, package, json } => run_diff(config, &version, package.as_deref(), json),
     }
 }
 
@@ -203,6 +204,58 @@ fn run_set(config: &Config, raw_version: &str, path: Option<&Path>, dry_run: boo
     let verb = if outcome.dry_run { "would update" } else { "updated" };
     for entry in &changed {
         println!("{verb} {}: {} -> {}", entry.path, entry.from, entry.to);
+    }
+    0
+}
+
+#[derive(Serialize)]
+struct DiffEntryDoc {
+    path: String,
+    unified: String,
+}
+
+#[derive(Serialize)]
+struct DiffDoc {
+    target: String,
+    diffs: Vec<DiffEntryDoc>,
+}
+
+fn run_diff(config: &Config, raw_version: &str, package: Option<&str>, json: bool) -> i32 {
+    let target = match parse_target_version(raw_version) {
+        Ok(v) => v,
+        Err(message) => {
+            print_error(FailureCode::Config, message);
+            return 1;
+        }
+    };
+    let ports = crate::ports::EnginePorts::system().with_events(crate::cli::events::sink());
+    let engine = crate::engine::CutverEngine::new(ports, crate::engine::PolicyEngine::default());
+    let diffs = match engine.manifest_diff(config, &target, package) {
+        Ok(diffs) => diffs,
+        Err(err) => {
+            print_error(FailureCode::Bump, err);
+            return 1;
+        }
+    };
+    let entries: Vec<DiffEntryDoc> = diffs
+        .into_iter()
+        .map(|d| DiffEntryDoc {
+            path: relativize_path(&d.path.to_string_lossy(), Some(&config.root_dir)),
+            unified: d.unified,
+        })
+        .collect();
+    if json {
+        return print_json(DiffDoc {
+            target: target.to_string(),
+            diffs: entries,
+        });
+    }
+    if entries.is_empty() {
+        println!("no manifest changes for {target}");
+        return 0;
+    }
+    for entry in &entries {
+        print!("{}", entry.unified);
     }
     0
 }

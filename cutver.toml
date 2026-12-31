@@ -1,14 +1,32 @@
 [workspace]
 versioning = "independent"
+release_units = "independent"
 
 [[manifest]]
 path = "crates/cutver-cli/Cargo.toml"
 kind = "cargo-package"
 primary = true
+package = "cutver"
 
 [[manifest]]
-glob = "crates/*/Cargo.toml"
+path = "crates/cutver-core/Cargo.toml"
 kind = "cargo-package"
+package = "cutver-core"
+
+[[manifest]]
+path = "crates/cutver-pdk/Cargo.toml"
+kind = "cargo-package"
+package = "cutver-pdk"
+
+[[manifest]]
+path = "crates/cutver-macros/Cargo.toml"
+kind = "cargo-package"
+package = "cutver-macros"
+
+[[manifest]]
+path = "crates/cutver-mcp/Cargo.toml"
+kind = "cargo-package"
+package = "cutver-mcp"
 
 [preflight]
 tests = "cargo test --workspace --features cutver/plugins"
@@ -31,9 +49,15 @@ floating_major_tag = true
 since = "v0.20.0"
 
 [hooks]
-pre_bump = "cargo fmt --all -- --check"
-post_bump = "cargo check --workspace --features cutver/plugins"
 default_timeout = 1200
+
+[hooks.pre_bump]
+commands = ["cargo fmt --all -- --check"]
+when = "always"
+
+[hooks.post_bump]
+commands = ["cargo check --workspace --features cutver/plugins"]
+when = "always"
 
 [gates]
 require = ["smoke", "smoke-plugins"]
@@ -48,9 +72,9 @@ default_timeout = 300
 
 [plugins.github-publish]
 runtime = "wasm"
-source = "github-publish-0.2.1.wasm"
-hash = "0a38c934200f833a35cae3a53c03c403566f42f4abc58a744a7b2d8a09874a9b"
-capabilities = ["lifecycle.v1"]
+source = "github-publish-0.4.0.wasm"
+hash = "783b2b1783a507ba33367484b59631dc9fb9c02c4ec27406d59ae2bb575939b9"
+capabilities = ["lifecycle.v1", "forge.v1"]
 events = ["on_pre_bump", "on_post_release"]
 
 [plugins.github-publish.permissions]

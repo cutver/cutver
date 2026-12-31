@@ -51,7 +51,7 @@ fn install_artifact(plan: &InstallPlan, bytes: &[u8]) -> Result<ArtifactGuard, P
     fs::create_dir_all(dir).map_err(|err| write_error(dir, &err.to_string()))?;
 
     let temp = temp_path(&plan.artifact_path, dir)?;
-    fs::write(&temp, bytes).map_err(|err| write_error(&temp, &err.to_string()))?;
+    crate::ports::fs::write_bytes(&temp, bytes).map_err(|err| write_error(&temp, &err.to_string()))?;
     let mut temp_guard = TempGuard::new(&temp);
 
     verify_sha256(&plan.name, bytes, Some(&plan.digest))?;
@@ -154,7 +154,7 @@ impl Drop for ArtifactGuard {
 /// Best-effort rollback: restore the original bytes, or remove a fresh artifact.
 fn restore(path: &Path, original: Option<&[u8]>) -> std::io::Result<()> {
     match original {
-        Some(bytes) => fs::write(path, bytes),
+        Some(bytes) => crate::ports::fs::write_bytes(path, bytes),
         None => fs::remove_file(path),
     }
 }

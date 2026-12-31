@@ -155,7 +155,9 @@ fn require_flag(
         | Capability::ManifestV1
         | Capability::ChangelogV1
         | Capability::VersioningV1
-        | Capability::ForgeV1 => Ok(()),
+        | Capability::ForgeV1
+        | Capability::CheckV1
+        | Capability::PublishV1 => Ok(()),
     }
 }
 

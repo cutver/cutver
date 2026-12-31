@@ -141,7 +141,7 @@ fn restore(path: &str, original: Option<&str>) -> Result<(), String> {
 
 /// Unstages whatever this run staged, reporting a failure instead of discarding it.
 pub fn unstage(repo: &Path) -> Result<(), String> {
-    let output = std::process::Command::new("git")
+    let output = crate::ports::process::build_command("git")
         .current_dir(repo)
         .args(["reset", "HEAD", "--quiet"])
         .output()

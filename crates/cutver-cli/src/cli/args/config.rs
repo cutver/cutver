@@ -7,7 +7,16 @@
 
 use std::path::PathBuf;
 
-use clap::Subcommand;
+use clap::{Subcommand, ValueEnum};
+
+/// Supported shell completion targets for `cutver config completions`.
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellKind {
+    Bash,
+    Zsh,
+    Fish,
+    Powershell,
+}
 
 #[derive(Subcommand, Debug)]
 pub enum ConfigCommands {
@@ -44,5 +53,26 @@ pub enum ConfigCommands {
         /// Print validation results as one JSON object on stdout
         #[arg(long)]
         json: bool,
+    },
+    /// Emit the canonical Draft 2020-12 JSON Schema for Cutver's machine contract
+    Schema {
+        /// Format output as JSON (schema output is always JSON)
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report deprecated configuration keys and migration guidance
+    Migrate {
+        /// Preview migration findings without modifying `cutver.toml`
+        #[arg(long)]
+        dry_run: bool,
+        /// Print migration findings as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Emit shell completion script generated directly from Cutver's CLI definition
+    Completions {
+        /// Target shell (`bash`, `zsh`, `fish`, or `powershell`)
+        #[arg(value_enum, value_name = "SHELL")]
+        shell: ShellKind,
     },
 }

@@ -3,6 +3,7 @@
 
 pub mod defs;
 mod notes_sync;
+mod platform;
 mod plugins;
 mod promote;
 
@@ -32,6 +33,9 @@ pub fn is_mutating_tool(name: &str) -> bool {
             | "plugin_update"
             | "plugin_remove"
             | "plugin_restore"
+            | "doctor_fix"
+            | "manifest_set"
+            | "release_rollback"
     )
 }
 
@@ -70,8 +74,11 @@ pub fn validate_keys(tool: &str, args: &Map<String, Value>) -> Result<(), (i64, 
         ],
         "release_notes_sync" => &["root", "tag", "notes_file", "plugin", "dry_run"],
         "config_init" => &["root", "update", "force", "no_template", "dry_run"],
-        "gate_attest" => &["root", "gate", "commit", "conclusion", "run"],
+        "gate_attest" => &["root", "gate", "commit", "conclusion", "run", "sign_key", "artifacts"],
         "gate_add" | "gate_remove" => &["root", "name", "dry_run"],
+        "doctor_fix" => &["root", "dry_run"],
+        "manifest_set" => &["root", "version", "path", "dry_run"],
+        "release_rollback" => &["root", "tag", "dry_run"],
         "plugin_add" => &[
             "root",
             "name",
@@ -120,6 +127,9 @@ pub fn build_plan(
         "plugin_update" => plugins::plan_plugin_update(runner, &root, args),
         "plugin_remove" => plugins::plan_plugin_remove(&root, args),
         "plugin_restore" => plugins::plan_plugin_restore(runner, &root, args),
+        "doctor_fix" => platform::plan_doctor_fix(runner, &root, args),
+        "manifest_set" => platform::plan_manifest_set(runner, &root, args),
+        "release_rollback" => platform::plan_release_rollback(runner, &root, args),
         _ => Err((error_code::INVALID_PARAMS, format!("unknown mutating tool '{name}'"))),
     }
 }
@@ -295,6 +305,8 @@ fn plan_gate_attest(root: &Path, args: &Map<String, Value>) -> Result<Result<Pla
         )
     })?;
     let run = optional_str(args, "run")?;
+    let sign_key = optional_str(args, "sign_key")?;
+    let artifacts = optional_str_array(args, "artifacts")?;
     let mut argv = vec![
         "gate".to_string(),
         "attest".to_string(),
@@ -308,6 +320,14 @@ fn plan_gate_attest(root: &Path, args: &Map<String, Value>) -> Result<Result<Pla
         argv.push("--run".to_string());
         argv.push(url.to_string());
     }
+    if let Some(key) = sign_key {
+        argv.push("--sign-key".to_string());
+        argv.push(key.to_string());
+    }
+    for artifact in &artifacts {
+        argv.push("--artifact".to_string());
+        argv.push(artifact.clone());
+    }
     argv.push("--json".to_string());
     let summary = json!({
         "action": "gate_attest",
@@ -315,6 +335,8 @@ fn plan_gate_attest(root: &Path, args: &Map<String, Value>) -> Result<Result<Pla
         "commit": commit,
         "conclusion": conclusion,
         "run": run,
+        "sign_key": sign_key,
+        "artifacts": artifacts,
     })
     .to_string();
     Ok(Ok(Planned::new(

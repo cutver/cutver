@@ -38,8 +38,12 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
             return 1;
         }
     };
-    let (version_drift, source_version, workspace_diag) =
-        (diagnosis.version_drift, diagnosis.source_version, diagnosis.workspace);
+    let (version_drift, source_version, workspace_diag, plugin_checks) = (
+        diagnosis.version_drift,
+        diagnosis.source_version,
+        diagnosis.workspace,
+        diagnosis.plugin_checks,
+    );
 
     let changelog_drift = if check_changelog {
         match bump::doctor_changelog(config) {
@@ -65,8 +69,10 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
         None
     };
 
+    let plugin_check_drift = plugin_checks.iter().any(bump::PluginCheckOutcome::is_blocking_drift);
     let has_drift = !version_drift.is_empty()
         || workspace_diag.has_blocking_drift()
+        || plugin_check_drift
         || changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty())
         || notes_drift.as_ref().is_some_and(|drift| !drift.is_empty());
 
@@ -91,6 +97,24 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
         // the pinned key set has no conditional member.
         report.needs = config.needs.resolve(&config.root_dir);
         apply_workspace(&mut report, &workspace_diag);
+        if !plugin_checks.is_empty() {
+            if plugin_check_drift {
+                report.ok = false;
+            }
+            report.plugin_checks = Some(
+                plugin_checks
+                    .iter()
+                    .map(|outcome| crate::contract::PluginCheckJson {
+                        plugin: outcome.plugin.clone(),
+                        check_id: outcome.response.check_id.clone(),
+                        status: outcome.response.status,
+                        advisory: outcome.advisory,
+                        findings: outcome.response.findings.clone(),
+                        gate_verdict: outcome.response.gate_verdict.clone(),
+                    })
+                    .collect(),
+            );
+        }
         match render_report_json(&report) {
             Ok(text) => println!("{text}"),
             Err(e) => {
@@ -129,6 +153,11 @@ pub fn run_doctor(config: &config::Config, check_changelog: bool, check_notes: b
         && !drift.is_empty()
     {
         eprint!("{}", render_notes_drift(drift, &err_theme));
+    }
+
+    let plugin_block = render_plugin_checks(&plugin_checks, &err_theme);
+    if !plugin_block.is_empty() {
+        eprint!("{plugin_block}");
     }
 
     if has_drift {
@@ -260,6 +289,40 @@ pub fn render_notes_drift(drift: &NotesDrift, theme: &Theme) -> String {
         "  {} Write the notes before cutting the tag; query the range with '{cmd}'.",
         theme.bullet()
     );
+    out
+}
+
+fn render_plugin_checks(checks: &[bump::PluginCheckOutcome], theme: &Theme) -> String {
+    let mut out = String::new();
+    for outcome in checks {
+        if outcome.response.status == crate::plugin::dto::CheckStatus::Ok && outcome.response.findings.is_empty() {
+            continue;
+        }
+        let icon = if outcome.is_blocking_drift() {
+            theme.error_icon()
+        } else {
+            theme.info_icon()
+        };
+        let label = if outcome.advisory { " (advisory)" } else { "" };
+        let _ = writeln!(
+            out,
+            "{icon} Plugin check '{}' ({}){label}: {}",
+            outcome.response.check_id,
+            outcome.plugin,
+            outcome.response.status.as_str()
+        );
+        for finding in &outcome.response.findings {
+            let path = finding
+                .subject_path
+                .as_deref()
+                .map(|p| format!(" [{p}]"))
+                .unwrap_or_default();
+            let _ = writeln!(out, "  {} [{}] {}{path}", theme.bullet(), finding.code, finding.message);
+            if let Some(fix) = &finding.remediation {
+                let _ = writeln!(out, "    {} {fix}", theme.muted("Fix:"));
+            }
+        }
+    }
     out
 }
 

@@ -736,7 +736,16 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
     for (dry_run, expected) in [
         (
             "false",
-            vec!["release", "bump", "minor", "--defer-publish", "--channel", "alpha"],
+            vec![
+                "release",
+                "bump",
+                "minor",
+                "--defer-publish",
+                "--channel",
+                "alpha",
+                "--package",
+                "cutver",
+            ],
         ),
         (
             "true",
@@ -748,10 +757,20 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
                 "--dry-run",
                 "--channel",
                 "alpha",
+                "--package",
+                "cutver",
             ],
         ),
     ] {
-        let arguments = bump_arguments(step, &[("bump", "minor"), ("channel", "alpha"), ("dry_run", dry_run)]);
+        let arguments = bump_arguments(
+            step,
+            &[
+                ("bump", "minor"),
+                ("channel", "alpha"),
+                ("dry_run", dry_run),
+                ("package", "cutver"),
+            ],
+        );
         assert_eq!(
             arguments, expected,
             "a dispatch with `channel: alpha` and `dry_run: {dry_run}` must run `cutver release bump` with \
@@ -774,14 +793,34 @@ fn an_empty_channel_keeps_todays_bump_arguments() {
     let step = step_containing(version, "cutver release bump");
 
     for (bump, dry_run, expected) in [
-        ("auto", "false", vec!["release", "bump", "auto", "--defer-publish"]),
+        (
+            "auto",
+            "false",
+            vec!["release", "bump", "auto", "--defer-publish", "--package", "cutver"],
+        ),
         (
             "minor",
             "true",
-            vec!["release", "bump", "minor", "--defer-publish", "--dry-run"],
+            vec![
+                "release",
+                "bump",
+                "minor",
+                "--defer-publish",
+                "--dry-run",
+                "--package",
+                "cutver",
+            ],
         ),
     ] {
-        let arguments = bump_arguments(step, &[("bump", bump), ("channel", ""), ("dry_run", dry_run)]);
+        let arguments = bump_arguments(
+            step,
+            &[
+                ("bump", bump),
+                ("channel", ""),
+                ("dry_run", dry_run),
+                ("package", "cutver"),
+            ],
+        );
         assert_eq!(
             arguments, expected,
             "a dispatch with no channel must run exactly the argv it runs today, `{expected:?}`: the \

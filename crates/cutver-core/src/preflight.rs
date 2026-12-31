@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::io;
 use std::path::Path;
-use std::process::{self, Command};
+use std::process;
 use std::time::{Duration, Instant};
 use thiserror::Error;
 
@@ -133,7 +133,7 @@ pub(crate) fn run_supervised_with_env(
     env: &std::collections::BTreeMap<String, String>,
 ) -> Result<Ended, SupervisionError> {
     let (shell, flag) = crate::proc::shell();
-    let mut cmd = Command::new(shell);
+    let mut cmd = crate::ports::process::build_command(shell);
     cmd.arg(flag).arg(command).current_dir(dir).envs(env);
     crate::proc::apply_child_stdio(&mut cmd);
     let start = Instant::now();

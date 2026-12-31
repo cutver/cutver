@@ -1,6 +1,7 @@
 # ADR-0006: Disclose the surface progressively, and keep the CI file format out of the core
 
-**Status**: proposed
+**Status**: accepted
+**Implementation**: complete
 **Date**: 2026-11-26
 **Owner**: repository maintainer
 **Review date**: 2027-11-26 (proposal; not yet committed by the maintainer)

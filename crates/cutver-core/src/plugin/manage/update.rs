@@ -279,7 +279,7 @@ fn write_artifact_atomic(target: &Path, bytes: &[u8]) -> Result<(), std::io::Err
     );
     let temp_path = parent.join(temp_name);
 
-    fs::write(&temp_path, bytes)?;
+    crate::ports::fs::write_bytes(&temp_path, bytes)?;
 
     if let Err(err) = fs::rename(&temp_path, target) {
         let _ = fs::remove_file(&temp_path);

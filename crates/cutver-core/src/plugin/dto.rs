@@ -5,7 +5,8 @@
 //! `crate::plugin::dto::*` caller resolving against the same path.
 pub use cutver_pdk::PROTOCOL_VERSION;
 pub use cutver_pdk::{
-    ChangelogRenderRequest, ChangelogRenderResponse, ForgeAssetConflictMode, ForgeSyncNotesRequest,
+    ChangelogRenderRequest, ChangelogRenderResponse, CheckFinding, CheckGateVerdict, CheckInspectRequest,
+    CheckInspectResponse, CheckPhase, CheckStatus, ForgeAssetConflictMode, ForgeSyncNotesRequest,
     ForgeSyncNotesResponse, ForgeUploadAssetRequest, ForgeUploadAssetResponse, ForgeUpsertReleaseRequest,
     ForgeUpsertReleaseResponse, ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry,
     ManifestReadDependenciesRequest, ManifestReadDependenciesResponse, ManifestReadLockfileRequest,
@@ -13,7 +14,8 @@ pub use cutver_pdk::{
     ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse, PluginCommitEntry, PluginContributor,
     PluginInvocation, PostBumpPayload, PostCommitPayload, PostNotesSyncPayload, PostPromotePayload, PostPushPayload,
     PostReleasePayload, PostTagPayload, PreBumpPayload, PreBumpResponse, PrePromotePayload, PrePublishPayload,
-    PublishFailedPayload, RollbackPayload, VersioningComputeRequest, VersioningComputeResponse,
+    PublishFailedPayload, PublishPluginRequest, PublishPluginResponse, PublishStatus, RollbackPayload,
+    VersioningComputeRequest, VersioningComputeResponse,
 };
 
 use serde::de::DeserializeOwned;

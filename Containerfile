@@ -33,12 +33,14 @@ COPY crates/cutver-pdk/Cargo.toml ./crates/cutver-pdk/Cargo.toml
 COPY crates/cutver-core/Cargo.toml ./crates/cutver-core/Cargo.toml
 COPY crates/cutver-cli/Cargo.toml ./crates/cutver-cli/Cargo.toml
 COPY crates/cutver-mcp/Cargo.toml ./crates/cutver-mcp/Cargo.toml
-RUN mkdir -p crates/cutver-macros/src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src && \
+COPY crates/xtask/Cargo.toml ./crates/xtask/Cargo.toml
+RUN mkdir -p crates/cutver-macros/src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src crates/xtask/src && \
     echo "fn main() {}" > crates/cutver-cli/src/main.rs && \
     echo "fn main() {}" > crates/cutver-mcp/src/main.rs && \
+    echo "fn main() {}" > crates/xtask/src/main.rs && \
     touch crates/cutver-macros/src/lib.rs crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs crates/cutver-cli/src/lib.rs crates/cutver-mcp/src/lib.rs && \
     cargo build --release -p cutver $CUTVER_FEATURES && \
-    rm -rf crates/cutver-macros/src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src
+    rm -rf crates/cutver-macros/src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src crates/xtask/src
 
 # The release template is a compile-time input of this stage, exactly like `src/`:
 # `crates/cutver-core/src/init/scaffold/templates.rs` embeds it with `include_str!` so the file this
@@ -64,6 +66,7 @@ COPY crates/cutver-pdk/src ./crates/cutver-pdk/src
 COPY crates/cutver-core/src ./crates/cutver-core/src
 COPY crates/cutver-cli/src ./crates/cutver-cli/src
 COPY crates/cutver-mcp/src ./crates/cutver-mcp/src
+COPY crates/xtask/src ./crates/xtask/src
 COPY crates/cutver-core/templates ./crates/cutver-core/templates
 RUN touch crates/cutver-macros/src/*.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs crates/cutver-cli/src/main.rs crates/cutver-cli/src/lib.rs crates/cutver-mcp/src/*.rs && \
     cargo build --release --locked -p cutver $CUTVER_FEATURES && \

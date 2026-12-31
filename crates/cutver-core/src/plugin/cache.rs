@@ -41,7 +41,7 @@ impl PluginCacheRoot {
 
     /// Boundary constructor binding the pure resolver to the process environment.
     pub fn resolve() -> Result<Self, PluginError> {
-        Self::from_env_lookup(|key| std::env::var(key).ok())
+        Self::from_env_lookup(crate::ports::secrets::read_host_env)
     }
 
     /// Returns the resolved cache root directory.

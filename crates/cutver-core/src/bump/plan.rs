@@ -378,4 +378,9 @@ impl ReleasePlan {
     pub(crate) fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
         self.plugin_manager.clone()
     }
+
+    /// True when this plan previews all packages of an independent workspace without `--package`.
+    pub fn is_workspace_preview(&self) -> bool {
+        self.package_name.is_none() && self.packages.is_some()
+    }
 }

@@ -6,9 +6,11 @@
 //! event metadata); domain algorithms remain plain Rust.
 
 mod attrs;
+mod capability;
 mod domain_type;
 mod error;
 mod event;
+mod op;
 
 use proc_macro::TokenStream;
 use syn::{DeriveInput, parse_macro_input};
@@ -42,6 +44,24 @@ pub fn derive_cutver_error(input: TokenStream) -> TokenStream {
 pub fn derive_cutver_event(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     event::expand(&input)
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
+/// Annotates a platform operation function and emits a sibling `<FN>_META` tuple constant
+/// consumed by `OperationSpec::from_meta` without coupling `cutver-macros` to `cutver-core`.
+#[proc_macro_attribute]
+pub fn cutver_op(attr: TokenStream, item: TokenStream) -> TokenStream {
+    op::expand(attr.into(), item.into())
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
+/// Annotates a plugin capability type and emits a sibling `<TYPE>_CAPABILITY` tuple constant
+/// (`(id, protocol, &[operations...])`) for single-source capability registration (ADR-0024).
+#[proc_macro_attribute]
+pub fn cutver_capability(attr: TokenStream, item: TokenStream) -> TokenStream {
+    capability::expand(attr.into(), item.into())
         .unwrap_or_else(|err| err.to_compile_error())
         .into()
 }

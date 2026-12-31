@@ -307,6 +307,26 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
         "plugin_info",
         "plugin_search",
         "repo_url",
+        "workspace_list",
+        "workspace_graph",
+        "workspace_affected",
+        "manifest_list",
+        "manifest_check",
+        "manifest_diff",
+        "release_status",
+        "release_commits",
+        "release_verify",
+        "gate_verify",
+        "gate_inspect",
+        "gate_trust",
+        "config_show",
+        "config_validate",
+        "config_schema",
+        "config_migrate",
+        "changelog_render",
+        "repo_info",
+        "plugin_verify",
+        "plugin_check",
     ];
     let expected_mutating = [
         "release_bump",
@@ -321,6 +341,9 @@ fn tools_list_exposes_read_only_and_mutating_surface_with_strict_schemas() {
         "plugin_update",
         "plugin_remove",
         "plugin_restore",
+        "doctor_fix",
+        "manifest_set",
+        "release_rollback",
     ];
     let mut expected_all = Vec::new();
     expected_all.extend_from_slice(&expected_read_only);
@@ -486,4 +509,60 @@ fn read_only_tools_drive_real_cutver_binary_and_map_errors_and_drift() {
     let r8 = by_id(&drift_resp, 8);
     assert_eq!(r8["result"]["isError"], false, "drift: {r8:?}");
     assert_eq!(r8["result"]["structuredContent"]["exitCode"], 2);
+}
+
+#[test]
+fn platform_read_only_tools_drive_real_cutver_binary() {
+    let repo = TempRepo::new("platform-ro");
+    repo.init_cutver_repo();
+    let root = repo.root_str();
+
+    let mut server = Server::new(Some(cutver_binary()));
+    let responses = round_trip(
+        &mut server,
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1.0.0" }
+                }
+            }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "workspace_list", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "manifest_list", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "manifest_diff", "arguments": { "root": root, "version": "1.3.0" } } }),
+            json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "name": "release_status", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "config_validate", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": { "name": "config_schema", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "repo_info", "arguments": { "root": root } } }),
+            json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": { "name": "changelog_render", "arguments": { "root": root, "version": "1.3.0" } } }),
+        ],
+    );
+
+    for id in 1..=8 {
+        let resp = by_id(&responses, id);
+        assert_eq!(resp["result"]["isError"], false, "tool id={id} failed: {resp:?}");
+    }
+    assert_eq!(
+        by_id(&responses, 3)["result"]["structuredContent"]["data"]["target"],
+        "1.3.0"
+    );
+    assert_eq!(
+        by_id(&responses, 4)["result"]["structuredContent"]["data"]["version"],
+        "1.2.3"
+    );
+    assert_eq!(by_id(&responses, 5)["result"]["structuredContent"]["data"]["ok"], true);
+    assert!(by_id(&responses, 6)["result"]["structuredContent"]["data"]["$defs"]["EventEnvelope"].is_object());
+    assert_eq!(
+        by_id(&responses, 7)["result"]["structuredContent"]["data"]["branch"],
+        "main"
+    );
+    assert_eq!(
+        by_id(&responses, 8)["result"]["structuredContent"]["data"]["commit_count"],
+        1
+    );
 }

@@ -23,6 +23,8 @@ cutver release notes-sync --tag <TAG> [OPTIONS]
 cutver release status [--json]
 cutver release commits [--from <REF>] [--to <REF>] [--json]
 cutver release rollback [--tag <TAG>] [--dry-run] [--json]
+cutver release apply [LEVEL] --digest <SHA256> [--channel <CHANNEL>] [--dry-run] [--json]
+cutver release verify [--json]
 ```
 
 #### `release bump`
@@ -96,6 +98,8 @@ Git history, moving tags, or modifying attestations ([ADR-0014](../adr/0014-forg
 - `release status [--json]`: reports primary version, branch, clean state, latest tag, commit count since tag, and required gates.
 - `release commits [--from <REF>] [--to <REF>] [--json]`: lists structured Conventional Commits in `<from>..<to>` (defaults to latest tag to `HEAD`).
 - `release rollback [--tag <TAG>] [--dry-run] [--json]`: local-only rollback refusing dirty trees, pushed commits, or tags already on `origin`.
+- `release apply [LEVEL] --digest <SHA256> [--channel <CHANNEL>] [--dry-run] [--json]`: executes a release plan strictly bound to its SHA-256 `PlanDigest` and `HEAD`.
+- `release verify [--json]`: checks manifest drift, clean tree, and required gate attestations.
 
 ```bash
 cutver release plan --json
@@ -112,9 +116,12 @@ cutver config init [OPTIONS]
 cutver config init --update [OPTIONS]
 cutver config show [--json]
 cutver config validate [--json]
+cutver config schema [--json]
+cutver config migrate [--dry-run] [--json]
+cutver config completions <SHELL>
 ```
 
-`config show` prints the resolved configuration summary; `config validate` verifies syntax, unknown keys, and manifest declarations. Both accept `--json`.
+`config show` prints the resolved configuration summary; `config validate` verifies syntax, unknown keys, and manifest declarations; `config schema` prints the canonical Draft 2020-12 machine-contract JSON Schema; `config migrate` reports deprecated keys (`--dry-run`, `--json`); `config completions` emits shell completions (`bash`, `zsh`, `fish`, `powershell`).
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |

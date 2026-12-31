@@ -2,13 +2,14 @@
 //!
 //! Covers the invocation envelope ([`PluginInvocation`]) and every capability
 //! request and response DTO across `manifest.v1`, `lifecycle.v1`,
-//! `changelog.v1`, `versioning.v1`, and `forge.v1`.
+//! `changelog.v1`, `versioning.v1`, `forge.v1`, `check.v1`, and `publish.v1`.
 
 use schemars::JsonSchema;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Capability, ChangelogRenderRequest, ChangelogRenderResponse, ForgeAssetConflictMode, ForgeSyncNotesRequest,
+    Capability, ChangelogRenderRequest, ChangelogRenderResponse, CheckFinding, CheckGateVerdict, CheckInspectRequest,
+    CheckInspectResponse, CheckPhase, CheckStatus, ForgeAssetConflictMode, ForgeSyncNotesRequest,
     ForgeSyncNotesResponse, ForgeUploadAssetRequest, ForgeUploadAssetResponse, ForgeUpsertReleaseRequest,
     ForgeUpsertReleaseResponse, ManifestDependency, ManifestDependencyKind, ManifestLockfileEntry,
     ManifestReadDependenciesRequest, ManifestReadDependenciesResponse, ManifestReadLockfileRequest,
@@ -16,15 +17,15 @@ use crate::{
     ManifestWriteDependencyResponse, ManifestWriteRequest, ManifestWriteResponse, PROTOCOL_VERSION, PluginCommitEntry,
     PluginContributor, PluginInvocation, PluginOperation, PostBumpPayload, PostCommitPayload, PostNotesSyncPayload,
     PostPromotePayload, PostPushPayload, PostReleasePayload, PostTagPayload, PreBumpPayload, PreBumpResponse,
-    PrePromotePayload, PrePublishPayload, PublishFailedPayload, RollbackPayload, VersioningComputeRequest,
-    VersioningComputeResponse,
+    PrePromotePayload, PrePublishPayload, PublishFailedPayload, PublishPluginRequest, PublishPluginResponse,
+    PublishStatus, RollbackPayload, VersioningComputeRequest, VersioningComputeResponse,
 };
 
 /// Canonical `$id` URI for the Cutver v1 plugin contract schema.
 pub const CONTRACT_SCHEMA_ID: &str = "https://cutver.dev/schemas/plugin-contract/v1.json";
 
-/// All 22 valid `(capability, operation, request_def)` bindings in the v1 wire contract.
-const OPERATION_BINDINGS: [(&str, &str, &str); 22] = [
+/// All 26 valid `(capability, operation, request_def)` bindings in the v1 wire contract.
+const OPERATION_BINDINGS: [(&str, &str, &str); 26] = [
     ("manifest.v1", "read", "ManifestReadRequest"),
     ("manifest.v1", "write", "ManifestWriteRequest"),
     ("manifest.v1", "read_dependencies", "ManifestReadDependenciesRequest"),
@@ -51,10 +52,14 @@ const OPERATION_BINDINGS: [(&str, &str, &str); 22] = [
     ("forge.v1", "upsert_release", "ForgeUpsertReleaseRequest"),
     ("forge.v1", "sync_notes", "ForgeSyncNotesRequest"),
     ("forge.v1", "upload_asset", "ForgeUploadAssetRequest"),
+    ("check.v1", "inspect", "CheckInspectRequest"),
+    ("publish.v1", "verify", "PublishPluginRequest"),
+    ("publish.v1", "dry_run", "PublishPluginRequest"),
+    ("publish.v1", "publish", "PublishPluginRequest"),
 ];
 
-/// All 11 strict response DTO definitions in `$defs`.
-const RESPONSE_DEFS: [&str; 11] = [
+/// All 13 strict response DTO definitions in `$defs`.
+const RESPONSE_DEFS: [&str; 13] = [
     "ManifestReadResponse",
     "ManifestWriteResponse",
     "ManifestReadDependenciesResponse",
@@ -66,6 +71,8 @@ const RESPONSE_DEFS: [&str; 11] = [
     "ForgeUpsertReleaseResponse",
     "ForgeSyncNotesResponse",
     "ForgeUploadAssetResponse",
+    "CheckInspectResponse",
+    "PublishPluginResponse",
 ];
 
 /// Root schema document grouping the envelope and every capability contract.
@@ -88,6 +95,10 @@ pub struct PluginContractSchema {
     pub versioning_v1: VersioningV1Schema,
     /// Request and response DTOs for `forge.v1`.
     pub forge_v1: ForgeV1Schema,
+    /// Request and response DTOs for `check.v1`.
+    pub check_v1: CheckV1Schema,
+    /// Request and response DTOs for `publish.v1`.
+    pub publish_v1: PublishV1Schema,
 }
 
 /// DTOs for the `manifest.v1` capability.
@@ -191,6 +202,34 @@ pub struct ForgeV1Schema {
     pub upload_asset_request: ForgeUploadAssetRequest,
     /// Response DTO for `forge.v1` `upload_asset`.
     pub upload_asset_response: ForgeUploadAssetResponse,
+}
+
+/// DTOs for the `check.v1` capability.
+#[derive(Debug, JsonSchema)]
+pub struct CheckV1Schema {
+    /// Typed status enum for `check.v1` inspections and findings.
+    pub status: CheckStatus,
+    /// Phase enum indicating where a `check.v1` plugin runs.
+    pub phase: CheckPhase,
+    /// Structured finding DTO emitted by a `check.v1` plugin.
+    pub finding: CheckFinding,
+    /// Optional gate verdict DTO emitted by a `check.v1` plugin.
+    pub gate_verdict: CheckGateVerdict,
+    /// Request DTO for `check.v1` `inspect`.
+    pub inspect_request: CheckInspectRequest,
+    /// Response DTO for `check.v1` `inspect`.
+    pub inspect_response: CheckInspectResponse,
+}
+
+/// DTOs for the `publish.v1` capability.
+#[derive(Debug, JsonSchema)]
+pub struct PublishV1Schema {
+    /// Typed status enum for `publish.v1` receipts.
+    pub status: PublishStatus,
+    /// Request DTO for `publish.v1` `verify`, `dry_run`, and `publish`.
+    pub request: PublishPluginRequest,
+    /// Response DTO for `publish.v1` `verify`, `dry_run`, and `publish`.
+    pub response: PublishPluginResponse,
 }
 
 /// Builds the canonical JSON Schema document as a [`serde_json::Value`].

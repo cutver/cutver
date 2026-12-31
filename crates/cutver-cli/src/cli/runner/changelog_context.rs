@@ -1,9 +1,22 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::git::types::{strip_one_version_marker, strip_version_prefix};
 use crate::git::{TagName, TagPrefix};
 use crate::warnings::WarningSink;
+
+/// The directory git queries run against.
+pub fn root_dir_for(cfg: Option<&config::Config>, target_path: &Path, root: Option<&Path>) -> PathBuf {
+    cfg.map(|c| c.root_dir.clone())
+        .or_else(|| {
+            target_path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .map(Path::to_path_buf)
+        })
+        .or_else(|| root.map(Path::to_path_buf))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
 
 /// The prefix this read surface strips from headings and builds tags with.
 ///

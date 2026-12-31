@@ -9,15 +9,20 @@
 //! library embedders) renders the exact same machine documents from one single source of truth
 //! (#438, #498, ADR-0023).
 
+pub mod catalog;
 pub mod doctor;
 pub mod events;
 pub mod failure;
 pub mod release;
+pub mod schema;
+
+pub use catalog::{ERROR_CATALOG, ErrorSpec, OPERATION_CATALOG, OperationSpec};
+pub use schema::machine_contract_schema;
 
 pub use doctor::{
     BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,
-    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginJson, VersionDriftJson,
-    WorkspaceDriftJson, render_report_json,
+    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginCheckJson, PluginJson,
+    VersionDriftJson, WorkspaceDriftJson, render_report_json,
 };
 pub use events::{
     CancellationToken, EngineEvent, EventEnvelope, EventSink, EventTier, NoopEventSink, RunId, RunPhase, VecEventSink,

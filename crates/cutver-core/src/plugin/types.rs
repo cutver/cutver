@@ -111,6 +111,10 @@ pub enum PluginCall {
     ForgeUpsertRelease,
     ForgeSyncNotes,
     ForgeUploadAsset,
+    CheckInspect,
+    PublishVerify,
+    PublishDryRun,
+    PublishExecute,
 }
 
 impl PluginCall {
@@ -137,6 +141,8 @@ impl PluginCall {
             Self::ChangelogRender => Capability::ChangelogV1,
             Self::VersioningCompute => Capability::VersioningV1,
             Self::ForgeUpsertRelease | Self::ForgeSyncNotes | Self::ForgeUploadAsset => Capability::ForgeV1,
+            Self::CheckInspect => Capability::CheckV1,
+            Self::PublishVerify | Self::PublishDryRun | Self::PublishExecute => Capability::PublishV1,
         }
     }
 
@@ -165,6 +171,10 @@ impl PluginCall {
             Self::ForgeUpsertRelease => PluginOperation::UpsertRelease,
             Self::ForgeSyncNotes => PluginOperation::SyncNotes,
             Self::ForgeUploadAsset => PluginOperation::UploadAsset,
+            Self::CheckInspect => PluginOperation::Inspect,
+            Self::PublishVerify => PluginOperation::Verify,
+            Self::PublishDryRun => PluginOperation::DryRun,
+            Self::PublishExecute => PluginOperation::Publish,
         }
     }
 }
@@ -255,6 +265,10 @@ pub struct PluginConfig {
     #[serde(default)]
     pub events: Vec<String>,
     #[serde(default)]
+    pub phases: Vec<String>,
+    #[serde(default)]
+    pub advisory: bool,
+    #[serde(default)]
     pub manifest_match: Vec<String>,
     #[serde(default)]
     pub permissions: PermissionsConfig,
@@ -281,6 +295,8 @@ impl Default for PluginConfig {
             operations: Vec::new(),
             lockfiles: Vec::new(),
             events: Vec::new(),
+            phases: Vec::new(),
+            advisory: false,
             manifest_match: Vec::new(),
             permissions: PermissionsConfig::default(),
             timeout_seconds: None,

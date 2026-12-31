@@ -37,6 +37,7 @@ These flags are accepted by every subcommand, before or after its name. `--root 
 | | `--ci` / `--no-ci` | `--ci` turns the CI output channel on — `$GITHUB_OUTPUT`, `$GITHUB_STEP_SUMMARY` and a stderr failure annotation — without `GITHUB_ACTIONS` and without a named sink; `--no-ci` turns it off even on a detected CI. Without either, the CI output channel follows `GITHUB_ACTIONS` reading `true` (trimmed, case-insensitive) plus a named file. It never writes stdout, so `--json` is unaffected: [CI output channel](../internals/machine-contract-surfaces.md#ci-output-channel). |
 | | `--verbose` | Forwards a `runtime = "process"` plugin child's stderr to cutver's own stderr, unchanged, on a call that exits `0`, so a plugin that logs while it works can be read at last. Without it the stderr of a successful call is drained and dropped, and a failed call's stderr is its error message either way, byte for byte. Nothing else in `cutver` becomes verbose today: this is the flag's one effect. Under `runtime = "wasm"` it changes nothing, because a WASM plugin has no child and no stderr. |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`; without it, discovery walks up from the current directory. |
+| | `--events <FORMAT>` | Streams ordered `EventEnvelope` lines to stderr (`jsonl`), leaving `--json` stdout untouched (ADR-0023). |
 
 ## Command groups
 
@@ -167,14 +168,13 @@ cutver release publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --resume
 
 ### `cutver gate`
 
-Edits `[gates] require` in `cutver.toml` (`add`/`remove`/`list`), records verdicts (`attest`), and verifies signed verdicts against `[gates.trust]` (`verify`, ADR-0021). Comments and key order survive edits; duplicate `add` or missing `remove` fails closed.
+Edits `[gates] require` (`add`/`remove`/`list`), records verdicts (`attest`), verifies signatures against `[gates.trust]` (`verify`, ADR-0021), and inspects records or trust policy (`inspect`/`trust`). Comments survive edits.
 
 ```text
-cutver gate add <NAME> [--dry-run] [--json]
-cutver gate remove <NAME> [--dry-run] [--json]
+cutver gate add|remove <NAME> [--dry-run] [--json]
 cutver gate list [--commit <SHA>] [--json]
 cutver gate attest <GATE> --commit <SHA> --conclusion success|failure [--run <URL>] [--sign-key <PATH>] [--artifact <PATH>]... [--json]
-cutver gate verify [GATE] --commit <SHA> [--json]
+cutver gate verify [GATE] --commit <SHA> [--json] | inspect <GATE> [--json] | trust [--json]
 ```
 
 | Flag | Long Option | Description |

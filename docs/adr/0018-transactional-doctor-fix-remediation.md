@@ -1,6 +1,7 @@
 # ADR-0018: Add transactional `doctor --fix` remediation under RAII rollback
 
-**Status**: proposed
+**Status**: accepted
+**Implementation**: complete (merged in #568).
 **Date**: 2026-12-24
 **Owner**: repository maintainer
 **Depends on**: [Pillar I.2](../../CONTRACT.md) (Two-Phase Mutation & Atomic Rollback)

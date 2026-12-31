@@ -1,12 +1,12 @@
 # ADR-0023: Centralize platform engine ports, operations, real-time events, and CLI taxonomy
 
-**Status**: proposed
+**Status**: accepted
 **Date**: 2026-12-31
 **Owner**: repository maintainer
 **Review date**: 2027-06-30
 **Issue**: #498 (plus #561, #563, #360, #267, #555)
 
-**Implementation**: planned across Waves 1 to 4 (not started).
+**Implementation**: complete on `feat/platform-ports-engine-and-codegen` (all 9 ports, `CutverEngine`, `PolicyEngine`, `PlanDigest`, `WorkspaceLock`, `EventSink`, `--events jsonl`, `DIRECT_IO_EDGES = 0`, and full CLI/MCP parity).
 
 ## Context
 

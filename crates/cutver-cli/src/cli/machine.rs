@@ -41,12 +41,17 @@ pub fn wants_machine(command: &Commands) -> bool {
             | ReleaseCommands::NotesSync { json, .. }
             | ReleaseCommands::Status { json }
             | ReleaseCommands::Commits { json, .. }
-            | ReleaseCommands::Rollback { json, .. } => *json,
+            | ReleaseCommands::Rollback { json, .. }
+            | ReleaseCommands::Apply { json, .. }
+            | ReleaseCommands::Verify { json } => *json,
         },
         Commands::Config { command } => match command {
-            ConfigCommands::Init { json, .. } | ConfigCommands::Show { json } | ConfigCommands::Validate { json } => {
-                *json
-            }
+            ConfigCommands::Init { json, .. }
+            | ConfigCommands::Show { json }
+            | ConfigCommands::Validate { json }
+            | ConfigCommands::Schema { json }
+            | ConfigCommands::Migrate { json, .. } => *json,
+            ConfigCommands::Completions { .. } => false,
         },
         // `gate` asks for the envelope per action: `add`, `remove`, `list` and `attest` each carry `--json`,
         // which the argument type answers for, the way `plugin`'s subcommands do.
@@ -56,12 +61,14 @@ pub fn wants_machine(command: &Commands) -> bool {
         Commands::Doctor { json, .. } => *json,
         Commands::Changelog { command } => matches!(
             command,
-            ChangelogCommands::Latest { json: true, .. } | ChangelogCommands::Show { json: true, .. }
+            ChangelogCommands::Latest { json: true, .. }
+                | ChangelogCommands::Show { json: true, .. }
+                | ChangelogCommands::Render { json: true, .. }
         ),
         // `PluginCommands` compiles in the lean build too (decision D12), so this needs no feature
         // gate: without the feature the command fails closed and the failure is still envelope-shaped.
         Commands::Plugin { command } => match command {
-            PluginCommands::List { json } => *json,
+            PluginCommands::List { json } | PluginCommands::Verify { json } | PluginCommands::Check { json } => *json,
             PluginCommands::Info(args) => args.json,
             PluginCommands::Search(args) => args.json,
             PluginCommands::Schema => true,
@@ -90,7 +97,9 @@ pub fn wants_json_stdout(command: &Commands) -> bool {
             | ReleaseCommands::NotesSync { json, .. }
             | ReleaseCommands::Status { json }
             | ReleaseCommands::Commits { json, .. }
-            | ReleaseCommands::Rollback { json, .. } => *json,
+            | ReleaseCommands::Rollback { json, .. }
+            | ReleaseCommands::Apply { json, .. }
+            | ReleaseCommands::Verify { json } => *json,
         },
         other => wants_machine(other),
     }

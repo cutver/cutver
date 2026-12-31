@@ -173,4 +173,28 @@ pub enum ReleaseCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Execute a release plan strictly bound to its SHA-256 `PlanDigest`
+    Apply {
+        /// SemVer level matching the reviewed plan
+        #[arg(value_enum, default_value = "auto")]
+        level: BumpLevel,
+        /// Approved 64-character SHA-256 plan digest emitted by `cutver plan`
+        #[arg(long, value_name = "SHA256")]
+        digest: String,
+        /// Optional release channel matching the reviewed plan
+        #[arg(long, value_name = "CHANNEL")]
+        channel: Option<Channel>,
+        /// Verify digest and preview execution without modifying files or Git state
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the release result as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify release readiness (manifest drift, clean tree, and required gate attestations)
+    Verify {
+        /// Print verification report as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }

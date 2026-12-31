@@ -1,0 +1,11 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Development-only codegen and contract verification tasks for Cutver"
+
+[dependencies]
+cutver-core = { path = "../cutver-core" }
+cutver-pdk = { path = "../cutver-pdk" }
+serde_json = "1"

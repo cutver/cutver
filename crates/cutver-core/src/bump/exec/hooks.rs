@@ -208,6 +208,54 @@ pub(crate) fn run_plugin_pre_bump(
             });
         }
     }
+    run_check_pre_bump(manager, repo, next, tag, dry_run)?;
+    Ok(())
+}
+
+fn run_check_pre_bump(
+    manager: &PluginManager,
+    repo: &Path,
+    next: &Version,
+    tag: &str,
+    dry_run: bool,
+) -> Result<(), Error> {
+    let check_plugins = manager.check_plugins(crate::plugin::dto::CheckPhase::PreBump);
+    if check_plugins.is_empty() {
+        return Ok(());
+    }
+    let req = crate::plugin::dto::CheckInspectRequest {
+        root_dir: repo.to_string_lossy().replace('\\', "/"),
+        version: next.to_string(),
+        tag_name: tag.to_string(),
+        channel: crate::semver_bump::channel_of(next).to_string(),
+        phase: crate::plugin::dto::CheckPhase::PreBump,
+        dry_run,
+        files: Vec::new(),
+    };
+    for plugin_name in check_plugins {
+        let res = manager.dispatch_check_inspect(plugin_name, &req)?;
+        let advisory = manager.is_check_advisory(plugin_name);
+        let blocks = match res.status {
+            crate::plugin::dto::CheckStatus::Error => true,
+            crate::plugin::dto::CheckStatus::Drift => !advisory,
+            crate::plugin::dto::CheckStatus::Ok | crate::plugin::dto::CheckStatus::Skipped => false,
+        };
+        if blocks {
+            let reason = if res.findings.is_empty() {
+                format!("check '{}' reported status '{}'", res.check_id, res.status.as_str())
+            } else {
+                res.findings
+                    .iter()
+                    .map(|f| format!("[{}] {}", f.code, f.message))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            };
+            return Err(Error::PreBumpRejected {
+                plugin: plugin_name.clone(),
+                reason,
+            });
+        }
+    }
     Ok(())
 }
 

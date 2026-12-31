@@ -16,6 +16,10 @@ pub enum Capability {
     VersioningV1,
     #[serde(rename = "forge.v1")]
     ForgeV1,
+    #[serde(rename = "check.v1")]
+    CheckV1,
+    #[serde(rename = "publish.v1")]
+    PublishV1,
 }
 
 impl Capability {
@@ -27,6 +31,8 @@ impl Capability {
             Self::ChangelogV1 => "changelog.v1",
             Self::VersioningV1 => "versioning.v1",
             Self::ForgeV1 => "forge.v1",
+            Self::CheckV1 => "check.v1",
+            Self::PublishV1 => "publish.v1",
         }
     }
 }
@@ -47,6 +53,8 @@ impl FromStr for Capability {
             "changelog.v1" => Ok(Self::ChangelogV1),
             "versioning.v1" => Ok(Self::VersioningV1),
             "forge.v1" => Ok(Self::ForgeV1),
+            "check.v1" => Ok(Self::CheckV1),
+            "publish.v1" => Ok(Self::PublishV1),
             _ => Err(ParseCapabilityError(s.to_string())),
         }
     }
@@ -60,7 +68,7 @@ impl fmt::Display for ParseCapabilityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported capability '{}': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1",
+            "unsupported capability '{}': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1, check.v1, publish.v1",
             self.0
         )
     }
@@ -95,6 +103,10 @@ pub enum PluginOperation {
     UpsertRelease,
     SyncNotes,
     UploadAsset,
+    Inspect,
+    Verify,
+    DryRun,
+    Publish,
 }
 
 impl PluginOperation {
@@ -123,6 +135,10 @@ impl PluginOperation {
             Self::UpsertRelease => "upsert_release",
             Self::SyncNotes => "sync_notes",
             Self::UploadAsset => "upload_asset",
+            Self::Inspect => "inspect",
+            Self::Verify => "verify",
+            Self::DryRun => "dry_run",
+            Self::Publish => "publish",
         }
     }
 }
@@ -160,6 +176,10 @@ impl FromStr for PluginOperation {
             "upsert_release" => Ok(Self::UpsertRelease),
             "sync_notes" => Ok(Self::SyncNotes),
             "upload_asset" => Ok(Self::UploadAsset),
+            "inspect" => Ok(Self::Inspect),
+            "verify" => Ok(Self::Verify),
+            "dry_run" => Ok(Self::DryRun),
+            "publish" => Ok(Self::Publish),
             _ => Err(ParsePluginOperationError(s.to_string())),
         }
     }
@@ -173,7 +193,7 @@ impl fmt::Display for ParsePluginOperationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset",
+            "unsupported operation '{}': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset, inspect, verify, dry_run, publish",
             self.0
         )
     }
@@ -227,6 +247,10 @@ mod tests {
             (PluginOperation::UpsertRelease, "upsert_release"),
             (PluginOperation::SyncNotes, "sync_notes"),
             (PluginOperation::UploadAsset, "upload_asset"),
+            (PluginOperation::Inspect, "inspect"),
+            (PluginOperation::Verify, "verify"),
+            (PluginOperation::DryRun, "dry_run"),
+            (PluginOperation::Publish, "publish"),
         ] {
             assert_eq!(op.as_str(), wire);
             assert_eq!(wire.parse::<PluginOperation>().unwrap(), op);
@@ -240,13 +264,13 @@ mod tests {
         let capability = "unknown.v1".parse::<Capability>().unwrap_err();
         assert_eq!(
             capability.to_string(),
-            "unsupported capability 'unknown.v1': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1"
+            "unsupported capability 'unknown.v1': expected one of manifest.v1, lifecycle.v1, changelog.v1, versioning.v1, forge.v1, check.v1, publish.v1"
         );
 
         let operation = "bogus".parse::<PluginOperation>().unwrap_err();
         assert_eq!(
             operation.to_string(),
-            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset"
+            "unsupported operation 'bogus': expected one of read, write, read_dependencies, write_dependency_requirement, read_lockfile, on_pre_bump, on_post_bump, on_post_commit, on_pre_publish, on_post_tag, on_post_push, on_post_release, on_pre_promote, on_post_promote, on_post_notes_sync, on_rollback, on_publish_failed, render, compute, upsert_release, sync_notes, upload_asset, inspect, verify, dry_run, publish"
         );
     }
 }

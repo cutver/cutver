@@ -84,6 +84,8 @@ pub struct PublishDocument {
     pub floating_tag_moved: bool,
     pub publish_commands: Vec<CommandResultDoc>,
     pub post_release: PostReleaseDoc,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub publish_receipts: Vec<crate::bump::PublishPluginReceipt>,
 }
 
 /// One `[publish] commands` result with 1-based position and optional exit code.
@@ -130,6 +132,7 @@ impl PublishDocument {
                 dispatched: summary.post_release_dispatched.clone(),
                 left_alone: summary.post_release_left_alone.clone(),
             },
+            publish_receipts: summary.publish_receipts.clone(),
         }
     }
 }

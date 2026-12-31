@@ -142,6 +142,36 @@ fn plan_without_package_lists_all_independent_packages_with_per_package_baseline
 }
 
 #[test]
+fn plan_without_package_human_renders_full_workspace_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    setup_independent_workspace(root);
+
+    write(root, "crates/core/src/lib.rs", "pub fn core_v() -> u32 { 2 }\n");
+    commit_all(root, "feat(core): add feature");
+    write(root, "crates/app/src/lib.rs", "pub fn app_v() -> u32 { 2 }\n");
+    commit_all(root, "fix(app): patch bug");
+
+    let plan = run_cutver(root, &["release", "plan"]);
+    assert_eq!(plan.status.code(), Some(0), "stderr: {}", stderr(&plan));
+    let out = stdout(&plan);
+    assert!(
+        out.contains("Workspace Release Plan: 2 package(s) (2 releasable)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("core 0.1.0 -> 0.2.0 (core-v0.2.0) [crates/core/Cargo.toml]"),
+        "{out}"
+    );
+    assert!(
+        out.contains("app 1.0.0 -> 1.0.1 (app-v1.0.1) [crates/app/Cargo.toml]"),
+        "{out}"
+    );
+    assert!(!out.contains("├── No-op"), "{out}");
+    assert!(!out.contains("[SKIPPED]"), "{out}");
+}
+
+#[test]
 fn bump_single_package_cascades_dependents_routes_changelog_and_tags_independently() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

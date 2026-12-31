@@ -4,15 +4,29 @@ use crate::cli::path::relativize_path;
 use crate::cli::style::Theme;
 use crate::semver_bump;
 
+mod workspace;
+
 /// Renders the simulation mode banner box for `--dry-run`.
 pub fn render_simulation_banner(theme: &Theme) -> String {
     let title = theme.bold("SIMULATION MODE");
-    let top = format!("┌─ {title} {}┐", theme.warning("─".repeat(50)));
-    let middle = format!(
-        "│ {}│",
-        pad_right("No files, commits, or git tags will be modified.", 67)
+    let top = format!(
+        "{} {title} {}{}",
+        theme.border("┌─"),
+        theme.warning("─".repeat(50)),
+        theme.border("┐")
     );
-    let bottom = format!("└{}┘", theme.warning("─".repeat(68)));
+    let middle = format!(
+        "{} {}{}",
+        theme.border("│"),
+        pad_right("No files, commits, or git tags will be modified.", 67),
+        theme.border("│")
+    );
+    let bottom = format!(
+        "{}{}{}",
+        theme.border("└"),
+        theme.warning("─".repeat(68)),
+        theme.border("┘")
+    );
 
     format!("{top}\n{middle}\n{bottom}")
 }
@@ -218,11 +232,11 @@ fn append_publish_commands(commands: &[String], parent_prefix: &str, skipped: &s
     }
 }
 
-fn branch_prefix(is_last: bool) -> &'static str {
+pub(super) fn branch_prefix(is_last: bool) -> &'static str {
     if is_last { "└── " } else { "├── " }
 }
 
-fn child_indent(is_last: bool) -> &'static str {
+pub(super) fn child_indent(is_last: bool) -> &'static str {
     if is_last { "    " } else { "│   " }
 }
 
@@ -318,6 +332,9 @@ pub fn print_tree_summary(summary: &Summary) {
 /// from describing the same release differently; the blockers are the one thing a dry run cannot
 /// print, because in a dry run they are an abort.
 pub(crate) fn render_plan(plan: &ReleasePlan, theme: &Theme) -> String {
+    if plan.is_workspace_preview() {
+        return workspace::render_workspace_plan(plan, theme);
+    }
     // The plan reports the tag it would not create, exactly as the run would: one renderer, two
     // readers, and a no-op is not a release that happens to skip a tag (#326 D1a).
     let mut summary = plan.summary();
@@ -330,24 +347,25 @@ pub(crate) fn render_plan(plan: &ReleasePlan, theme: &Theme) -> String {
         "\n\n{}",
         theme.muted("Nothing was written, staged, committed, tagged or pushed.")
     ));
-    if plan.blockers.is_empty() {
-        return out;
+    append_blockers(&mut out, &plan.blockers, theme);
+    out
+}
+
+pub(super) fn append_blockers(out: &mut String, blockers: &[String], theme: &Theme) {
+    if blockers.is_empty() {
+        return;
     }
     out.push_str(&format!(
         "\n\n{}",
-        theme.warning(format!(
-            "A real bump would abort on {} blocker(s):",
-            plan.blockers.len()
-        ))
+        theme.warning(format!("A real bump would abort on {} blocker(s):", blockers.len()))
     ));
-    for blocker in &plan.blockers {
+    for blocker in blockers {
         out.push_str(&format!("\n  {} {blocker}", theme.error("•")));
     }
     out.push_str(&format!(
         "\n\n{}",
         theme.muted("`cutver release plan` exits 0 anyway: the release decision is the caller's.")
     ));
-    out
 }
 
 /// Prints the plan tree, its degradation warnings and its blockers.

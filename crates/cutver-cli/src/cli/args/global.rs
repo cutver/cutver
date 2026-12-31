@@ -8,7 +8,14 @@
 
 use std::path::PathBuf;
 
-use clap::Args;
+use clap::{Args, ValueEnum};
+
+/// Structured real-time event stream format written to stderr (ADR-0023).
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventsFormat {
+    /// Emit one compact `EventEnvelope` JSON line per engine event on stderr.
+    Jsonl,
+}
 
 /// Every flag accepted before or after the subcommand name.
 #[derive(Args, Debug)]
@@ -28,4 +35,7 @@ pub struct GlobalArgs {
     /// Forward a `runtime = "process"` plugin child's stderr to cutver's own stderr, unchanged, on a call that exits 0. Without it a successful call's stderr is drained and dropped; a failed call's stderr is its error message either way. A WASM plugin has no child and no stderr, so the flag changes nothing for it
     #[arg(long, global = true)]
     pub verbose: bool,
+    /// Stream structured engine events to stderr without altering stdout (supports `jsonl`)
+    #[arg(long, global = true, value_enum, value_name = "FORMAT")]
+    pub events: Option<EventsFormat>,
 }

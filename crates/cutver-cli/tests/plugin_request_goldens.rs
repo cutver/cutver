@@ -51,12 +51,12 @@ use std::path::{Path, PathBuf};
 
 use cutver::plugin::driver::process::encode_invocation;
 use cutver::plugin::dto::{
-    ChangelogRenderRequest, ForgeAssetConflictMode, ForgeSyncNotesRequest, ForgeUploadAssetRequest,
-    ForgeUpsertReleaseRequest, ManifestDependencyKind, ManifestReadDependenciesRequest, ManifestReadLockfileRequest,
-    ManifestReadRequest, ManifestWriteDependencyRequest, ManifestWriteRequest, PluginCommitEntry, PluginInvocation,
-    PostBumpPayload, PostCommitPayload, PostNotesSyncPayload, PostPromotePayload, PostPushPayload, PostReleasePayload,
-    PostTagPayload, PreBumpPayload, PrePromotePayload, PrePublishPayload, PublishFailedPayload, RollbackPayload,
-    VersioningComputeRequest,
+    ChangelogRenderRequest, CheckInspectRequest, CheckPhase, ForgeAssetConflictMode, ForgeSyncNotesRequest,
+    ForgeUploadAssetRequest, ForgeUpsertReleaseRequest, ManifestDependencyKind, ManifestReadDependenciesRequest,
+    ManifestReadLockfileRequest, ManifestReadRequest, ManifestWriteDependencyRequest, ManifestWriteRequest,
+    PluginCommitEntry, PluginInvocation, PostBumpPayload, PostCommitPayload, PostNotesSyncPayload, PostPromotePayload,
+    PostPushPayload, PostReleasePayload, PostTagPayload, PreBumpPayload, PrePromotePayload, PrePublishPayload,
+    PublishFailedPayload, PublishPluginRequest, RollbackPayload, VersioningComputeRequest,
 };
 use cutver::plugin::types::{PluginCall, PluginName};
 
@@ -210,6 +210,30 @@ fn goldens() -> Vec<Golden> {
             call: PluginCall::PublishFailed,
             request: publish_failed,
             sha256: "719b77aff73b73d273aae5dd6e5e4baf844a77b1a83eb875ba8a8db1d59568a0",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/check-inspect.json",
+            call: PluginCall::CheckInspect,
+            request: check_inspect,
+            sha256: "c0b26c7ff9d166d0bd82ad538d888220af7db83676fed2d82b5f648c7a70edac",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/publish-verify.json",
+            call: PluginCall::PublishVerify,
+            request: publish_verify,
+            sha256: "b6f0cd76a2731567372b5b6316dfb12887f0ba179f1ec4f53bfa4be5c98c8e64",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/publish-dry-run.json",
+            call: PluginCall::PublishDryRun,
+            request: publish_dry_run,
+            sha256: "f1ba4028dd36a308463ce22da86454e1ec46e123b2a18d4886d2059db6798538",
+        },
+        Golden {
+            fixture: "tests/fixtures/plugin_requests/publish-execute.json",
+            call: PluginCall::PublishExecute,
+            request: publish_execute,
+            sha256: "0567a7ab70c3bf210a175e2a6eb8b7152c89f55ebe8940c7667c7c82db621b81",
         },
     ]
 }
@@ -521,6 +545,44 @@ fn publish_failed(call: PluginCall) -> PluginInvocation {
     PluginInvocation::new(call, &request).expect("publish_failed serializes")
 }
 
+fn check_inspect(call: PluginCall) -> PluginInvocation {
+    let request = CheckInspectRequest {
+        root_dir: "/workspace".to_string(),
+        version: "1.2.3".to_string(),
+        tag_name: "v1.2.3".to_string(),
+        channel: "stable".to_string(),
+        phase: CheckPhase::Doctor,
+        dry_run: true,
+        files: vec!["Cargo.toml".to_string()],
+    };
+    PluginInvocation::new(call, &request).expect("check_inspect serializes")
+}
+
+fn publish_verify(call: PluginCall) -> PluginInvocation {
+    publish_plugin_request(call, true)
+}
+
+fn publish_dry_run(call: PluginCall) -> PluginInvocation {
+    publish_plugin_request(call, true)
+}
+
+fn publish_execute(call: PluginCall) -> PluginInvocation {
+    publish_plugin_request(call, false)
+}
+
+fn publish_plugin_request(call: PluginCall, dry_run: bool) -> PluginInvocation {
+    let request = PublishPluginRequest {
+        root_dir: "/workspace".to_string(),
+        package: None,
+        version: "1.3.0".to_string(),
+        tag_name: "v1.3.0".to_string(),
+        commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
+        dry_run,
+        artifact_path: None,
+    };
+    PluginInvocation::new(call, &request).expect("publish_plugin_request serializes")
+}
+
 /// The bytes the host hands to the child, produced through the driver's own encoder.
 ///
 /// Going through [`encode_invocation`] rather than calling `serde_json` here is the point: the
@@ -593,10 +655,14 @@ fn every_request_shape_the_host_can_write_has_a_golden() {
             PluginCall::PostNotesSync => 19,
             PluginCall::Rollback => 20,
             PluginCall::PublishFailed => 21,
+            PluginCall::CheckInspect => 22,
+            PluginCall::PublishVerify => 23,
+            PluginCall::PublishDryRun => 24,
+            PluginCall::PublishExecute => 25,
         }
     }
 
-    let mut pinned = [false; 22];
+    let mut pinned = [false; 26];
     for golden in goldens() {
         pinned[index(golden.call)] = true;
     }

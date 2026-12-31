@@ -24,7 +24,7 @@ pub type EnvLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// The process environment as a grant lookup: the one boundary adapter (#344).
 pub fn process_env_lookup() -> EnvLookup {
-    Arc::new(|key: &str| std::env::var(key).ok())
+    Arc::new(crate::ports::secrets::read_host_env)
 }
 
 /// Unified driver trait for executing Cutver plugins across runtimes.
@@ -120,7 +120,7 @@ impl std::fmt::Debug for DeclaredEnvGrants {
 /// for a caller that needs the map immediately — `tests/process_driver_l3_budget.rs` and the driver
 /// fixtures that must hand a native shell the keys it cannot start without.
 pub fn resolve_env_grants(plugin: &PluginName, declared: &[String]) -> Result<BTreeMap<String, String>, PluginError> {
-    env_grants_from_lookup(plugin, declared, |key| std::env::var(key).ok())
+    env_grants_from_lookup(plugin, declared, crate::ports::secrets::read_host_env)
 }
 
 /// Pure resolver over an injected `lookup`, so a test never mutates the process environment.

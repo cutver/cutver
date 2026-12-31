@@ -330,6 +330,10 @@ fn an_absent_sink_is_removed_by_rollback_instead_of_recreated_empty() {
     // directory — and naming it absolutely is what keeps this test independent of that, including in
     // a linked worktree, where `.git` is a file and `touch` fails instead of locking anything.
     let index_lock = fixture.dir.join(".git/index.lock");
+    #[cfg(windows)]
+    let lock_cmd = format!("type nul > {}", index_lock.display().to_string().replace('/', "\\"));
+    #[cfg(not(windows))]
+    let lock_cmd = format!("touch '{}'", index_lock.display().to_string().replace('\\', "/"));
     fixture.write(
         "cutver.toml",
         &format!(
@@ -346,12 +350,12 @@ kind = "template"
 template = "src/version.ts.jinja"
 
 [preflight]
-check = "touch '{}'"
+check = "{}"
 
 [changelog]
 path = "CHANGELOG.md"
 "#,
-            index_lock.display().to_string().replace('\\', "/")
+            lock_cmd.replace('\\', "\\\\").replace('"', "\\\"")
         ),
     );
     init_git_repo(fixture);

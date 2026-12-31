@@ -22,6 +22,8 @@ mod schema;
 mod search;
 #[cfg(feature = "plugins")]
 mod update;
+#[cfg(feature = "plugins")]
+mod verify;
 
 #[cfg(feature = "plugins")]
 use crate::cli::style::Theme;
@@ -53,6 +55,8 @@ pub fn run_plugin(
         PluginCommands::Info(args) => info::run_info(&args),
         PluginCommands::Search(args) => search::run_search(&args),
         PluginCommands::Schema => schema::run_schema(),
+        PluginCommands::Verify { json } => verify::run_verify(warnings, root, config_override, json),
+        PluginCommands::Check { json } => verify::run_check(warnings, root, config_override, json),
         PluginCommands::Remove { name, keep_artifact } => {
             run_remove(warnings, root, config_override, &name, keep_artifact)
         }
@@ -75,6 +79,8 @@ pub fn run_plugin(
         PluginCommands::Info(_) => "info",
         PluginCommands::Search(_) => "search",
         PluginCommands::Schema => "schema",
+        PluginCommands::Verify { .. } => "verify",
+        PluginCommands::Check { .. } => "check",
         PluginCommands::Remove { .. } => "remove",
     };
 

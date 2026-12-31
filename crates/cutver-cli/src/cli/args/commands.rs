@@ -124,6 +124,24 @@ pub enum ChangelogCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Preview rendered release notes for a commit range without modifying `CHANGELOG.md`
+    Render {
+        /// Target release version label (e.g. '1.2.0')
+        #[arg(value_name = "VERSION")]
+        version: String,
+        /// Start Git ref (defaults to latest release tag)
+        #[arg(long, value_name = "REF")]
+        from: Option<String>,
+        /// End Git ref (defaults to HEAD)
+        #[arg(long, value_name = "REF")]
+        to: Option<String>,
+        /// Optional path to a MiniJinja template file
+        #[arg(long, value_name = "PATH")]
+        template: Option<PathBuf>,
+        /// Output rendered notes and structured commits as JSON on stdout
+        #[arg(long)]
+        json: bool,
+    },
     /// Open the changelog, release, or comparison in the browser
     Open {
         /// Optional target release version, compare range (e.g. '0.9.1', 'v1.0.0...v1.1.0', or 'compare')

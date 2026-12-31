@@ -35,6 +35,17 @@ on:
         required: false
         default: false
         type: boolean
+      package:
+        description: "Workspace package to release (ADR-0017)"
+        required: false
+        default: "cutver"
+        type: choice
+        options:
+          - cutver
+          - cutver-core
+          - cutver-pdk
+          - cutver-macros
+          - cutver-mcp
 
 permissions:
   contents: write
@@ -56,6 +67,7 @@ jobs:
       # The channel the run produced, reported by `cutver release bump` itself. The publish job's promotion
       # reads it to state the release state explicitly instead of re-deriving it from the tag.
       channel: ${{ steps.cutver.outputs.channel }}
+      package: ${{ inputs.package || 'cutver' }}
       # The render step owns this path, so the value is a constant: the action output that used to
       # carry it went away with the action.
       notes: RELEASE_NOTES.md
@@ -222,6 +234,7 @@ jobs:
           if [ -n "${{ inputs.channel }}" ]; then
             args+=(--channel "${{ inputs.channel }}")
           fi
+          args+=(--package "${{ inputs.package || 'cutver' }}")
           cutver release bump "${{ inputs.bump || 'auto' }}" "${args[@]}"
           # Fail closed. Every downstream job is gated on `released`, so an output that is missing —
           # or written with any value other than the two those `if:` conditions compare against —
@@ -647,7 +660,7 @@ jobs:
         # `--notes-file -` reads the notes from stdin: the closing phase never names a notes path, so
         # the clean-tree guard exempts nothing and an empty stream fails closed instead of creating a
         # release with no body (#306).
-        run: cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver release publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --notes-file -
+        run: cat "${{ runner.temp }}/RELEASE_NOTES.md" | cutver release publish --tag "${{ needs.version.outputs.tag }}" --commit "${{ needs.version.outputs.commit }}" --package "${{ needs.version.outputs.package || 'cutver' }}" --notes-file -
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           # Declared in permissions.env, so these are the only keys the plugin sees: both the WASM

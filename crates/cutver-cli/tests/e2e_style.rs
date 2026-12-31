@@ -79,9 +79,12 @@ field = "version"
     init_git_repo(fixture);
     initial_commit(fixture);
 
-    // Run bump dry-run with CLICOLOR_FORCE=1 (piped execution normally has no TTY)
+    // Run bump dry-run with CLICOLOR_FORCE=1 and no truecolor env -> Ansi16 fallback
     let output = cutver_command(&fixture.dir)
         .env("CLICOLOR_FORCE", "1")
+        .env_remove("COLORTERM")
+        .env_remove("WT_SESSION")
+        .env_remove("TERM_PROGRAM")
         .args(["release", "bump", "patch", "--dry-run"])
         .output()
         .expect("failed to execute cutver binary");
@@ -96,9 +99,12 @@ field = "version"
     assert!(stdout.contains("\x1b[33mℹ\x1b[0m"));
     assert!(stdout.contains("\x1b[1mSIMULATION MODE\x1b[0m"));
 
-    // Run doctor with CLICOLOR_FORCE=1
+    // Run doctor with CLICOLOR_FORCE=1 and no truecolor env -> Ansi16 fallback
     let output = cutver_command(&fixture.dir)
         .env("CLICOLOR_FORCE", "1")
+        .env_remove("COLORTERM")
+        .env_remove("WT_SESSION")
+        .env_remove("TERM_PROGRAM")
         .args(["doctor"])
         .output()
         .expect("failed to execute cutver binary");
@@ -118,9 +124,12 @@ fn test_style_error_output_with_clicolor_force_and_no_color() {
     let guard = FixtureGuard::new("style-error");
     let fixture = guard.fixture();
 
-    // 1. Error with CLICOLOR_FORCE=1
+    // 1. Error with CLICOLOR_FORCE=1 and no truecolor env -> Ansi16 fallback
     let output = cutver_command(&fixture.dir)
         .env("CLICOLOR_FORCE", "1")
+        .env_remove("COLORTERM")
+        .env_remove("WT_SESSION")
+        .env_remove("TERM_PROGRAM")
         .args(["doctor"])
         .output()
         .expect("failed to execute cutver binary");
@@ -171,9 +180,12 @@ path = "CHANGELOG.md"
 "#;
     fixture.write("CHANGELOG.md", changelog_content);
 
-    // 1. With CLICOLOR_FORCE=1 -> ANSI escape sequences emitted
+    // 1. With CLICOLOR_FORCE=1 and no truecolor env -> Ansi16 fallback emitted
     let output = cutver_command(&fixture.dir)
         .env("CLICOLOR_FORCE", "1")
+        .env_remove("COLORTERM")
+        .env_remove("WT_SESSION")
+        .env_remove("TERM_PROGRAM")
         .args(["changelog", "latest", "-H"])
         .output()
         .expect("failed to execute cutver binary");
@@ -290,4 +302,84 @@ path = "CHANGELOG.md"
     assert!(!stdout_nc.contains("\x1b]8;;"));
     assert!(!stdout_nc.contains("[^1]:"));
     assert!(stdout_nc.contains("in [#85](https://github.com/Row0902/cutver/pull/85)"));
+}
+
+#[test]
+fn test_style_larimar_truecolor_palette() {
+    assert!(
+        git_available(),
+        "git CLI is required for e2e tests but was not found in PATH"
+    );
+    let guard = FixtureGuard::new("style-larimar-truecolor");
+    let fixture = guard.fixture();
+    let cutver_toml = r#"[version]
+current_source = "package.json"
+
+[[manifest]]
+path = "package.json"
+kind = "json"
+field = "version"
+
+[changelog]
+path = "CHANGELOG.md"
+"#;
+    fixture.write("cutver.toml", cutver_toml);
+    fixture.write("package.json", r#"{"version": "1.2.0"}"#);
+    fixture.write(
+        "CHANGELOG.md",
+        "# Changelog\n\n## [1.2.0] - 2026-03-01\n\n### Features\n- **cli**: larimar theme (#1)\n",
+    );
+    init_git_repo(fixture);
+    initial_commit(fixture);
+
+    // release bump --dry-run emits Amber info icon and Larimar accent/muted truecolor SGR codes.
+    let output = cutver_command(&fixture.dir)
+        .env("CLICOLOR_FORCE", "1")
+        .env("COLORTERM", "truecolor")
+        .args(["release", "bump", "patch", "--dry-run"])
+        .output()
+        .expect("failed to execute cutver binary");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\x1b[38;2;240;180;41mℹ\x1b[0m"), "{stdout}");
+    assert!(stdout.contains("\x1b[38;2;56;198;214m"), "{stdout}");
+    assert!(stdout.contains("\x1b[38;2;126;143;150m"), "{stdout}");
+
+    // doctor emits Mineral Jade success checkmark.
+    let output = cutver_command(&fixture.dir)
+        .env("CLICOLOR_FORCE", "1")
+        .env("COLORTERM", "truecolor")
+        .args(["doctor"])
+        .output()
+        .expect("failed to execute cutver binary");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("\x1b[38;2;92;196;137m✔\x1b[0m"), "{stdout}");
+
+    // changelog latest -H emits Larimar accent heading and Basalt muted issue ref.
+    let output = cutver_command(&fixture.dir)
+        .env("CLICOLOR_FORCE", "1")
+        .env("COLORTERM", "truecolor")
+        .args(["changelog", "latest", "-H"])
+        .output()
+        .expect("failed to execute cutver binary");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("\x1b[38;2;56;198;214m\x1b[1m[1.2.0] - 2026-03-01\x1b[0m\x1b[0m"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("\x1b[38;2;126;143;150m(#1)\x1b[0m"), "{stdout}");
+
+    // Error output emits Coral danger color.
+    let missing_dir = FixtureGuard::new("style-larimar-err");
+    let output = cutver_command(&missing_dir.fixture().dir)
+        .env("CLICOLOR_FORCE", "1")
+        .env("COLORTERM", "truecolor")
+        .args(["doctor"])
+        .output()
+        .expect("failed to execute cutver binary");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("\x1b[38;2;248;113;113m"), "{stderr}");
 }

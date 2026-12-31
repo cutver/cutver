@@ -1,4 +1,4 @@
-use cutver_macros::{CutverDomainType, CutverError, CutverEvent};
+use cutver_macros::{CutverDomainType, CutverError, CutverEvent, cutver_capability, cutver_op};
 
 #[derive(Debug, Clone, PartialEq, Eq, CutverDomainType)]
 struct SampleSlug(String);
@@ -89,4 +89,37 @@ fn event_derive_covers_unit_tuple_and_named_variants() {
     let done = SampleEvent::Done { ok: true };
     assert_eq!(done.tier_str(), "lifecycle");
     assert_eq!(done.phase_str(), "finished");
+}
+
+#[cutver_op(
+    id = "release.apply",
+    noun = "release",
+    verb = "apply",
+    mutating = true,
+    requires_authorization = true,
+    feature_gate = "plugins"
+)]
+fn sample_apply() -> &'static str {
+    "ok"
+}
+
+#[test]
+fn cutver_op_emits_sibling_metadata_const_and_preserves_fn() {
+    assert_eq!(sample_apply(), "ok");
+    assert_eq!(
+        SAMPLE_APPLY_META,
+        ("release.apply", "release", "apply", true, true, Some("plugins"))
+    );
+}
+
+#[cutver_capability(id = "check.v1", operations = ["check_run", "check_describe"])]
+struct SampleCheckCapability;
+
+#[test]
+fn cutver_capability_emits_sibling_metadata_const_and_preserves_item() {
+    let _marker = SampleCheckCapability;
+    assert_eq!(
+        SAMPLECHECKCAPABILITY_CAPABILITY,
+        ("check.v1", "cutver.plugin.v1", &["check_run", "check_describe"][..])
+    );
 }

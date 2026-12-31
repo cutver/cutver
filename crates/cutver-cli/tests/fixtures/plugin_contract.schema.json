@@ -7,7 +7,9 @@
         "lifecycle.v1",
         "changelog.v1",
         "versioning.v1",
-        "forge.v1"
+        "forge.v1",
+        "check.v1",
+        "publish.v1"
       ],
       "type": "string"
     },
@@ -125,6 +127,240 @@
         "render_response",
         "commit_entry",
         "contributor"
+      ],
+      "type": "object"
+    },
+    "CheckFinding": {
+      "description": "One structured diagnostic finding emitted by a `check.v1` plugin.",
+      "properties": {
+        "code": {
+          "description": "Stable plugin-scoped finding identifier.",
+          "type": "string"
+        },
+        "message": {
+          "description": "Human-readable description of what failed and why.",
+          "type": "string"
+        },
+        "remediation": {
+          "description": "Optional actionable next step to resolve the finding.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStatus",
+          "description": "Typed status for this individual finding."
+        },
+        "subject_path": {
+          "description": "Optional repository-relative forward-slash path linked to the finding.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "CheckGateVerdict": {
+      "description": "Optional gate verdict emitted by a `check.v1` plugin for host-owned attestation auditability.",
+      "properties": {
+        "conclusion": {
+          "description": "Verdict conclusion reported by the plugin (for example `success` or `failure`).",
+          "type": "string"
+        },
+        "gate": {
+          "description": "Gate identifier evaluated by the check.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Optional rationale accompanying the verdict.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "gate",
+        "conclusion"
+      ],
+      "type": "object"
+    },
+    "CheckInspectRequest": {
+      "description": "Request payload for `check.v1` `inspect`.",
+      "properties": {
+        "channel": {
+          "description": "Release channel name (for example `stable`, `beta`, `rc`).",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "True when the invocation performs no mutations.",
+          "type": "boolean"
+        },
+        "files": {
+          "default": [],
+          "description": "Repository-relative forward-slash file paths relevant to the inspection.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "phase": {
+          "$ref": "#/$defs/CheckPhase",
+          "description": "Execution phase invoking the check."
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Git tag name associated with the release version.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version being inspected without tag prefix.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "channel",
+        "phase",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "CheckInspectResponse": {
+      "additionalProperties": false,
+      "description": "Response payload for `check.v1` `inspect`.",
+      "properties": {
+        "check_id": {
+          "description": "Stable identifier of the check that ran.",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "description": "Structured findings produced by the inspection.",
+          "items": {
+            "$ref": "#/$defs/CheckFinding"
+          },
+          "type": "array"
+        },
+        "gate_verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckGateVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional gate verdict reported for host-owned auditability."
+        },
+        "protocol": {
+          "const": "1",
+          "description": "Optional wire protocol version echoed by the plugin.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStatus",
+          "description": "Aggregate outcome status for this inspection."
+        }
+      },
+      "required": [
+        "check_id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "CheckPhase": {
+      "description": "Phase in which a `check.v1` plugin is invoked.",
+      "oneOf": [
+        {
+          "const": "doctor",
+          "description": "Read-only `cutver doctor` diagnostics.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "Read-only `cutver release plan` preview.",
+          "type": "string"
+        },
+        {
+          "const": "pre_bump",
+          "description": "Phase 1 pre-bump guard before any mutation transaction opens.",
+          "type": "string"
+        }
+      ]
+    },
+    "CheckStatus": {
+      "description": "Typed outcome status for a `check.v1` inspection or finding.",
+      "oneOf": [
+        {
+          "const": "ok",
+          "description": "The check passed with no drift or error.",
+          "type": "string"
+        },
+        {
+          "const": "drift",
+          "description": "The check detected policy or workspace drift.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "The check failed to evaluate cleanly.",
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "The check was skipped for this invocation.",
+          "type": "string"
+        }
+      ]
+    },
+    "CheckV1Schema": {
+      "description": "DTOs for the `check.v1` capability.",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/CheckFinding",
+          "description": "Structured finding DTO emitted by a `check.v1` plugin."
+        },
+        "gate_verdict": {
+          "$ref": "#/$defs/CheckGateVerdict",
+          "description": "Optional gate verdict DTO emitted by a `check.v1` plugin."
+        },
+        "inspect_request": {
+          "$ref": "#/$defs/CheckInspectRequest",
+          "description": "Request DTO for `check.v1` `inspect`."
+        },
+        "inspect_response": {
+          "$ref": "#/$defs/CheckInspectResponse",
+          "description": "Response DTO for `check.v1` `inspect`."
+        },
+        "phase": {
+          "$ref": "#/$defs/CheckPhase",
+          "description": "Phase enum indicating where a `check.v1` plugin runs."
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStatus",
+          "description": "Typed status enum for `check.v1` inspections and findings."
+        }
+      },
+      "required": [
+        "status",
+        "phase",
+        "finding",
+        "gate_verdict",
+        "inspect_request",
+        "inspect_response"
       ],
       "type": "object"
     },
@@ -1487,6 +1723,98 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "check.v1"
+              },
+              "operation": {
+                "const": "inspect"
+              }
+            },
+            "required": [
+              "capability",
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/CheckInspectRequest"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "publish.v1"
+              },
+              "operation": {
+                "const": "verify"
+              }
+            },
+            "required": [
+              "capability",
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/PublishPluginRequest"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "publish.v1"
+              },
+              "operation": {
+                "const": "dry_run"
+              }
+            },
+            "required": [
+              "capability",
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/PublishPluginRequest"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "publish.v1"
+              },
+              "operation": {
+                "const": "publish"
+              }
+            },
+            "required": [
+              "capability",
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/PublishPluginRequest"
+              }
+            }
+          }
         }
       ],
       "anyOf": [
@@ -1709,6 +2037,46 @@
               "const": "upload_asset"
             }
           }
+        },
+        {
+          "properties": {
+            "capability": {
+              "const": "check.v1"
+            },
+            "operation": {
+              "const": "inspect"
+            }
+          }
+        },
+        {
+          "properties": {
+            "capability": {
+              "const": "publish.v1"
+            },
+            "operation": {
+              "const": "verify"
+            }
+          }
+        },
+        {
+          "properties": {
+            "capability": {
+              "const": "publish.v1"
+            },
+            "operation": {
+              "const": "dry_run"
+            }
+          }
+        },
+        {
+          "properties": {
+            "capability": {
+              "const": "publish.v1"
+            },
+            "operation": {
+              "const": "publish"
+            }
+          }
         }
       ],
       "description": "Envelope wrapping every plugin invocation across all runtimes.",
@@ -1762,7 +2130,11 @@
         "compute",
         "upsert_release",
         "sync_notes",
-        "upload_asset"
+        "upload_asset",
+        "inspect",
+        "verify",
+        "dry_run",
+        "publish"
       ],
       "type": "string"
     },
@@ -2368,6 +2740,144 @@
       ],
       "type": "object"
     },
+    "PublishPluginRequest": {
+      "description": "Request payload for `publish.v1` `verify`, `dry_run`, and `publish`.",
+      "properties": {
+        "artifact_path": {
+          "description": "Optional local artifact path to verify or upload.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "description": "Commit SHA referenced by the release tag.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "True when the operation must not mutate the remote registry.",
+          "type": "boolean"
+        },
+        "package": {
+          "description": "Optional package identifier for multi-package workspace releases.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_dir": {
+          "description": "Workspace root directory path.",
+          "type": "string"
+        },
+        "tag_name": {
+          "description": "Git tag name associated with the release.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Release version string without tag prefix.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_dir",
+        "version",
+        "tag_name",
+        "commit_sha",
+        "dry_run"
+      ],
+      "type": "object"
+    },
+    "PublishPluginResponse": {
+      "additionalProperties": false,
+      "description": "Response receipt payload for `publish.v1` `verify`, `dry_run`, and `publish`.",
+      "properties": {
+        "artifact_digest": {
+          "description": "Optional content digest of the verified or published artifact.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "package": {
+          "description": "Published package identifier.",
+          "type": "string"
+        },
+        "protocol": {
+          "const": "1",
+          "description": "Optional wire protocol version echoed by the plugin.",
+          "type": "string"
+        },
+        "registry": {
+          "description": "Target registry identifier (for example `crates.io`, `npm`, `pypi`, `oci`).",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PublishStatus",
+          "description": "Typed publication outcome status."
+        },
+        "url": {
+          "description": "Optional canonical registry URL for the published package version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "Published package version string.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "registry",
+        "package",
+        "version",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PublishStatus": {
+      "description": "Typed outcome status reported by a `publish.v1` registry publisher.",
+      "oneOf": [
+        {
+          "const": "published",
+          "description": "The artifact was uploaded and published to the target registry.",
+          "type": "string"
+        },
+        {
+          "const": "already_published",
+          "description": "The exact `(package, version)` already existed on the target registry.",
+          "type": "string"
+        },
+        {
+          "const": "dry_run_ok",
+          "description": "Local verification or packaging dry run succeeded without uploading.",
+          "type": "string"
+        }
+      ]
+    },
+    "PublishV1Schema": {
+      "description": "DTOs for the `publish.v1` capability.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PublishPluginRequest",
+          "description": "Request DTO for `publish.v1` `verify`, `dry_run`, and `publish`."
+        },
+        "response": {
+          "$ref": "#/$defs/PublishPluginResponse",
+          "description": "Response DTO for `publish.v1` `verify`, `dry_run`, and `publish`."
+        },
+        "status": {
+          "$ref": "#/$defs/PublishStatus",
+          "description": "Typed status enum for `publish.v1` receipts."
+        }
+      },
+      "required": [
+        "status",
+        "request",
+        "response"
+      ],
+      "type": "object"
+    },
     "RollbackPayload": {
       "description": "Best-effort payload delivered to `on_rollback` after a failed `MutationTransaction` reverts.",
       "properties": {
@@ -2520,6 +3030,10 @@
       "$ref": "#/$defs/ChangelogV1Schema",
       "description": "Request and response DTOs for `changelog.v1`."
     },
+    "check_v1": {
+      "$ref": "#/$defs/CheckV1Schema",
+      "description": "Request and response DTOs for `check.v1`."
+    },
     "forge_v1": {
       "$ref": "#/$defs/ForgeV1Schema",
       "description": "Request and response DTOs for `forge.v1`."
@@ -2540,6 +3054,10 @@
       "$ref": "#/$defs/PluginOperation",
       "description": "Supported operation wire identifiers."
     },
+    "publish_v1": {
+      "$ref": "#/$defs/PublishV1Schema",
+      "description": "Request and response DTOs for `publish.v1`."
+    },
     "versioning_v1": {
       "$ref": "#/$defs/VersioningV1Schema",
       "description": "Request and response DTOs for `versioning.v1`."
@@ -2553,7 +3071,9 @@
     "lifecycle_v1",
     "changelog_v1",
     "versioning_v1",
-    "forge_v1"
+    "forge_v1",
+    "check_v1",
+    "publish_v1"
   ],
   "title": "CutverPluginContract",
   "type": "object"

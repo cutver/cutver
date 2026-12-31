@@ -190,6 +190,7 @@ fn the_publish_fields_report_what_the_closing_phase_did() {
         post_release_dispatched: Vec::new(),
         tag_skipped: false,
         dry_run: false,
+        publish_receipts: Vec::new(),
     };
 
     assert_eq!(

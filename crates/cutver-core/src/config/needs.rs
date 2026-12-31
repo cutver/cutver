@@ -111,7 +111,7 @@ impl Needs {
     /// Every declared need with the status this host gives it, ordered by [`PHASES`], `env` before
     /// `path`, then declaration order.
     pub fn resolve(&self, root_dir: &Path) -> Vec<Need> {
-        self.resolved(root_dir, |key| std::env::var(key).ok())
+        self.resolved(root_dir, crate::ports::secrets::read_host_env)
     }
 
     /// The pure resolver: every declared need, asked of an injected lookup instead of the process

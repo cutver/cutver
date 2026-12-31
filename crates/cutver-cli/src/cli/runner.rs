@@ -1,6 +1,8 @@
 pub mod bump;
 pub mod changelog;
 pub mod changelog_context;
+pub mod changelog_render;
+pub mod completions;
 pub mod config_ops;
 pub mod dispatch;
 pub mod doctor;
@@ -16,6 +18,7 @@ pub mod plan;
 pub mod plugin;
 pub mod publish;
 pub mod release_ops;
+pub mod release_verify;
 pub mod repo_info;
 pub mod workspace;
 

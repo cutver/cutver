@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "cutver"
-version = "2.4.0"
+version = "2.5.0-rc.1"
 dependencies = [
  "clap",
  "cutver-core",

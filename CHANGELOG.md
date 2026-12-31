@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## cutver-v2.5.0-rc.1 — 2026-12-31
+
+### ✨ Features
+- **platform**: hexagonal ports, CutverEngine, xtask codegen, MCP parity, Larimar CLI, and check.v1/publish.v1 in [#569](https://github.com/cutver/cutver/pull/569) ([792eac9](https://github.com/cutver/cutver/commit/792eac92760d5d30ebdab331eedd36beebdaa9b5)) by @Row0902
+- **platform**: ship Waves 1-4 core ports, CLI nouns, and workspace API gates in [#568](https://github.com/cutver/cutver/pull/568) ([f6688ed](https://github.com/cutver/cutver/commit/f6688ed77507a1ce825d82cef74bfca34a33ec13)) by @Row0902
+
+### 🔄 Refactoring
+- **workspace**: move root CLI crate into crates/cutver-cli in [#567](https://github.com/cutver/cutver/pull/567) ([a34eda0](https://github.com/cutver/cutver/commit/a34eda076000927175e3dd56cd99155217e318b4)) by @Row0902
+
+### 👥 Contributors
+@Row0902
+
+[Compare v2.4.0...cutver-v2.5.0-rc.1](https://github.com/cutver/cutver/compare/v2.4.0...cutver-v2.5.0-rc.1)
 ## v2.4.0 — 2026-12-29
 
 ### ✨ Features

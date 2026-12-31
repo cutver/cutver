@@ -1,12 +1,13 @@
 //! The `[git]` table: tag prefix, release commit message, and the tree/branch preconditions a bump
 //! checks before it writes anything.
 
+use crate::git::TagPrefix;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 pub struct Git {
     #[serde(default = "default_tag_prefix")]
-    pub tag_prefix: String,
+    pub tag_prefix: TagPrefix,
     #[serde(default = "default_commit_message")]
     pub commit_message: String,
     #[serde(default = "default_require_clean_tree")]
@@ -28,8 +29,8 @@ impl Default for Git {
     }
 }
 
-fn default_tag_prefix() -> String {
-    "v".into()
+fn default_tag_prefix() -> TagPrefix {
+    TagPrefix::new("v")
 }
 
 fn default_commit_message() -> String {

@@ -32,7 +32,7 @@ pub fn load(path: impl AsRef<Path>) -> Result<Config, ConfigError> {
     }
     super::workspace::resolve_manifest_changelogs(&mut config);
     if let Some(ref mut p) = config.changelog.path {
-        *p = resolve(&config.root_dir, p);
+        *p = ManifestPath::parse(resolve(&config.root_dir, p.as_str()))?;
     }
     if let Some(ref mut p) = config.changelog.template_file {
         *p = resolve(&config.root_dir, p);
@@ -221,8 +221,8 @@ mod tests {
             (a.as_str(), a.as_str())
         );
         assert_eq!(
-            c.changelog.path,
-            Some(d.join("CHANGELOG.md").to_string_lossy().replace('\\', "/"))
+            c.changelog.path.as_deref(),
+            Some(d.join("CHANGELOG.md").to_string_lossy().replace('\\', "/").as_str())
         );
 
         let d = tmp("cutver-cfg-abs");

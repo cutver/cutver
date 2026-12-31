@@ -512,11 +512,11 @@ fn test_tag_name_and_prefix_domain_newtypes() {
     let empty_prefix = TagPrefix::default();
     assert_eq!(empty_prefix.as_str(), "");
 
-    let formatted = prefix_v.format_tag("1.2.3");
+    let formatted = prefix_v.format_tag("1.2.3").unwrap();
     assert_eq!(formatted.as_str(), "v1.2.3");
 
     let rel_prefix = TagPrefix::new("release/");
-    let rel_tag = rel_prefix.format_tag("1.0.0");
+    let rel_tag = rel_prefix.format_tag("1.0.0").unwrap();
     assert_eq!(rel_tag.as_str(), "release/1.0.0");
 
     // TagName::strip_prefix
@@ -539,7 +539,7 @@ fn test_tag_name_and_prefix_domain_newtypes() {
         "1.2.3"
     );
     assert_eq!(rel_tag.normalize_version(&rel_prefix), "1.0.0");
-    let rel_v_tag = rel_prefix.format_tag("v1.0.0");
+    let rel_v_tag = rel_prefix.format_tag("v1.0.0").unwrap();
     assert_eq!(rel_v_tag.normalize_version(&rel_prefix), "1.0.0");
 
     // TagName::is_floating_major

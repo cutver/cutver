@@ -123,10 +123,10 @@ fn resolve_git_tag_version(
                 &config.git.tag_prefix,
                 config.workspace.tag_template.as_deref(),
             ),
-            None => config.git.tag_prefix.clone(),
+            None => config.git.tag_prefix.as_str().to_string(),
         }
     } else {
-        config.git.tag_prefix.clone()
+        config.git.tag_prefix.as_str().to_string()
     };
     let latest = crate::git::latest_tag(&config.root_dir, Some(&prefix))?;
     let Some(tag) = latest else {

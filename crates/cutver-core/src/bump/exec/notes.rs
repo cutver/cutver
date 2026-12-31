@@ -42,9 +42,9 @@ pub struct UnreferencedBreaking {
 /// A tag is in scope when it is not a floating major tag and its version is at or above
 /// `[release_notes] since`. Tags whose version cannot be parsed are skipped: they are not releases.
 pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
-    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
-    let floor = floor_version(config, &prefix);
-    let in_scope = tags_by_version(config, &prefix)?;
+    let prefix = &config.git.tag_prefix;
+    let floor = floor_version(config, prefix);
+    let in_scope = tags_by_version(config, prefix)?;
 
     let mut drift = NotesDrift::default();
     for (index, (version, tag)) in in_scope.iter().enumerate() {
@@ -77,9 +77,9 @@ pub fn doctor_notes(config: &Config) -> Result<NotesDrift, Error> {
 /// tags use. A pending version below the floor is out of scope like any other, and a tag this function
 /// cannot read as a version is left alone: naming it is the tag guard's job, not this check's.
 pub fn pending_notes(config: &Config, tag: &str) -> Result<NotesDrift, Error> {
-    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
-    let floor = floor_version(config, &prefix);
-    let Some(version) = tag_version(tag, &prefix) else {
+    let prefix = &config.git.tag_prefix;
+    let floor = floor_version(config, prefix);
+    let Some(version) = tag_version(tag, prefix) else {
         return Ok(NotesDrift::default());
     };
     if floor.as_ref().is_some_and(|floor| &version < floor) {
@@ -93,7 +93,7 @@ pub fn pending_notes(config: &Config, tag: &str) -> Result<NotesDrift, Error> {
         return Ok(drift);
     };
 
-    let existing = tags_by_version(config, &prefix)?;
+    let existing = tags_by_version(config, prefix)?;
     let previous = existing
         .iter()
         .rev()
@@ -156,15 +156,15 @@ pub(crate) fn validate_tag_notes(config: &Config, tag: &str, notes: &str, source
             "the release notes for '{tag}' are blank at '{source_label}'\n  Where: `cutver release notes-sync`, before dispatching any `forge.v1` plugin\n  Fix: write non-empty release notes and re-run. Nothing was synced."
         )));
     }
-    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
-    let floor = floor_version(config, &prefix);
-    let Some(version) = tag_version(tag, &prefix) else {
+    let prefix = &config.git.tag_prefix;
+    let floor = floor_version(config, prefix);
+    let Some(version) = tag_version(tag, prefix) else {
         return Ok(());
     };
     if floor.as_ref().is_some_and(|floor| &version < floor) {
         return Ok(());
     }
-    let existing = tags_by_version(config, &prefix)?;
+    let existing = tags_by_version(config, prefix)?;
     let previous = existing
         .iter()
         .rev()

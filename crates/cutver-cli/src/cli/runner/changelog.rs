@@ -95,7 +95,8 @@ pub fn resolve_latest_target_info(
     let prev_ver = versions.get(1).cloned();
     let prev_tag = prev_ver
         .as_deref()
-        .map(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).0);
+        .and_then(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).ok())
+        .map(|(t, _)| t);
     let raw_commits = read_raw_commits(root_dir, prev_tag.as_deref(), "HEAD", on_git_failure)?;
     let latest_ver = versions.remove(0);
 
@@ -131,10 +132,20 @@ pub fn resolve_show_target_info(
 
     let matched_ver = versions[idx].clone();
     let prev_ver = versions.get(idx + 1).cloned();
-    let (tag, _) = resolve_release_tag_and_prefix(cfg, root_dir, content, &matched_ver);
+    let (tag, _) = match resolve_release_tag_and_prefix(cfg, root_dir, content, &matched_ver) {
+        Ok(resolved) => resolved,
+        Err(err) => {
+            print_error(
+                FailureCode::Changelog,
+                format!("invalid git tag derived for changelog version '{matched_ver}': {err}"),
+            );
+            return Err(1);
+        }
+    };
     let prev_tag = prev_ver
         .as_deref()
-        .map(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).0);
+        .and_then(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).ok())
+        .map(|(t, _)| t);
     let raw_commits = read_raw_commits(root_dir, prev_tag.as_deref(), tag.as_str(), on_git_failure)?;
 
     Ok(ReleaseTargetInfo {
@@ -158,11 +169,21 @@ pub fn resolve_changelog_context(
         .or_else(|| target_path.parent())
         .unwrap_or(&dummy_root);
 
-    let (tag, _) = resolve_release_tag_and_prefix(cfg, root_dir, content, &target.version);
+    let tag = match resolve_release_tag_and_prefix(cfg, root_dir, content, &target.version) {
+        Ok((t, _)) => t.to_string(),
+        Err(err) => {
+            crate::cli::style::warn_degradation(format!(
+                "invalid git tag derived for changelog version '{}': {err}",
+                target.version
+            ));
+            target.version.clone()
+        }
+    };
     let prev_tag = target
         .prev_version
         .as_deref()
-        .map(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).0);
+        .and_then(|pv| resolve_release_tag_and_prefix(cfg, root_dir, content, pv).ok())
+        .map(|(t, _)| t);
     let prefix = resolve_prefix(cfg);
 
     let commit_messages: Vec<String> = target.raw_commits.iter().map(|r| r.message.clone()).collect();

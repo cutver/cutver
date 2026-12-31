@@ -233,7 +233,7 @@ pub type ChangelogConfig = Changelog;
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Changelog {
     #[serde(default = "default_changelog_path")]
-    pub path: Option<String>,
+    pub path: Option<ManifestPath>,
     #[serde(default = "default_changelog_format")]
     pub format: String,
     #[serde(default = "default_changelog_mode")]
@@ -283,7 +283,7 @@ impl Default for Changelog {
     }
 }
 
-fn default_changelog_path() -> Option<String> {
+fn default_changelog_path() -> Option<ManifestPath> {
     None
 }
 

@@ -66,7 +66,10 @@ pub fn resolve_target_url(remote_url: &str, target: &OpenTarget, tag_prefix: &st
     match target {
         OpenTarget::Repo => Ok(base.to_string()),
         OpenTarget::Release(ver) => {
-            let tag = prefix.format_tag(ver);
+            let tag = prefix.format_tag(ver).map_err(|err| OpenError::TagNotFound {
+                target: ver.clone(),
+                reason: err.to_string(),
+            })?;
             let url = if is_gitlab {
                 format!("{base}/-/releases/{tag}")
             } else {
@@ -75,10 +78,16 @@ pub fn resolve_target_url(remote_url: &str, target: &OpenTarget, tag_prefix: &st
             Ok(url)
         }
         OpenTarget::Compare { base: b_opt, head } => {
-            let head_tag = prefix.format_tag(head);
+            let head_tag = prefix.format_tag(head).map_err(|err| OpenError::TagNotFound {
+                target: head.clone(),
+                reason: err.to_string(),
+            })?;
             let url = match b_opt {
                 Some(b) => {
-                    let base_tag = prefix.format_tag(b);
+                    let base_tag = prefix.format_tag(b).map_err(|err| OpenError::TagNotFound {
+                        target: b.clone(),
+                        reason: err.to_string(),
+                    })?;
                     if is_gitlab {
                         format!("{base}/-/compare/{base_tag}...{head_tag}")
                     } else {

@@ -152,7 +152,7 @@ pub fn resolve_changelog_path(
         Ok(config) => {
             report_deprecations(warnings, &config);
             if let Some(ref cl_path) = config.changelog.path {
-                let cl_pb = Path::new(cl_path);
+                let cl_pb = cl_path.as_path();
                 if cl_pb.is_absolute() {
                     Ok(cl_pb.to_path_buf())
                 } else {

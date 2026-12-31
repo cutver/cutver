@@ -217,3 +217,62 @@ fn a_changed_impl_method_goes_red() {
     let problem = gate(dir.path()).expect_err("a changed inherent method must fail the gate");
     assert_names(&problem, &["impl Thing", "extra"]);
 }
+
+/// #500: deleting a trait implementation is a breaking change for consumers.
+#[test]
+fn a_removed_trait_impl_goes_red() {
+    let lib = "\
+pub struct Thing;
+
+impl core::fmt::Display for Thing {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(\"thing\")
+    }
+}
+";
+    let dir = pinned("0.5.0", lib);
+    write_lib(dir.path(), "pub struct Thing;\n");
+    let problem = gate(dir.path()).expect_err("a removed trait impl must fail the gate");
+    assert_names(&problem, &["removed:", "Display", "Thing"]);
+}
+
+/// #500: adding a trait implementation changes the crate's public surface.
+#[test]
+fn an_added_trait_impl_goes_red() {
+    let dir = pinned("0.5.0", "pub struct Thing;\n");
+    write_lib(
+        dir.path(),
+        "pub struct Thing;\n\nimpl Default for Thing {\n    fn default() -> Self { Self }\n}\n",
+    );
+    let problem = gate(dir.path()).expect_err("an added trait impl must fail the gate");
+    assert_names(&problem, &["added:", "Default", "Thing"]);
+}
+
+/// #500: changing only a trait impl body must not demand a version move.
+#[test]
+fn a_trait_impl_body_change_does_not_move_the_snapshot() {
+    let lib = "\
+pub struct Thing;
+
+impl core::fmt::Display for Thing {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(\"one\")
+    }
+}
+";
+    let dir = pinned("0.5.0", lib);
+    write_lib(dir.path(), &lib.replace("\"one\"", "\"two\""));
+    gate(dir.path()).expect("a trait impl body change must not move the pinned surface");
+}
+
+/// #500: `macro_rules!` and item-position macro invocations fail closed instead of hiding API items.
+#[test]
+fn a_macro_rules_definition_goes_red() {
+    let dir = pinned("0.5.0", CONTROL);
+    write_lib(
+        dir.path(),
+        &format!("{CONTROL}\nmacro_rules! hidden {{ () => {{ pub fn secret() {{}} }}; }}\nhidden!();\n"),
+    );
+    let problem = gate(dir.path()).expect_err("macro_rules! must fail the gate");
+    assert_names(&problem, &["macro_rules!", "#500"]);
+}

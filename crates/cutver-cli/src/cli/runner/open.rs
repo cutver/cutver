@@ -33,7 +33,7 @@ pub fn run_open(
                     report_deprecations(warnings, &c);
                     (c.root_dir, c.git.tag_prefix)
                 }
-                Err(_) => (d, "v".to_string()),
+                Err(_) => (d, crate::git::TagPrefix::new("v")),
             },
             Err(e) => {
                 print_error(FailureCode::Open, format!("failed to determine current directory: {e}"));

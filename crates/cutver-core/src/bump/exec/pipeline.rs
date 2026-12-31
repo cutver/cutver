@@ -372,7 +372,9 @@ fn run_staged(
         dry_run,
         preflight: preflight_plan,
         touched,
-        changelog: plan.package_changelog_path.or_else(|| config.changelog.path.clone()),
+        changelog: plan
+            .package_changelog_path
+            .or_else(|| config.changelog.path.as_ref().map(|p| p.as_str().to_string())),
         commit_message: plan.commit_message,
         commit: release_commit.clone(),
         tag: plan.tag,

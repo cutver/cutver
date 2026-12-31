@@ -81,9 +81,9 @@ pub(super) fn validate(
             }
             let (_source, editor, version) = current_source(config, Some(plugin_manager))?;
             if editor.uses_git_tag_version() {
-                let prefix = config.git.tag_prefix.clone();
+                let prefix = config.git.tag_prefix.as_str().to_string();
                 guard::validate_tag_name(&prefix, &request.tag)?;
-                let ver_str = request.tag.strip_prefix(&prefix).unwrap_or(&request.tag);
+                let ver_str = request.tag.strip_prefix(prefix.as_str()).unwrap_or(&request.tag);
                 let parsed = Version::parse(ver_str).map_err(|source| Error::CurrentSource {
                     path: config.version.current_source.clone(),
                     source: crate::manifest::Error::InvalidVersion(request.tag.clone(), source),
@@ -91,7 +91,7 @@ pub(super) fn validate(
                 (parsed, request.tag.clone(), prefix)
             } else {
                 let declared = git::tag_name(&config.git.tag_prefix, &version.to_string());
-                (version, declared, config.git.tag_prefix.clone())
+                (version, declared, config.git.tag_prefix.as_str().to_string())
             }
         }
     };

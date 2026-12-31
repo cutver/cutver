@@ -35,12 +35,13 @@ cannot catch the next change.
 
 Pinned, keyed by the module path that declares it: `pub` functions (signature only), structs, enums,
 unions, type aliases, consts and statics (declaration only), traits (their items' signatures), `pub`
-inherent-impl members, `pub mod` declarations, and `pub use` re-exports — one line per exported path,
-so a reformat is not a change while a rename or a removal is.
+inherent-impl members, trait implementations (`impl Trait for Type`, header only), `pub mod`
+declarations, and `pub use` re-exports — one line per exported path, so a reformat is not a change
+while a rename or a removal is.
 
-Not pinned: bodies of functions and trait methods, const and static values, attributes of any kind
-(doc comments, lints, derives, `#[error("…")]` messages), `pub(crate)`/`pub(super)`/private items, and
-anything carrying `#[cfg(test)]`.
+Not pinned: bodies of functions, trait methods, and trait impls, const and static values, attributes
+of any kind (doc comments, lints, derives, `#[error("…")]` messages), `pub(crate)`/`pub(super)`/private
+items, and anything carrying `#[cfg(test)]`.
 
 ## What it deliberately does not do
 
@@ -54,13 +55,10 @@ item moves the version, or, better, demotes it to `pub(crate)`.
 **It does not decide which bump.** A breaking change that moves 0.5.0 to 0.5.1 passes the gate. That
 judgement stays a human's, and the snapshot diff is what they judge.
 
-**It does not pin trait impls.** A trait impl's contract is the trait's own definition, which is
-pinned where the trait is declared.
-
-**It cannot see what a macro generates.** `syn` reads declarations, so an item a `macro_rules!`
-expands into is invisible to this test. `cutver-core` declares no `macro_rules!` at all (verified), and
-a `#[macro_export]` macro is pinned by name — but a future macro that emits `pub` items would need
-this gate taught about it, not left to trust.
+**Macro-generated items fail closed.** `syn` reads declarations, so an item a `macro_rules!` or
+item-position macro expands into is invisible to this test. Non-`#[cfg(test)]` `macro_rules!`
+definitions and unexpanded item macros under `src/` therefore fail the gate (`#500`, ADR-0024)
+instead of passing silently; a `#[macro_export]` macro is pinned by name.
 
 ## Working on the gate itself
 

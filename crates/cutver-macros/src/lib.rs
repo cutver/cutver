@@ -6,6 +6,7 @@
 //! event metadata); domain algorithms remain plain Rust.
 
 mod attrs;
+mod capability;
 mod domain_type;
 mod error;
 mod event;
@@ -52,6 +53,15 @@ pub fn derive_cutver_event(input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn cutver_op(attr: TokenStream, item: TokenStream) -> TokenStream {
     op::expand(attr.into(), item.into())
+        .unwrap_or_else(|err| err.to_compile_error())
+        .into()
+}
+
+/// Annotates a plugin capability type and emits a sibling `<TYPE>_CAPABILITY` tuple constant
+/// (`(id, protocol, &[operations...])`) for single-source capability registration (ADR-0024).
+#[proc_macro_attribute]
+pub fn cutver_capability(attr: TokenStream, item: TokenStream) -> TokenStream {
+    capability::expand(attr.into(), item.into())
         .unwrap_or_else(|err| err.to_compile_error())
         .into()
 }

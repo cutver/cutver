@@ -1,4 +1,4 @@
-use cutver_macros::{CutverDomainType, CutverError, CutverEvent, cutver_op};
+use cutver_macros::{CutverDomainType, CutverError, CutverEvent, cutver_capability, cutver_op};
 
 #[derive(Debug, Clone, PartialEq, Eq, CutverDomainType)]
 struct SampleSlug(String);
@@ -109,5 +109,17 @@ fn cutver_op_emits_sibling_metadata_const_and_preserves_fn() {
     assert_eq!(
         SAMPLE_APPLY_META,
         ("release.apply", "release", "apply", true, true, Some("plugins"))
+    );
+}
+
+#[cutver_capability(id = "check.v1", operations = ["check_run", "check_describe"])]
+struct SampleCheckCapability;
+
+#[test]
+fn cutver_capability_emits_sibling_metadata_const_and_preserves_item() {
+    let _marker = SampleCheckCapability;
+    assert_eq!(
+        SAMPLECHECKCAPABILITY_CAPABILITY,
+        ("check.v1", "cutver.plugin.v1", &["check_run", "check_describe"][..])
     );
 }

@@ -40,7 +40,7 @@ pub fn run_release_apply(
         }
     };
     let engine = CutverEngine::system();
-    let planned = match engine.plan_release(config, level.into(), channel.map(Into::into), None, None) {
+    let planned = match engine.plan_release(config, level.into(), channel, None, None) {
         Ok(p) => p,
         Err(err) => {
             print_error(FailureCode::Plan, err);

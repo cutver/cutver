@@ -25,6 +25,7 @@ pub mod init;
 pub mod manifest;
 pub mod plugin;
 pub mod policy;
+pub mod ports;
 pub mod preflight;
 pub mod proc;
 pub mod semver_bump;

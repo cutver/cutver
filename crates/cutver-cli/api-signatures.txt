@@ -333,6 +333,7 @@ crate root => pub use cutver_core::init
 crate root => pub use cutver_core::manifest
 crate root => pub use cutver_core::plugin
 crate root => pub use cutver_core::policy
+crate root => pub use cutver_core::ports
 crate root => pub use cutver_core::preflight
 crate root => pub use cutver_core::proc
 crate root => pub use cutver_core::semver_bump

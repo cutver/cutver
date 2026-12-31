@@ -151,7 +151,11 @@ fn doctor_json_carries_the_state_of_every_declared_grant() {
 /// cannot pass by finding nothing.
 #[test]
 fn no_construction_path_resolves_the_declared_grants() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root");
     let manager = root.join("crates/cutver-core/src/plugin/manager");
 
     let mut scanned = 0;

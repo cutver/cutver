@@ -16,6 +16,11 @@ use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
 }
 
 fn repo_relative(path: &Path) -> String {
@@ -27,13 +32,9 @@ fn repo_relative(path: &Path) -> String {
         .join("/")
 }
 
-/// Every `src/**/*.rs` and `crates/*/src/**/*.rs` file, sorted by path, with its text normalised to
-/// `\n`. The crate roots are walked for the same reason the ceiling walks them: the engine lives in
-/// `crates/cutver-core` now, and a ratchet that stops at `src/` would keep passing while never
-/// reading the code it is about.
+/// Every `crates/*/src/**/*.rs` file, sorted by path, with its text normalised to `\n`.
 fn source_files() -> Vec<(String, String)> {
     let mut found = Vec::new();
-    collect_sources(&repo_root().join("src"), &mut found);
     for root in crate_source_roots() {
         collect_sources(&root, &mut found);
     }
@@ -84,12 +85,9 @@ enum Layer {
 
 /// Classifies a repository-relative Rust source path into its architectural layer.
 fn layer_of(name: &str) -> Layer {
-    if name == "src/main.rs" || name.starts_with("src/cli/") {
+    if name == "crates/cutver-cli/src/main.rs" || name.starts_with("crates/cutver-cli/src/cli/") {
         Layer::Cli
-    } else if name == "src/bin/cutver-mcp.rs"
-        || name.starts_with("src/mcp/")
-        || name.starts_with("crates/cutver-mcp/src/")
-    {
+    } else if name.starts_with("crates/cutver-mcp/src/") {
         Layer::Mcp
     } else {
         Layer::Engine
@@ -172,15 +170,13 @@ fn the_mcp_layer_links_neither_the_engine_nor_the_cli() {
 
 #[test]
 fn layer_predicate_separates_cli_mcp_and_engine_and_catches_mcp_coupling() {
-    assert_eq!(layer_of("src/main.rs"), Layer::Cli);
-    assert_eq!(layer_of("src/cli/args/release.rs"), Layer::Cli);
+    assert_eq!(layer_of("crates/cutver-cli/src/main.rs"), Layer::Cli);
+    assert_eq!(layer_of("crates/cutver-cli/src/cli/args/release.rs"), Layer::Cli);
     assert_eq!(layer_of("crates/cutver-mcp/src/main.rs"), Layer::Mcp);
     assert_eq!(layer_of("crates/cutver-mcp/src/protocol.rs"), Layer::Mcp);
-    assert_eq!(layer_of("src/bin/cutver-mcp.rs"), Layer::Mcp);
-    assert_eq!(layer_of("src/mcp/server.rs"), Layer::Mcp);
     assert_eq!(layer_of("crates/cutver-core/src/bump/exec.rs"), Layer::Engine);
     assert_eq!(layer_of("crates/cutver-pdk/src/lib.rs"), Layer::Engine);
-    assert_eq!(layer_of("src/lib.rs"), Layer::Engine);
+    assert_eq!(layer_of("crates/cutver-cli/src/lib.rs"), Layer::Engine);
 
     let clean_mcp = "// Mentions cutver_core and clap only in a comment.\nfn main() {}\n";
     assert!(find_mcp_coupling_violations("crates/cutver-mcp/src/main.rs", clean_mcp).is_empty());
@@ -269,10 +265,10 @@ fn the_machine_contract_has_one_home() {
     // The legacy path survives as a *forward*, because a published crate may not delete a public
     // path without an additive alternative (Pillar IV.2). A forward is not a second authority: the
     // number is declared once, in `crates/cutver-core/src/contract.rs`, and this file only re-exports it.
-    let forward = std::fs::read_to_string(repo_root().join("src/cli/json.rs")).unwrap_or_default();
+    let forward = std::fs::read_to_string(repo_root().join("crates/cutver-cli/src/cli/json.rs")).unwrap_or_default();
     assert!(
         forward.contains("pub use crate::contract::"),
-        "`src/cli/json.rs` may exist only as a forward to `crate::contract`, so the old path keeps \
+        "`crates/cutver-cli/src/cli/json.rs` may exist only as a forward to `crate::contract`, so the old path keeps \
          working while the engine owns the envelope; it reads {forward:?}"
     );
     assert!(
@@ -282,7 +278,7 @@ fn the_machine_contract_has_one_home() {
 
     let leftovers: Vec<String> = source_files()
         .into_iter()
-        .filter(|(name, _)| name != "src/cli/json.rs")
+        .filter(|(name, _)| name != "crates/cutver-cli/src/cli/json.rs")
         .flat_map(|(name, text)| {
             code_lines(&text)
                 .filter(|line| line.contains("cli::json"))

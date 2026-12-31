@@ -45,22 +45,22 @@ const SUITE_CEILING: usize = 500;
 /// Every `tests/e2e_*.rs` suite that was already over [`SUITE_CEILING`] when the ratchet landed, with
 /// its line count on that commit. Sorted by path; the same three directions bind it as [`ALLOWLIST`].
 const SUITE_ALLOWLIST: [(&str, usize); 5] = [
-    ("tests/e2e_bump.rs", 1182),
-    ("tests/e2e_changelog_cli.rs", 673),
-    ("tests/e2e_changelog_template.rs", 509),
-    ("tests/e2e_lifecycle.rs", 1110),
-    ("tests/e2e_plan.rs", 1087),
+    ("crates/cutver-cli/tests/e2e_bump.rs", 1182),
+    ("crates/cutver-cli/tests/e2e_changelog_cli.rs", 673),
+    ("crates/cutver-cli/tests/e2e_changelog_template.rs", 509),
+    ("crates/cutver-cli/tests/e2e_lifecycle.rs", 1110),
+    ("crates/cutver-cli/tests/e2e_plan.rs", 1087),
 ];
 
 /// Every file that was already over the ceiling when the ratchet landed, with the line count it had
 /// on that commit. Sorted by path, so a reviewer diffing this table sees one insertion or one deletion
 /// per file.
 const ALLOWLIST: [(&str, usize); 13] = [
+    ("crates/cutver-cli/src/cli/args/tests.rs", 738),
+    ("crates/cutver-cli/src/cli/runner/tests.rs", 950),
     ("crates/cutver-core/src/changelog/context/tests.rs", 1308),
     ("crates/cutver-core/src/changelog/extract/tests.rs", 563),
     ("crates/cutver-core/src/changelog/render/tests.rs", 755),
-    ("src/cli/args/tests.rs", 738),
-    ("src/cli/runner/tests.rs", 950),
     ("crates/cutver-core/src/config/discovery.rs", 467),
     ("crates/cutver-core/src/config/path.rs", 464),
     ("crates/cutver-core/src/config/types.rs", 661),
@@ -73,6 +73,11 @@ const ALLOWLIST: [(&str, usize); 13] = [
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
 }
 
 /// Repository-relative, always with `/`, so the allowlist reads the same on every host.
@@ -91,11 +96,9 @@ fn line_count(path: &Path) -> usize {
     text.lines().count()
 }
 
-/// Every `src/**/*.rs` file and every `crates/*/src/**/*.rs` file, with its line count, sorted by
-/// path.
+/// Every `crates/*/src/**/*.rs` file, with its line count, sorted by path.
 fn source_files() -> Vec<(String, usize)> {
     let mut found = Vec::new();
-    collect_sources(&repo_root().join("src"), &mut found);
     for root in crate_source_roots() {
         collect_sources(&root, &mut found);
     }
@@ -243,7 +246,7 @@ fn the_allowlist_may_only_shrink() {
 /// Pillar V.4) does not reach it. Widening the walk to every file under `tests/` is a decision about
 /// what the rule is for, not a defect in this filter — so it is written down here instead of implied.
 fn integration_suites() -> Vec<(String, usize)> {
-    let Ok(entries) = std::fs::read_dir(repo_root().join("tests")) else {
+    let Ok(entries) = std::fs::read_dir(repo_root().join("crates/cutver-cli/tests")) else {
         return Vec::new();
     };
     let mut found: Vec<(String, usize)> = entries
@@ -271,7 +274,7 @@ fn recorded_suite(name: &str) -> Option<usize> {
 
 #[test]
 fn the_entry_point_stays_thin() {
-    let lines = line_count(&repo_root().join("src").join("main.rs"));
+    let lines = line_count(&repo_root().join("crates/cutver-cli/src/main.rs"));
     assert!(
         lines <= ENTRY_CEILING,
         "the CLI entry point is {lines} lines and the budget is {ENTRY_CEILING} (CONTRACT.md, Pillar \

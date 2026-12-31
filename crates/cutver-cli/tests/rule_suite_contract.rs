@@ -49,6 +49,11 @@ struct Rule {
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
 }
 
 fn catalogs() -> Vec<(String, Catalog)> {
@@ -411,7 +416,8 @@ fn exit_code_atoms() -> BTreeSet<String> {
 }
 
 fn failure_code_atoms() -> BTreeSet<String> {
-    let text = fs::read_to_string(root().join("src/cli/machine.rs")).expect("machine.rs must be readable");
+    let text =
+        fs::read_to_string(root().join("crates/cutver-cli/src/cli/machine.rs")).expect("machine.rs must be readable");
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()

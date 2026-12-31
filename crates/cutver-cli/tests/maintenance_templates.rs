@@ -103,7 +103,12 @@ const ASKED: [(&str, &[&str]); 3] = [
 const FIELD_TYPES: [&str; 5] = ["markdown", "input", "textarea", "dropdown", "checkboxes"];
 
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     raw.replace("\r\n", "\n") // line endings are a checkout setting
 }

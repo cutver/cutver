@@ -22,8 +22,17 @@ const JOBS: [&str; 5] = ["version", "build-plugins", "smoke-plugins", "attest", 
 /// the job that records that smoke as a gate attestation.
 const VERIFIED_BEFORE_PUBLISHING: [&str; 4] = ["version", "build-plugins", "smoke-plugins", "attest"];
 
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
+}
+
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = repo_root().join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     // Git checks these files out with CRLF on Windows. Line endings are a checkout setting, not
     // content, so every assertion in this file compares normalised text.
@@ -362,13 +371,13 @@ fn bump_arguments(step: &str, dispatch: &[(&str, &str)]) -> Vec<String> {
 /// exactly the channel the ladder exists to prove.
 #[test]
 fn the_publish_commands_publish_the_crate_on_every_channel() {
-    let config_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("cutver.toml");
+    let config_path = repo_root().join("cutver.toml");
     let cfg = config::load(config_path).expect("the repository cutver.toml must load");
     assert!(
         cfg.publish
             .commands
             .iter()
-            .any(|command| command.trim() == "cargo publish"),
+            .any(|command| command.trim() == "cargo publish -p cutver"),
         "`[publish].commands` must publish the crate on every channel, prereleases included (D4, \
          ADR-0005): the ladder proves the registry path, and a stable gate here is a decision to \
          revisit out loud rather than in a diff"
@@ -376,7 +385,7 @@ fn the_publish_commands_publish_the_crate_on_every_channel() {
 }
 
 fn declared_plugin() -> PluginConfig {
-    let config_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("cutver.toml");
+    let config_path = repo_root().join("cutver.toml");
     let cfg = config::load(config_path).expect("the repository cutver.toml must load");
     let name = PluginName::new(PLUGIN).unwrap();
     cfg.plugins
@@ -511,7 +520,7 @@ fn workflow_requests_the_plugin_build_and_forwards_dry_run() {
     let workflow = repo_text(".github/workflows/release.yml");
     let version = job(&workflow, "version");
     assert!(
-        version.contains("cargo build --locked --release --features plugins"),
+        version.contains("cargo build --locked --release -p cutver --features plugins"),
         "the version job must build the plugin-enabled CLI: a lean build fails closed on the \
          [plugins.github-publish] declaration"
     );

@@ -10,7 +10,7 @@ level = "enforced"
 statement = "The json manifest kind reads and writes the version at field in a JSON file."
 surface = "[[manifest]] kind = json"
 covers = ["manifest-kind:json"]
-evidence = "tests/e2e_rule_manifests.rs::a_json_manifest_reads_and_writes_the_version_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_json_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.cargo-package"
@@ -20,7 +20,7 @@ level = "enforced"
 statement = "The cargo-package manifest kind reads and writes version under [package]."
 surface = "[[manifest]] kind = cargo-package"
 covers = ["manifest-kind:cargo-package"]
-evidence = "tests/e2e_rule_manifests.rs::a_cargo_package_manifest_reads_and_writes_the_version_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_cargo_package_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.go-module"
@@ -30,7 +30,7 @@ level = "enforced"
 statement = "The go-module manifest kind derives its version from git tags and cascades require lines in dependent go.mod files."
 surface = "[[manifest]] kind = go-module"
 covers = ["manifest-kind:go-module"]
-evidence = "tests/e2e_workspace_go.rs::go_independent_bump_cascades_require_preserves_comments_and_publishes_deferred_tag"
+evidence = "crates/cutver-cli/tests/e2e_workspace_go.rs::go_independent_bump_cascades_require_preserves_comments_and_publishes_deferred_tag"
 
 [[rule]]
 id = "manifest.kind.gradle"
@@ -40,7 +40,7 @@ level = "enforced"
 statement = "The gradle manifest kind reads and writes versionName and bumps the integer versionCode."
 surface = "[[manifest]] kind = gradle"
 covers = ["manifest-kind:gradle"]
-evidence = "tests/e2e_rule_manifests.rs::a_gradle_manifest_reads_and_writes_version_name_and_code_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_gradle_manifest_reads_and_writes_version_name_and_code_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.regex"
@@ -50,7 +50,7 @@ level = "enforced"
 statement = "The regex manifest kind reads capture group one and writes the expanded replacement template."
 surface = "[[manifest]] kind = regex"
 covers = ["manifest-kind:regex"]
-evidence = "tests/e2e_rule_manifests.rs::a_regex_manifest_reads_and_writes_the_version_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_regex_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.pyproject"
@@ -60,7 +60,7 @@ level = "enforced"
 statement = "The pyproject manifest kind reads and writes version in the configured PEP 621 table."
 surface = "[[manifest]] kind = pyproject"
 covers = ["manifest-kind:pyproject"]
-evidence = "tests/e2e_rule_manifests.rs::a_pyproject_manifest_reads_and_writes_the_version_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_pyproject_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.plugin"
@@ -70,7 +70,7 @@ level = "enforced"
 statement = "The plugin manifest kind delegates read and write to the manifest.v1 capability of the named plugin."
 surface = "[[manifest]] kind = plugin"
 covers = ["manifest-kind:plugin"]
-evidence = "tests/e2e_rule_manifests.rs::a_plugin_manifest_reads_and_writes_the_version_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_plugin_manifest_reads_and_writes_the_version_through_the_binary"
 
 [[rule]]
 id = "manifest.kind.template"
@@ -80,4 +80,4 @@ level = "enforced"
 statement = "The template manifest kind renders its template with the release context into the sink file."
 surface = "[[manifest]] kind = template"
 covers = ["manifest-kind:template"]
-evidence = "tests/e2e_rule_manifests.rs::a_template_manifest_renders_the_release_into_its_sink_through_the_binary"
+evidence = "crates/cutver-cli/tests/e2e_rule_manifests.rs::a_template_manifest_renders_the_release_into_its_sink_through_the_binary"

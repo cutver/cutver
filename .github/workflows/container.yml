@@ -9,7 +9,6 @@ on:
     # survived three releases: nothing ran between the change and the day it could not be undone.
     # Every path the builder stage reads is listed, or a change to one of them is unguarded.
     paths:
-      - 'src/**'
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -175,9 +174,9 @@ jobs:
       - name: Determine expected version
         id: version
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/cutver-cli/Cargo.toml | head -n 1)"
           if [ -z "$version" ]; then
-            echo "::error::could not determine version from Cargo.toml"
+            echo "::error::could not determine version from crates/cutver-cli/Cargo.toml"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"

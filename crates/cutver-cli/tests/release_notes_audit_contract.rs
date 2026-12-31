@@ -8,7 +8,12 @@
 use std::path::PathBuf;
 
 fn workflow() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/release-notes-audit.yml");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(".github/workflows/release-notes-audit.yml");
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     // Line endings are a checkout setting, not content (same reason as `release_pipeline_contract.rs`).
     raw.replace("\r\n", "\n")

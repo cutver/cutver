@@ -30,13 +30,14 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates/cutver-pdk/Cargo.toml ./crates/cutver-pdk/Cargo.toml
 COPY crates/cutver-core/Cargo.toml ./crates/cutver-core/Cargo.toml
+COPY crates/cutver-cli/Cargo.toml ./crates/cutver-cli/Cargo.toml
 COPY crates/cutver-mcp/Cargo.toml ./crates/cutver-mcp/Cargo.toml
-RUN mkdir -p src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-mcp/src && \
-    echo "fn main() {}" > src/main.rs && \
+RUN mkdir -p crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src && \
+    echo "fn main() {}" > crates/cutver-cli/src/main.rs && \
     echo "fn main() {}" > crates/cutver-mcp/src/main.rs && \
-    touch crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs crates/cutver-mcp/src/lib.rs && \
-    cargo build --release $CUTVER_FEATURES && \
-    rm -rf src crates/cutver-pdk/src crates/cutver-core/src crates/cutver-mcp/src
+    touch crates/cutver-pdk/src/lib.rs crates/cutver-core/src/lib.rs crates/cutver-cli/src/lib.rs crates/cutver-mcp/src/lib.rs && \
+    cargo build --release -p cutver $CUTVER_FEATURES && \
+    rm -rf crates/cutver-pdk/src crates/cutver-core/src crates/cutver-cli/src crates/cutver-mcp/src
 
 # The release template is a compile-time input of this stage, exactly like `src/`:
 # `crates/cutver-core/src/init/scaffold/templates.rs` embeds it with `include_str!` so the file this
@@ -57,13 +58,13 @@ COPY crates/cutver-core/templates/RELEASE.md ./crates/cutver-core/templates/RELE
 # member, which exports none of the API the real sources define. Touching only
 # `src/main.rs` was enough while the root package was the only member; every
 # member's sources have to be touched now.
-COPY src ./src
 COPY crates/cutver-pdk/src ./crates/cutver-pdk/src
 COPY crates/cutver-core/src ./crates/cutver-core/src
+COPY crates/cutver-cli/src ./crates/cutver-cli/src
 COPY crates/cutver-mcp/src ./crates/cutver-mcp/src
 COPY crates/cutver-core/templates ./crates/cutver-core/templates
-RUN touch src/main.rs src/lib.rs crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs crates/cutver-mcp/src/*.rs && \
-    cargo build --release --locked $CUTVER_FEATURES && \
+RUN touch crates/cutver-pdk/src/*.rs crates/cutver-core/src/*.rs crates/cutver-cli/src/main.rs crates/cutver-cli/src/lib.rs crates/cutver-mcp/src/*.rs && \
+    cargo build --release --locked -p cutver $CUTVER_FEATURES && \
     cargo build --release --locked -p cutver-mcp && \
     strip target/release/cutver target/release/cutver-mcp
 

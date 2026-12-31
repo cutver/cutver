@@ -175,13 +175,13 @@ run_step() {
 		cargo_with_ci_env cargo test --locked --workspace
 		;;
 	test-plugins)
-		cargo_with_ci_env cargo test --locked --workspace --features plugins
+		cargo_with_ci_env cargo test --locked --workspace --features cutver/plugins
 		;;
 	clippy)
 		cargo_with_ci_env cargo clippy --locked --workspace --all-targets -- -D warnings
 		;;
 	clippy-plugins)
-		cargo_with_ci_env cargo clippy --locked --workspace --all-targets --features plugins -- -D warnings
+		cargo_with_ci_env cargo clippy --locked --workspace --all-targets --features cutver/plugins -- -D warnings
 		;;
 	linux-clippy)
 		linux_target_installed || {
@@ -202,7 +202,7 @@ run_step() {
 			SKIP_REASON=$SKIP_NO_CC
 			return 2
 		}
-		cargo_with_ci_env cargo clippy --locked --workspace --all-targets --features plugins \
+		cargo_with_ci_env cargo clippy --locked --workspace --all-targets --features cutver/plugins \
 			--target "$LINUX_TARGET" -- -D warnings
 		;;
 	fmt)

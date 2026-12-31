@@ -26,7 +26,7 @@
 
 use std::path::PathBuf;
 
-const MANIFEST: &str = "Cargo.toml";
+const MANIFEST: &str = "crates/cutver-cli/Cargo.toml";
 /// The engine became its own package in ADR-0007, so the runtime gate and its `optional = true`
 /// declaration live here now. The root manifest is still read, but for the other half of the rule:
 /// the binary must forward the one switch instead of growing a second one.
@@ -43,7 +43,12 @@ const FORBIDDEN: [&str; 2] = ["extism", "wasmtime"];
 const DECLARED: [&str; 1] = ["extism"];
 
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     raw.replace("\r\n", "\n")
 }

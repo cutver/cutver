@@ -27,7 +27,12 @@ const REFERENCE_DIR: &str = "docs/reference";
 const GENERATED: [&str; 2] = ["help", "version"];
 
 fn reference_pages() -> Vec<(String, String)> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(REFERENCE_DIR);
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(REFERENCE_DIR);
     let mut pages = Vec::new();
     collect(&root, &mut pages);
     pages.sort();

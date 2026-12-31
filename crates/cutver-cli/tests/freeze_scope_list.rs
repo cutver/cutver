@@ -48,7 +48,12 @@ const LEVEL_WORDS: [&str; 4] = ["enforced", "ratchet", "judgement", "target"];
 const MINIMUM_SUBSECTIONS: usize = 29;
 
 fn document() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DOC);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(DOC);
     std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("{} must be readable: {err}", path.display()))
 }
 

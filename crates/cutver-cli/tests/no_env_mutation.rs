@@ -31,6 +31,11 @@ const MINIMUM_SCANNED: usize = 120;
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
 }
 
 /// Collects every `.rs` file under `dir`, recursively, in a stable order.
@@ -165,12 +170,10 @@ fn the_scan_catches_a_planted_occurrence() {
     );
 }
 
-/// `src/` and every `crates/*/src`, sorted: the engine lives in `crates/cutver-core` now (ADR-0007),
-/// so a walk that stops at `src/` scans the CLI layer and calls it the crate.
+/// Every `crates/*/src`, sorted.
 fn source_roots() -> Vec<PathBuf> {
-    let mut roots = vec![repo_root().join("src")];
     let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
-        return roots;
+        return Vec::new();
     };
     let mut members: Vec<PathBuf> = entries
         .flatten()
@@ -178,6 +181,5 @@ fn source_roots() -> Vec<PathBuf> {
         .filter(|root| root.is_dir())
         .collect();
     members.sort();
-    roots.extend(members);
-    roots
+    members
 }

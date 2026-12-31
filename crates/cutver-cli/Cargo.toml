@@ -1,0 +1,57 @@
+[package]
+name = "cutver"
+version = "2.4.0"
+edition = "2024"
+rust-version = "1.99.0"
+authors = ["Row0902"]
+description = "Cut a release. Bump SemVer. Every project, every language."
+license = "MIT"
+repository = "https://github.com/cutver/cutver"
+readme = "../../README.md"
+keywords = ["release", "semver", "version", "changelog", "tag"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+# The engine, published on its own schedule (ADR-0007). `version` is declared beside `path` on
+# purpose: `cargo publish` strips the path and resolves this version from the registry, so a
+# path-only declaration would compile here and fail at release time, after the tag exists.
+cutver-core = { version = "0.9.0", path = "../cutver-core" }
+clap = { version = "4", features = ["derive"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+default = []
+# The CLI owns the flag and the engine owns the dependency: forwarding keeps one switch instead of
+# two spellings, and keeps the WebAssembly runtime out of every build that does not ask for it.
+plugins = ["cutver-core/plugins"]
+
+[dev-dependencies]
+# `clap` is already a direct dependency above, so this adds NO new crates to Cargo.lock. The parity
+# test walks the real command tree instead of re-deriving flags from the source text, because a test
+# that parses `src/` by hand drifts with it and reports the drift as agreement.
+clap = { version = "4", features = ["derive"] }
+# The engine's types are read directly by the integration suites, which live in the CLI package
+# because they drive the binary. Each of these is already in Cargo.lock.
+cutver-pdk = { version = "0.3.0", path = "../cutver-pdk", features = ["schema"] }
+semver = { version = "1", features = ["serde"] }
+toml = "1"
+toml_edit = "0.25"
+# `wat` is already in Cargo.lock as a transitive dependency of `wasmtime` and
+# `wasm-compose` (both pulled in by the optional `extism` dependency), so this adds
+# NO new crates to the resolved dependency graph. Dev-dependencies never ship in
+# binaries, and this does not affect `cargo build` without `--features plugins`
+# (Pillar VI.4 stays dependency-free).
+wat = "1"
+
+# `sha2` moved with the engine (it hashes plugin artifacts), and one integration suite pins request
+# digests, so the CLI needs it as a test-only dependency rather than as a second declaration of a
+# runtime dependency it no longer has. Already in Cargo.lock.
+sha2 = "0.11"
+
+# `tempfile` is already in Cargo.lock as a transitive dependency of `cbindgen`
+# (build tooling) and `wasmtime` (pulled in by the optional `extism` dependency),
+# so this adds NO new crates to the resolved dependency graph. It provides the
+# isolated, ephemeral temp directories Pillar IV.1 mandates for integration tests.
+tempfile = "3"

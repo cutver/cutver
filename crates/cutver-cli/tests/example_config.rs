@@ -22,7 +22,12 @@ use semver::Version;
 const VERSION: &str = "1.4.2";
 
 fn repo_file(relative: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative)
 }
 
 /// A project shaped like the one `examples/cutver.toml` describes, with the example itself copied in

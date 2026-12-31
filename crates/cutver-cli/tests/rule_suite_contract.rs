@@ -319,6 +319,7 @@ fn table_of(const_name: &str) -> Option<&'static str> {
         "PUBLISH_KEYS" => Some("publish"),
         "ARTIFACT_KEYS" => Some("artifact"),
         "GATES_KEYS" => Some("gates"),
+        "GATES_TRUST_KEYS" => Some("gates.trust"),
         "NEEDS_KEYS" => Some("needs"),
         "PLUGIN_KEYS" => Some("plugins"),
         "PERMISSIONS_KEYS" => Some("permissions"),

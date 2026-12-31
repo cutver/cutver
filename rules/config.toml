@@ -193,6 +193,13 @@ covers = [
   "config-table:gates",
   "config-key:gates.dir",
   "config-key:gates.require",
+  "config-key:gates.trust",
+  "config-key:gates.trust.require_signed",
+  "config-key:gates.trust.issuer",
+  "config-key:gates.trust.workflow_ref",
+  "config-key:gates.trust.public_keys",
+  "config-key:gates.trust.max_age_seconds",
+  "config-key:gates.trust.trust_root_path",
 ]
 evidence = "crates/cutver-cli/tests/e2e_gates_channel.rs::the_gates_table_is_a_registered_table_with_a_closed_key_set"
 

@@ -237,7 +237,7 @@ fn gix_adapter_handles_packed_refs_and_unsupported_extensions_fallback() {
     run_git(root, &["pack-refs", "--all"]);
     let gix = GixReadAdapter::new();
     let cli = GitCliAdapter;
-    assert_eq!(gix.tag_exists(root, "v1.1.0").unwrap(), true);
+    assert!(gix.tag_exists(root, "v1.1.0").unwrap());
     assert_eq!(
         gix.latest_tag(root, Some("v")).unwrap(),
         cli.latest_tag(root, Some("v")).unwrap()

@@ -416,8 +416,8 @@ fn exit_code_atoms() -> BTreeSet<String> {
 }
 
 fn failure_code_atoms() -> BTreeSet<String> {
-    let text =
-        fs::read_to_string(root().join("crates/cutver-cli/src/cli/machine.rs")).expect("machine.rs must be readable");
+    let text = fs::read_to_string(root().join("crates/cutver-core/src/contract/failure.rs"))
+        .expect("contract/failure.rs must be readable");
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()

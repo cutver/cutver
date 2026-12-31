@@ -1,26 +1,9 @@
-use std::path::Path;
-
-/// Relativizes a given path string against an optional root directory.
-///
-/// If `root_dir` is provided and `path` starts with it, returns the relative path.
-/// Normalizes backslashes to forward slashes across all platforms.
-pub fn relativize_path(path: &str, root_dir: Option<&Path>) -> String {
-    let normalized_input = path.replace('\\', "/");
-    let p = Path::new(&normalized_input);
-    let rel_p = match root_dir {
-        Some(root) => {
-            let normalized_root_str = root.to_string_lossy().replace('\\', "/");
-            let norm_root = Path::new(&normalized_root_str);
-            p.strip_prefix(norm_root).unwrap_or(p)
-        }
-        None => p,
-    };
-    rel_p.to_string_lossy().replace('\\', "/")
-}
+pub use crate::contract::relativize_path;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn test_relativize_path_nested() {

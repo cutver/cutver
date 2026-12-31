@@ -1,11 +1,11 @@
 use std::fmt::Write as _;
-use std::path::Path;
 
-use serde::Serialize;
-
-use crate::bump::{ChangelogDrift, Drift};
 use crate::cli::path::relativize_path;
-use crate::config::{Config, Need};
+use crate::config::Config;
+pub use crate::contract::{
+    BreakingJson, ChangelogDriftJson, DoctorCheck, DoctorReport, EnvGrantJson, GrantEffect, GrantJson, NotesDriftJson,
+    PluginJson, VersionDriftJson, WorkspaceDriftJson, render_report_json,
+};
 
 mod needs;
 mod notes;
@@ -13,145 +13,10 @@ mod plugins;
 mod workspace;
 
 pub use needs::render_need_rows;
-pub use notes::{BreakingJson, NotesDriftJson};
-pub use plugins::{EnvGrantJson, GrantJson, PluginJson, plugin_section};
-pub use workspace::{WorkspaceDriftJson, apply_workspace, render_workspace_drift};
+pub use plugins::plugin_section;
+pub use workspace::{apply_workspace, render_workspace_drift};
 
 use plugins::{build_manager, render_plugin_rows};
-
-/// The machine form of a diagnosis: what was checked, what it found, and nothing rendered.
-///
-/// `doctor` used to report drift only as coloured text on stderr, which a CI job had to scrape. This
-/// object is the same run as data, and it keeps the promise of `src/cli/json.rs`: `schemaVersion`
-/// first.
-#[derive(Debug, Serialize)]
-pub struct DoctorReport {
-    /// No check found drift. A skipped check is not a failure.
-    pub ok: bool,
-    /// One entry per declared check, including the ones that did not run.
-    pub checks: Vec<DoctorCheck>,
-    /// Empty when every manifest agrees, never absent.
-    pub version_drift: Vec<VersionDriftJson>,
-    /// `null` when `--check-changelog` was not passed; the `changelog` check then says `skipped`.
-    pub changelog_drift: Option<ChangelogDriftJson>,
-    /// `null` when `--check-notes` was not passed; the `notes` check then says `skipped`.
-    pub notes_drift: Option<NotesDriftJson>,
-    /// The deprecations this `cutver.toml` still carries, which the runner fills: `CONTRACT.md` names
-    /// `doctor` as a migration-warning surface, so what the human reads is what a runner can read.
-    pub warnings: Vec<String>,
-    /// One entry per declared plugin in name order, carrying its capabilities and every resolved
-    /// `permissions.filesystem` grant (#268 S5). Empty when none is declared, never absent.
-    pub plugins: Vec<PluginJson>,
-    /// One entry per declared `[needs.<phase>]` need, in the order the table reports them (#326 gap
-    /// 8). Empty when none is declared, never absent: a pinned key set has no optional member.
-    pub needs: Vec<Need>,
-    /// Why the plugin manager could not be built, else `null` (D1): the failure is reported, never
-    /// discarded and never propagated, so `doctor` keeps reporting on a host that cannot build them.
-    pub plugin_load_error: Option<String>,
-    /// Blocking ADR-0017 workspace graph drift; omitted when clean so existing JSON pins hold.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub workspace_drift: Option<WorkspaceDriftJson>,
-}
-
-impl DoctorReport {
-    /// Builds the report from what the run observed.
-    pub fn new(
-        version_drift: Vec<VersionDriftJson>,
-        changelog_drift: Option<ChangelogDriftJson>,
-        notes_drift: Option<NotesDriftJson>,
-    ) -> Self {
-        let changelog_drifted = changelog_drift.as_ref().is_some_and(|drift| !drift.is_empty());
-        let notes_drifted = notes_drift.as_ref().is_some_and(|drift| !drift.is_empty());
-        let ok = version_drift.is_empty() && !changelog_drifted && !notes_drifted;
-        let checks = vec![
-            DoctorCheck {
-                name: "versions",
-                status: if version_drift.is_empty() { "ok" } else { "drift" },
-            },
-            DoctorCheck {
-                name: "changelog",
-                status: match &changelog_drift {
-                    None => "skipped",
-                    Some(_) if changelog_drifted => "drift",
-                    Some(_) => "ok",
-                },
-            },
-            DoctorCheck {
-                name: "notes",
-                status: match &notes_drift {
-                    None => "skipped",
-                    Some(_) if notes_drifted => "drift",
-                    Some(_) => "ok",
-                },
-            },
-        ];
-        Self {
-            ok,
-            checks,
-            version_drift,
-            changelog_drift,
-            notes_drift,
-            warnings: Vec::new(),
-            plugins: Vec::new(),
-            needs: Vec::new(),
-            plugin_load_error: None,
-            workspace_drift: None,
-        }
-    }
-}
-
-/// One declared check and what it concluded: `ok`, `drift`, or `skipped` when it did not run.
-#[derive(Debug, Serialize)]
-pub struct DoctorCheck {
-    pub name: &'static str,
-    pub status: &'static str,
-}
-
-/// A manifest whose version disagrees with the source of truth, as data instead of a sentence.
-#[derive(Debug, Serialize)]
-pub struct VersionDriftJson {
-    pub path: String,
-    pub expected: String,
-    pub actual: String,
-}
-
-impl VersionDriftJson {
-    /// Projects a [`Drift`] with the path relativized exactly as the human renderer does.
-    pub fn from_drift(drift: &Drift, root_dir: Option<&Path>) -> Self {
-        Self {
-            path: relativize_path(&drift.path, root_dir),
-            expected: drift.expected.clone(),
-            actual: drift.actual.clone(),
-        }
-    }
-}
-
-/// The changelog half of the diagnosis.
-#[derive(Debug, Serialize)]
-pub struct ChangelogDriftJson {
-    pub missing_in_changelog: Vec<String>,
-    pub orphan_sections: Vec<String>,
-}
-
-impl ChangelogDriftJson {
-    /// Projects a [`ChangelogDrift`].
-    pub fn from_drift(drift: &ChangelogDrift) -> Self {
-        Self {
-            missing_in_changelog: drift.missing_in_changelog.clone(),
-            orphan_sections: drift.orphan_sections.clone(),
-        }
-    }
-
-    /// True when neither half found anything.
-    pub fn is_empty(&self) -> bool {
-        self.missing_in_changelog.is_empty() && self.orphan_sections.is_empty()
-    }
-}
-
-/// Renders the report as the versioned object `doctor --json` prints.
-pub fn render_report_json(report: &DoctorReport) -> Result<String, serde_json::Error> {
-    serde_json::to_string_pretty(&crate::contract::Versioned::new(report))
-}
 
 /// Renders the complete status dashboard grid for valid doctor runs.
 pub fn render_dashboard(

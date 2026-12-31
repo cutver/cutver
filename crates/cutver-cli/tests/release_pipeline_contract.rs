@@ -2806,3 +2806,27 @@ fn the_attest_job_signs_and_verifies_gates_with_ed25519() {
         "`[gates.trust] public_keys` must contain non-empty `ed25519:` entries"
     );
 }
+
+#[test]
+fn release_smoke_scripts_point_to_existing_fixture_dir() {
+    let fixture_rel = "crates/cutver-cli/tests/fixtures/release-smoke";
+    let expected = format!("../../../{fixture_rel}");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root");
+    assert!(
+        root.join(fixture_rel).is_dir(),
+        "smoke fixture directory `{fixture_rel}` must exist"
+    );
+    for script in [
+        ".github/scripts/release-smoke/run.sh",
+        ".github/scripts/release-smoke/run-plugins.sh",
+    ] {
+        let body = repo_text(script);
+        assert!(
+            body.contains(&expected),
+            "`{script}` must point `FIXTURE_SRC` to `{expected}`"
+        );
+    }
+}

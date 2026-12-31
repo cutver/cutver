@@ -34,7 +34,7 @@ BINARY_PATH="$1"
 EXPECTED_VERSION="$2"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-FIXTURE_SRC="$SCRIPT_DIR/../../../tests/fixtures/release-smoke"
+FIXTURE_SRC="$SCRIPT_DIR/../../../crates/cutver-cli/tests/fixtures/release-smoke"
 
 [ -d "$FIXTURE_SRC" ] || fail "fixture source not found at '$FIXTURE_SRC'"
 

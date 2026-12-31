@@ -5,7 +5,7 @@
 #
 # No artifact is published without first being executed. This script copies a
 # self-contained fixture (its own minimal project under
-# tests/fixtures/release-smoke/) into a temporary directory, turns it into a
+# crates/cutver-cli/tests/fixtures/release-smoke/) into a temporary directory, turns it into a
 # fresh git repository with a commit and tags, then runs the shipped binary
 # against it. The result never depends on the state of the cutver repository.
 #
@@ -35,7 +35,7 @@ BINARY_PATH="$1"
 EXPECTED_VERSION="$2"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-FIXTURE_SRC="$SCRIPT_DIR/../../../tests/fixtures/release-smoke"
+FIXTURE_SRC="$SCRIPT_DIR/../../../crates/cutver-cli/tests/fixtures/release-smoke"
 
 [ -d "$FIXTURE_SRC" ] || fail "fixture source not found at '$FIXTURE_SRC'"
 

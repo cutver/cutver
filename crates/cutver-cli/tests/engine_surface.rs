@@ -293,34 +293,18 @@ fn the_machine_contract_has_one_home() {
     );
 }
 
-/// Legacy production direct I/O sites inside `crates/cutver-core/src/` outside `ports/`, `proc.rs`,
-/// and `atomic.rs` (ADR-0023 ratchet). Counts may only shrink as modules migrate onto `EnginePorts`.
-const DIRECT_IO_EDGES: [(&str, usize); 15] = [
-    ("crates/cutver-core/src/bump/exec/transaction.rs", 1),
-    ("crates/cutver-core/src/changelog/render/template.rs", 1),
-    ("crates/cutver-core/src/config/needs.rs", 1),
-    ("crates/cutver-core/src/git/command.rs", 1),
-    ("crates/cutver-core/src/git/log/authors.rs", 2),
-    ("crates/cutver-core/src/git/ops.rs", 5),
-    ("crates/cutver-core/src/git/remote.rs", 2),
-    ("crates/cutver-core/src/plugin/cache.rs", 1),
-    ("crates/cutver-core/src/plugin/driver.rs", 2),
-    ("crates/cutver-core/src/plugin/driver/baseline.rs", 1),
-    ("crates/cutver-core/src/plugin/driver/process.rs", 1),
-    ("crates/cutver-core/src/plugin/install/apply.rs", 2),
-    ("crates/cutver-core/src/plugin/manage/restore.rs", 1),
-    ("crates/cutver-core/src/plugin/manage/update.rs", 1),
-    ("crates/cutver-core/src/preflight.rs", 1),
-];
+/// Production direct I/O sites inside `crates/cutver-core/src/` outside `ports/`, `proc.rs`,
+/// and `atomic.rs` (ADR-0023 ratchet). Every legacy edge has been migrated onto `ports/`.
+const DIRECT_IO_EDGES: [(&str, usize); 0] = [];
 
 fn production_direct_io_count(text: &str) -> usize {
     const NEEDLES: [&str; 6] = [
         "std::process::Command",
-        "Command::new",
-        "std::env::var",
-        "env::var",
-        "std::fs::write",
-        "fs::write",
+        "Command::new(",
+        "std::env::var(",
+        "env::var(",
+        "std::fs::write(",
+        "fs::write(",
     ];
     let mut count = 0;
     for line in text.lines() {

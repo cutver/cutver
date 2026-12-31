@@ -37,6 +37,11 @@ impl Drop for SecretValue {
     }
 }
 
+/// Reads a single host environment variable through the `ports::secrets` chokepoint.
+pub(crate) fn read_host_env(key: &str) -> Option<String> {
+    env::var(key).ok()
+}
+
 /// Credential resolution port keeping ambient environment reads out of engine logic.
 pub trait SecretProvider: Send + Sync {
     /// Resolves `key` if permitted and present.

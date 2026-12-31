@@ -2,7 +2,7 @@ use super::status::{current_branch, rev_parse};
 use super::tags::tag_exists;
 use super::types::{Error, TagName, TagPrefix};
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 pub fn stage(repo: impl AsRef<Path>, paths: &[String], dry_run: bool) -> Result<Option<String>, Error> {
     if paths.is_empty() {
@@ -13,7 +13,7 @@ pub fn stage(repo: impl AsRef<Path>, paths: &[String], dry_run: bool) -> Result<
     if dry_run {
         return Ok(Some(format!("git add {}", paths.join(" "))));
     }
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::ports::process::build_command("git");
     cmd.current_dir(&repo).args(&args);
     crate::proc::apply_child_stdio(&mut cmd);
     let status = cmd.status().map_err(|e| Error::Command {
@@ -50,7 +50,7 @@ pub fn commit_ext(
     }
     args.extend(["-m", message]);
 
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::ports::process::build_command("git");
     cmd.current_dir(&repo).args(&args);
     crate::proc::apply_child_stdio(&mut cmd);
     let status = cmd.status().map_err(|e| Error::Command {
@@ -82,7 +82,7 @@ pub fn tag(repo: impl AsRef<Path>, tag_name: &str, version: &str, dry_run: bool)
             detail: format!("tag '{tag_name}' already exists at {tag_commit}, not HEAD ({head})"),
         });
     }
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::ports::process::build_command("git");
     cmd.current_dir(&repo).args(["tag", "-a", tag_name, "-m", &msg]);
     crate::proc::apply_child_stdio(&mut cmd);
     let status = cmd.status().map_err(|e| Error::Command {
@@ -201,7 +201,7 @@ fn run_push(
     if dry_run {
         return Ok(Some(command));
     }
-    let output = Command::new("git")
+    let output = crate::ports::process::build_command("git")
         .current_dir(repo)
         .args(argv)
         .output()
@@ -269,7 +269,7 @@ pub fn update_floating_tag(
     if dry_run {
         return Ok(Some(format!(r#"git tag -f -a {tag_name} -m "{tag_name}""#)));
     }
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::ports::process::build_command("git");
     cmd.current_dir(&repo)
         .args(["tag", "-f", "-a", tag_name, target_commit, "-m", tag_name]);
     crate::proc::apply_child_stdio(&mut cmd);

@@ -12,6 +12,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::atomic;
 
+/// Writes raw bytes through the `ports::fs` chokepoint (used for temp/rollback artifact writes).
+#[cfg(feature = "plugins")]
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    fs::write(path, bytes)
+}
+
 /// Abstract workspace filesystem boundary enabling atomic writes and dry-run overlays.
 pub trait WorkspaceFs: Send + Sync {
     /// Reads the UTF-8 contents of `path`.

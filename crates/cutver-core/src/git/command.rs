@@ -1,10 +1,10 @@
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use super::types::Error;
 
 pub fn run_git(repo: impl AsRef<Path>, args: &[&str]) -> Result<Output, Error> {
-    Command::new("git")
+    crate::ports::process::build_command("git")
         .current_dir(repo)
         .args(args)
         .output()

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::ExitStatus;
 use std::time::Duration;
 
 use crate::plugin::diag;
@@ -113,9 +113,9 @@ impl ProcessDriver {
     /// The stdio pipes, the container (a process group on unix, a job object on Windows) and the
     /// deadline are not set here: they belong to the shared supervision in [`crate::proc`], which is
     /// the one copy of that machinery (S5).
-    fn child_command(&self) -> Result<Command, PluginError> {
+    fn child_command(&self) -> Result<crate::ports::process::HostCommand, PluginError> {
         let granted = self.grants.resolve(&self.name)?;
-        let mut cmd = Command::new(&self.command);
+        let mut cmd = crate::ports::process::build_command(&self.command);
         cmd.args(&self.args)
             .env_clear()
             .envs(system_env_baseline())

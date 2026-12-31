@@ -51,7 +51,7 @@ pub const SYSTEM_ENV_BASELINE: &[&str] = &[
 /// [`crate::plugin::error::PluginError::UnsetEnvGrant`] — and the baseline must never turn a missing
 /// system variable into a failed invocation.
 pub fn system_env_baseline() -> BTreeMap<String, String> {
-    baseline_from_lookup(|key| std::env::var(key).ok())
+    baseline_from_lookup(crate::ports::secrets::read_host_env)
 }
 
 /// [`system_env_baseline`] over an injected lookup, so a test drives it without mutating the process

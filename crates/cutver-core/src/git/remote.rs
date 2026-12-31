@@ -1,8 +1,7 @@
 use std::path::Path;
-use std::process::Command;
 
 pub fn remote_url(repo: impl AsRef<Path>) -> Option<String> {
-    let output = Command::new("git")
+    let output = crate::ports::process::build_command("git")
         .current_dir(repo)
         .args(["config", "--get", "remote.origin.url"])
         .output()

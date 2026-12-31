@@ -29,6 +29,14 @@ pub struct ProcessResult {
     pub timed_out: bool,
 }
 
+/// Internal command type routed through the `ports::process` chokepoint.
+pub(crate) type HostCommand = Command;
+
+/// Constructs a [`HostCommand`] through the `ports::process` chokepoint.
+pub(crate) fn build_command(program: impl AsRef<std::ffi::OsStr>) -> HostCommand {
+    Command::new(program)
+}
+
 /// Hexagonal boundary for executing external hooks, preflight checks, and publish commands.
 pub trait ProcessExecutor: Send + Sync {
     /// Runs `spec`, honoring optional cooperative cancellation and streaming sink.

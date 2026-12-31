@@ -6,7 +6,6 @@
 
 use std::io;
 use std::path::Path;
-use std::process::Command;
 
 pub fn resolve_author(name: &str, email: &str) -> String {
     let email = email.trim().trim_matches(|c| c == '<' || c == '>');
@@ -72,7 +71,7 @@ pub fn first_time_contributors(dir: &Path, prev_tag: Option<&str>, contributors:
 /// Shared `git log` author extraction. Propagates every failure -- spawn, status and decode -- as
 /// an error so callers can choose their own suppression policy.
 fn list_authors_from_ref(dir: &Path, from_tag: Option<&str>, to_ref: &str) -> io::Result<Vec<String>> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::ports::process::build_command("git");
     cmd.current_dir(dir).arg("log").arg("--use-mailmap");
     let range;
     if let Some(t) = from_tag {

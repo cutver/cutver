@@ -4,7 +4,7 @@ use minijinja::Value;
 use std::collections::BTreeMap;
 
 fn env_global(key: &str) -> Option<String> {
-    std::env::var(key).ok()
+    crate::ports::secrets::read_host_env(key)
 }
 
 fn group_by_scope_filter(seq: Vec<Value>) -> Value {

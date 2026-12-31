@@ -5,6 +5,7 @@
 //! govern declarative boundaries only (domain newtypes, error catalogs, and
 //! event metadata); domain algorithms remain plain Rust.
 
+mod attrs;
 mod domain_type;
 mod error;
 mod event;

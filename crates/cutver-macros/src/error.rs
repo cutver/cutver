@@ -1,6 +1,10 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Fields, LitInt, LitStr, Result, Variant};
+use syn::{Data, DeriveInput, Error, LitInt, LitStr, Result, Variant};
+
+use crate::attrs::{require_non_empty, variant_pattern};
+
+const USAGE: &str = "#[cutver(code = \"...\", exit = <u8>, fix = \"...\")]";
 
 pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let name = &input.ident;
@@ -14,12 +18,7 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
     for variant in &data.variants {
         let meta = parse_variant_meta(variant)?;
-        let ident = &variant.ident;
-        let pat = match &variant.fields {
-            Fields::Unit => quote! { Self::#ident },
-            Fields::Unnamed(_) => quote! { Self::#ident(..) },
-            Fields::Named(_) => quote! { Self::#ident { .. } },
-        };
+        let pat = variant_pattern(variant);
         let code = meta.code;
         let exit = meta.exit;
         let fix = meta.fix;
@@ -69,49 +68,37 @@ fn parse_variant_meta(variant: &Variant) -> Result<ErrorMeta> {
         if !attr.path().is_ident("cutver") {
             continue;
         }
-        attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("code") {
-                code = Some(meta.value()?.parse::<LitStr>()?);
-                return Ok(());
-            }
-            if meta.path.is_ident("exit") {
-                let lit = meta.value()?.parse::<LitInt>()?;
-                exit = Some(lit.base10_parse::<u8>()?);
-                return Ok(());
-            }
-            if meta.path.is_ident("fix") {
-                fix = Some(meta.value()?.parse::<LitStr>()?);
-                return Ok(());
-            }
-            Err(meta.error("expected one of `code`, `exit`, or `fix` inside #[cutver(...)]"))
-        })?;
+        attr.parse_nested_meta(|meta| apply_error_meta(&meta, &mut code, &mut exit, &mut fix))?;
     }
 
-    let Some(code) = code else {
-        return Err(Error::new_spanned(
-            &variant.ident,
-            "CutverError variant must declare `#[cutver(code = \"...\", exit = <u8>, fix = \"...\")]` (missing `code`)",
-        ));
-    };
+    let code = require_non_empty(code, &variant.ident, "code", USAGE)?;
     let Some(exit) = exit else {
         return Err(Error::new_spanned(
             &variant.ident,
-            "CutverError variant must declare `#[cutver(code = \"...\", exit = <u8>, fix = \"...\")]` (missing `exit`)",
+            format!("variant must declare `{USAGE}` (missing `exit`)"),
         ));
     };
-    let Some(fix) = fix else {
-        return Err(Error::new_spanned(
-            &variant.ident,
-            "CutverError variant must declare `#[cutver(code = \"...\", exit = <u8>, fix = \"...\")]` (missing `fix`)",
-        ));
-    };
-
-    if code.value().trim().is_empty() {
-        return Err(Error::new_spanned(code, "`code` must not be empty"));
-    }
-    if fix.value().trim().is_empty() {
-        return Err(Error::new_spanned(fix, "`fix` must not be empty"));
-    }
-
+    let fix = require_non_empty(fix, &variant.ident, "fix", USAGE)?;
     Ok(ErrorMeta { code, exit, fix })
+}
+
+fn apply_error_meta(
+    meta: &syn::meta::ParseNestedMeta<'_>,
+    code: &mut Option<LitStr>,
+    exit: &mut Option<u8>,
+    fix: &mut Option<LitStr>,
+) -> Result<()> {
+    if meta.path.is_ident("code") {
+        *code = Some(meta.value()?.parse::<LitStr>()?);
+        return Ok(());
+    }
+    if meta.path.is_ident("exit") {
+        *exit = Some(meta.value()?.parse::<LitInt>()?.base10_parse::<u8>()?);
+        return Ok(());
+    }
+    if meta.path.is_ident("fix") {
+        *fix = Some(meta.value()?.parse::<LitStr>()?);
+        return Ok(());
+    }
+    Err(meta.error("expected one of `code`, `exit`, or `fix` inside #[cutver(...)]"))
 }

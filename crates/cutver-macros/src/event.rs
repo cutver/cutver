@@ -1,6 +1,10 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Fields, LitStr, Result, Variant};
+use syn::{Data, DeriveInput, Error, LitStr, Result, Variant};
+
+use crate::attrs::{require_non_empty, variant_pattern};
+
+const USAGE: &str = "#[cutver(tier = \"lifecycle\" | \"stream\", phase = \"...\")]";
 
 pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let name = &input.ident;
@@ -13,12 +17,7 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
     for variant in &data.variants {
         let meta = parse_variant_meta(variant)?;
-        let ident = &variant.ident;
-        let pat = match &variant.fields {
-            Fields::Unit => quote! { Self::#ident },
-            Fields::Unnamed(_) => quote! { Self::#ident(..) },
-            Fields::Named(_) => quote! { Self::#ident { .. } },
-        };
+        let pat = variant_pattern(variant);
         let tier = meta.tier;
         let phase = meta.phase;
         tier_arms.push(quote! { #pat => #tier });
@@ -57,45 +56,37 @@ fn parse_variant_meta(variant: &Variant) -> Result<EventMeta> {
         if !attr.path().is_ident("cutver") {
             continue;
         }
-        attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("tier") {
-                tier = Some(meta.value()?.parse::<LitStr>()?);
-                return Ok(());
-            }
-            if meta.path.is_ident("phase") {
-                phase = Some(meta.value()?.parse::<LitStr>()?);
-                return Ok(());
-            }
-            Err(meta.error("expected `tier` or `phase` inside #[cutver(...)]"))
-        })?;
+        attr.parse_nested_meta(|meta| apply_event_meta(&meta, &mut tier, &mut phase))?;
     }
 
-    let Some(tier) = tier else {
-        return Err(Error::new_spanned(
-            &variant.ident,
-            "CutverEvent variant must declare `#[cutver(tier = \"lifecycle\" | \"stream\", phase = \"...\")]` (missing `tier`)",
-        ));
-    };
-    let Some(phase) = phase else {
-        return Err(Error::new_spanned(
-            &variant.ident,
-            "CutverEvent variant must declare `#[cutver(tier = \"lifecycle\" | \"stream\", phase = \"...\")]` (missing `phase`)",
-        ));
-    };
-
-    match tier.value().as_str() {
-        "lifecycle" | "stream" => {}
-        other => {
-            return Err(Error::new_spanned(
-                tier,
-                format!("unsupported event tier `{other}`; expected `\"lifecycle\"` or `\"stream\"`"),
-            ));
-        }
-    }
-
-    if phase.value().trim().is_empty() {
-        return Err(Error::new_spanned(phase, "`phase` must not be empty"));
-    }
-
+    let tier = require_non_empty(tier, &variant.ident, "tier", USAGE)?;
+    validate_tier(&tier)?;
+    let phase = require_non_empty(phase, &variant.ident, "phase", USAGE)?;
     Ok(EventMeta { tier, phase })
+}
+
+fn apply_event_meta(
+    meta: &syn::meta::ParseNestedMeta<'_>,
+    tier: &mut Option<LitStr>,
+    phase: &mut Option<LitStr>,
+) -> Result<()> {
+    if meta.path.is_ident("tier") {
+        *tier = Some(meta.value()?.parse::<LitStr>()?);
+        return Ok(());
+    }
+    if meta.path.is_ident("phase") {
+        *phase = Some(meta.value()?.parse::<LitStr>()?);
+        return Ok(());
+    }
+    Err(meta.error("expected `tier` or `phase` inside #[cutver(...)]"))
+}
+
+fn validate_tier(tier: &LitStr) -> Result<()> {
+    match tier.value().as_str() {
+        "lifecycle" | "stream" => Ok(()),
+        other => Err(Error::new_spanned(
+            tier,
+            format!("unsupported event tier `{other}`; expected `\"lifecycle\"` or `\"stream\"`"),
+        )),
+    }
 }

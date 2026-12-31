@@ -184,3 +184,90 @@ fn test_a_no_op_does_not_advertise_a_push_it_never_makes() {
         "and so is every command it did not run: {plan}"
     );
 }
+
+#[test]
+fn test_workspace_plan_renders_all_packages_gates_and_blockers() {
+    use crate::bump::plan::{PackagePlan, PlanGate};
+
+    let theme = Theme::new(false);
+    let packages = vec![
+        PackagePlan {
+            name: "core".into(),
+            manifest: "crates/core/Cargo.toml".into(),
+            from: "0.1.0".into(),
+            to: "0.2.0".into(),
+            tag: "core-v0.2.0".into(),
+        },
+        PackagePlan {
+            name: "docs".into(),
+            manifest: "crates/docs/Cargo.toml".into(),
+            from: "1.0.0".into(),
+            to: "1.0.0".into(),
+            tag: "docs-v1.0.0".into(),
+        },
+    ];
+    let gates = vec![
+        PlanGate {
+            name: "smoke".into(),
+            conclusion: Some("success"),
+            commit: None,
+            verified_at: None,
+            run: None,
+        },
+        PlanGate {
+            name: "publish-ready".into(),
+            conclusion: None,
+            commit: None,
+            verified_at: None,
+            run: None,
+        },
+    ];
+    let blockers = vec!["on branch 'feat', expected 'main'".into()];
+
+    let rendered = workspace::render_workspace_parts(&packages, &[], &gates, &[], &blockers, &theme);
+
+    assert!(
+        rendered.contains("Workspace Release Plan: 2 package(s) (1 releasable)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("core 0.1.0 -> 0.2.0 (core-v0.2.0) [crates/core/Cargo.toml]"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("docs 1.0.0 [no-op] [crates/docs/Cargo.toml]"),
+        "{rendered}"
+    );
+    assert!(rendered.contains("smoke: success"), "{rendered}");
+    assert!(rendered.contains("publish-ready: pending"), "{rendered}");
+    assert!(
+        rendered.contains("A real bump would abort on 1 blocker(s):"),
+        "{rendered}"
+    );
+    assert!(!rendered.contains("├── No-op"), "{rendered}");
+}
+
+#[test]
+fn test_workspace_plan_all_noop_header() {
+    use crate::bump::plan::PackagePlan;
+
+    let theme = Theme::new(false);
+    let packages = vec![PackagePlan {
+        name: "core".into(),
+        manifest: "crates/core/Cargo.toml".into(),
+        from: "0.1.0".into(),
+        to: "0.1.0".into(),
+        tag: "core-v0.1.0".into(),
+    }];
+
+    let rendered = workspace::render_workspace_parts(&packages, &[], &[], &[], &[], &theme);
+
+    assert!(
+        rendered.contains("Workspace Release Plan: 1 package(s) (no-op)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("core 0.1.0 [no-op] [crates/core/Cargo.toml]"),
+        "{rendered}"
+    );
+}

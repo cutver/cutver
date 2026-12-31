@@ -129,7 +129,9 @@ pub fn mutating_tool_defs() -> Vec<Value> {
                     "gate": { "type": "string", "minLength": 1 },
                     "commit": { "type": "string", "minLength": 1 },
                     "conclusion": { "type": "string", "enum": ["success", "failure"] },
-                    "run": { "type": "string", "minLength": 1 }
+                    "run": { "type": "string", "minLength": 1 },
+                    "sign_key": { "type": "string", "minLength": 1 },
+                    "artifacts": { "type": "array", "items": { "type": "string" } }
                 }
             }),
             false,
@@ -237,6 +239,51 @@ pub fn mutating_tool_defs() -> Vec<Value> {
             }),
             false,
             true,
+        ),
+        mutating_def(
+            "doctor_fix",
+            "Atomically repair unambiguous lockstep manifest drift under RAII rollback. Requires human approval via `elicitation/create`.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": { "root": root_prop(), "dry_run": { "type": "boolean" } }
+            }),
+            false,
+            false,
+        ),
+        mutating_def(
+            "manifest_set",
+            "Surgically set manifest versions to an explicit SemVer version under atomic rollback. Requires human approval via `elicitation/create`.",
+            json!({
+                "type": "object",
+                "required": ["root", "version"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "version": { "type": "string", "minLength": 1 },
+                    "path": { "type": "string", "minLength": 1 },
+                    "dry_run": { "type": "boolean" }
+                }
+            }),
+            false,
+            false,
+        ),
+        mutating_def(
+            "release_rollback",
+            "Roll back a local-only release commit and tag (refuses pushed commits or remote tags). Requires human approval via `elicitation/create`.",
+            json!({
+                "type": "object",
+                "required": ["root"],
+                "additionalProperties": false,
+                "properties": {
+                    "root": root_prop(),
+                    "tag": { "type": "string", "minLength": 1 },
+                    "dry_run": { "type": "boolean" }
+                }
+            }),
+            true,
+            false,
         ),
     ]
 }

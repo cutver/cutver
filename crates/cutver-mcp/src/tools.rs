@@ -4,6 +4,8 @@
 //! `root` path (S6), and returns the CLI's documented JSON contract (or URL for `repo_url`).
 //! External `cutver-<name>` subcommands and browser-launching commands are never exposed (S8).
 
+mod platform;
+
 use serde_json::{Map, Value, json};
 
 use crate::args::{optional_bool, optional_enum, optional_str, optional_str_array, require_str, root_prop};
@@ -138,6 +140,7 @@ pub fn tools_list_result() -> Value {
             false,
         ),
     ];
+    tools.extend(platform::platform_read_only_defs());
     tools.extend(crate::mutating::mutating_tool_defs());
     json!({ "tools": tools })
 }
@@ -155,7 +158,7 @@ pub fn is_read_only_tool(name: &str) -> bool {
             | "plugin_info"
             | "plugin_search"
             | "repo_url"
-    )
+    ) || platform::is_platform_read_only(name)
 }
 
 /// Dispatches one read-only `tools/call` invocation. Returns `Err((code, message))` for unknown
@@ -264,6 +267,7 @@ pub fn call_tool(runner: &CutverRunner, name: &str, args: &Map<String, Value>) -
             }
             runner.run_url(&root, &argv)
         }
+        _ if platform::is_platform_read_only(name) => platform::call_platform_tool(runner, &root, name, args)?,
         _ => RunOutcome::Failure(ContractError {
             code: "unknown_tool".to_string(),
             exit_code: 1,

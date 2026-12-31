@@ -20,6 +20,9 @@ cutver release promote [CHANNEL] [OPTIONS]
 cutver release plan [LEVEL] [OPTIONS]
 cutver release publish --tag <TAG> [OPTIONS]
 cutver release notes-sync --tag <TAG> [OPTIONS]
+cutver release status [--json]
+cutver release commits [--from <REF>] [--to <REF>] [--json]
+cutver release rollback [--tag <TAG>] [--dry-run] [--json]
 ```
 
 #### `release bump`
@@ -88,6 +91,12 @@ Git history, moving tags, or modifying attestations ([ADR-0014](../adr/0014-forg
 | | `--dry-run` | Validates notes and previews the plugin dispatch without mutating the remote release. |
 | | `--json` | Prints the sync result as one JSON object on stdout instead of human text. |
 
+#### `release status`, `commits`, and `rollback`
+
+- `release status [--json]`: reports primary version, branch, clean state, latest tag, commit count since tag, and required gates.
+- `release commits [--from <REF>] [--to <REF>] [--json]`: lists structured Conventional Commits in `<from>..<to>` (defaults to latest tag to `HEAD`).
+- `release rollback [--tag <TAG>] [--dry-run] [--json]`: local-only rollback refusing dirty trees, pushed commits, or tags already on `origin`.
+
 ```bash
 cutver release plan --json
 cutver release bump minor --defer-publish
@@ -101,7 +110,11 @@ Configuration is written by one verb today, and the group is where the next one 
 ```text
 cutver config init [OPTIONS]
 cutver config init --update [OPTIONS]
+cutver config show [--json]
+cutver config validate [--json]
 ```
+
+`config show` prints the resolved configuration summary; `config validate` verifies syntax, unknown keys, and manifest declarations. Both accept `--json`.
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |

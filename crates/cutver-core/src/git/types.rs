@@ -71,13 +71,13 @@ impl TagPrefix {
         &self.0
     }
 
-    pub fn format_tag(&self, version: &str) -> TagName {
+    pub fn format_tag(&self, version: &str) -> Result<TagName, TagError> {
         let tag_str = if version == "HEAD" || self.0.is_empty() || version.starts_with(&self.0) {
             version.to_string()
         } else {
             format!("{}{version}", self.0)
         };
-        TagName(tag_str)
+        TagName::parse(tag_str)
     }
 }
 
@@ -148,8 +148,15 @@ pub fn strip_one_version_marker<'a>(text: &'a str, prefix: &TagPrefix) -> &'a st
 }
 
 /// TagName domain newtype wrapping a validated Git tag ref string.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct TagName(String);
+
+impl<'de> serde::Deserialize<'de> for TagName {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::parse(&raw).map_err(serde::de::Error::custom)
+    }
+}
 
 impl TagName {
     pub fn parse(s: impl AsRef<str>) -> Result<Self, TagError> {

@@ -23,8 +23,6 @@ Controls how non-primary workspace members relate to the repository's primary ve
 | `[version]` | `plugin` | `string` | `None` | With `strategy = "plugin"`, names the `versioning.v1` plugin; omit it when exactly one declares that capability. |
 | `[version]` | `current_source` | `string` | `None` | Path to primary manifest. If omitted, first `[[manifest]]` is used. |
 
----
-
 ## `[[manifest]]`
 
 Declares one target file to update. Multiple `[[manifest]]` blocks can be specified.
@@ -46,8 +44,6 @@ Declares one target file to update. Multiple `[[manifest]]` blocks can be specif
 | `replacement` | `string` | For `regex` | Replacement template string; `{{version}}` is substituted. |
 | `plugin` | `string` | No | For `kind = "plugin"` only: names the `manifest.v1` plugin to use. When omitted, `cutver` matches the declared path against the plugins' `manifest_match` globs. Requires a plugin-enabled build. |
 
----
-
 ## `[[artifact]]`
 
 Declares files a release must produce. `publish` verifies every entry after validation and before the tag; `plan` reports the count it observes and never blocks. Checksums and the target matrix are not implemented: an entry checks that the files exist, not what their bytes hash to.
@@ -58,16 +54,26 @@ Declares files a release must produce. `publish` verifies every entry after vali
 | `at_least` | `integer` | `1` | Fewest files the glob must match. |
 | `description` | `string` | `None` | Only used in messages. |
 
----
-
 ## `[gates]`
 
-The attestation channel. `cutver gate attest` writes one JSON object per gate into `dir`, `cutver release publish` refuses a release whose required gate is missing, failed or recorded for another commit, and `cutver release plan --json` reports each gate's state. `require` is enforced, not just reported: a gate listed there must attest the release commit whether or not `--require-gate` repeats it on the command line. A `dir` naming the workspace root or walking upwards is refused, because the directory is exempt from the clean-tree guard exactly like a `--notes-file` — an input to the command, not a change in the tree. Attestations are data, not trust: `cutver` records and reads them, signs nothing and talks to no network, so an attestation is only as trustworthy as the machine that wrote it, and a forged file is a valid attestation to this tool. [`cutver gate`](../reference/cli.md#cutver-gate) edits `require` without disturbing the rest of the file, and [Wiring gates into a release](../guides/gates.md) takes a project from one declared gate to a green release.
+`[gates]` holds the attestation directory, required gates, and optional `[gates.trust]` policy. `cutver gate attest` writes one JSON object per gate into `dir`; `cutver release publish` refuses missing, failed, or wrong-commit gates; `cutver gate` edits `require` and verifies signed verdicts with `gate verify` ([Wiring gates into a release](../guides/gates.md)).
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `dir` | `string` | `".cutver/attestations"` | Workspace-relative directory holding one JSON object per gate. |
-| `require` | `list<string>` | `[]` | Gates `publish` requires and `cutver release plan --json` reports, in this order. Names are file-safe: letters, digits, `-`, `_` and an inner `.`. |
+| `dir` | `string` | `".cutver/attestations"` | Workspace-relative directory holding one JSON object per gate (no root, drive, `.`, or `..`). |
+| `require` | `list<string>` | `[]` | Gates `publish` requires and `plan --json` reports, in order. |
+| `trust` | `table` | `None` | Optional `[gates.trust]` policy enforcing DSSE + in-toto v1 signatures (`--features attest-verify`). |
+
+### `[gates.trust]`
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `require_signed` | `bool` | `true` | Refuse unsigned attestations for required gates. |
+| `issuer` | `string` | `None` | Expected OIDC issuer URL for keyless Sigstore verification. |
+| `workflow_ref` | `string` | `None` | Expected reusable-workflow identity (`job_workflow_ref`). |
+| `public_keys` | `list<string>` | `[]` | Trusted offline public keys (`ed25519:<base64>`, base64, or 64-hex). |
+| `max_age_seconds` | `integer` | `None` | Maximum allowed age in seconds between `timestamp` and verification time. |
+| `trust_root_path` | `string` | `None` | Workspace-relative path to a custom trust-root bundle. |
 
 ## `[changelog]`
 
@@ -134,8 +140,6 @@ Adopting the gate on an existing repository means writing one file per release, 
 
 A hook runs in its own container — a process group on unix, a job object on Windows — which is what lets the timeout kill its whole tree in one kernel call instead of a walk (about 1 ms against the 89–397 ms `taskkill /F /T` took, #384). `[preflight]` steps and `[publish].commands` run in the same container and under the same rules: a host that refuses a Windows job object falls back to `taskkill /F /T`, which is a walk, and a hook, step or command that spawns with `CREATE_BREAKAWAY_FROM_JOB` is denied by Windows, because leaving the container is what the timeout promises cannot happen. An interactive Ctrl-C therefore reaches `cutver`, not the running hook: a hook that reads the terminal may end up in the background until the timeout or the release kills it, and a hook that prompts needs a terminal of its own.
 
----
-
 ## `[needs.<phase>]`
 
 Declares what a release phase needs. The phase set is closed — `bump`, `push` and `publish` — and so
@@ -169,8 +173,6 @@ to be able to find the line again.
 **No `network` key, deliberately.** A network probe needs an HTTP client, which the lean build does
 not carry, so declaring one would be a promise nothing verifies — exactly the lie this repository
 refuses. `network` is refused like any other unknown key.
-
----
 
 ## `[plugins.<name>]`
 

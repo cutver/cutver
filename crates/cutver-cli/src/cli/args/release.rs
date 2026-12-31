@@ -143,4 +143,34 @@ pub enum ReleaseCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Report current release version, branch, clean state, latest tag, and required gates
+    Status {
+        /// Print release status as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// List structured Conventional Commits in a release range
+    Commits {
+        /// Start Git ref (defaults to latest release tag)
+        #[arg(long, value_name = "REF")]
+        from: Option<String>,
+        /// End Git ref (defaults to HEAD)
+        #[arg(long, value_name = "REF")]
+        to: Option<String>,
+        /// Print commits as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Roll back a local-only release commit and tag (refuses if already pushed)
+    Rollback {
+        /// Explicit local tag name to delete alongside `HEAD`
+        #[arg(long, value_name = "TAG")]
+        tag: Option<String>,
+        /// Preview the local rollback without deleting tags or resetting `HEAD`
+        #[arg(long)]
+        dry_run: bool,
+        /// Print rollback details as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }

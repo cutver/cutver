@@ -1,0 +1,12 @@
+# cutver-macros's public surface, pinned. `crates/cutver-macros/tests/api_signatures.rs`
+# derives this file from `src/`; read its module comment before editing a line.
+# One line per pinned declaration, as `<module path> => <declaration>`.
+# Refresh: API_SNAPSHOT=update cargo test -p cutver-macros --test api_signatures
+# The refresh is refused until `[package] version` in this crate's manifest moves:
+# the version and the surface it names move in the same commit.
+format 2
+version 0.1.0
+
+crate root => pub fn derive_cutver_domain_type(input: TokenStream) -> TokenStream
+crate root => pub fn derive_cutver_error(input: TokenStream) -> TokenStream
+crate root => pub fn derive_cutver_event(input: TokenStream) -> TokenStream

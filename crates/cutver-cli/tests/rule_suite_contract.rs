@@ -319,6 +319,7 @@ fn table_of(const_name: &str) -> Option<&'static str> {
         "PUBLISH_KEYS" => Some("publish"),
         "ARTIFACT_KEYS" => Some("artifact"),
         "GATES_KEYS" => Some("gates"),
+        "GATES_TRUST_KEYS" => Some("gates.trust"),
         "NEEDS_KEYS" => Some("needs"),
         "PLUGIN_KEYS" => Some("plugins"),
         "PERMISSIONS_KEYS" => Some("permissions"),
@@ -416,8 +417,8 @@ fn exit_code_atoms() -> BTreeSet<String> {
 }
 
 fn failure_code_atoms() -> BTreeSet<String> {
-    let text =
-        fs::read_to_string(root().join("crates/cutver-cli/src/cli/machine.rs")).expect("machine.rs must be readable");
+    let text = fs::read_to_string(root().join("crates/cutver-core/src/contract/failure.rs"))
+        .expect("contract/failure.rs must be readable");
     let lines: Vec<&str> = text.lines().collect();
     let start = lines
         .iter()

@@ -1,6 +1,6 @@
 [package]
 name = "cutver-core"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.99.0"
 authors = ["Row0902"]
@@ -11,7 +11,8 @@ keywords = ["release", "semver", "version", "changelog"]
 categories = ["development-tools"]
 
 [dependencies]
-cutver-pdk = { version = "0.3.0", path = "../cutver-pdk" }
+cutver-macros = { version = "0.1.0", path = "../cutver-macros" }
+cutver-pdk = { version = "0.4.0", path = "../cutver-pdk" }
 semver = { version = "1", features = ["serde"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
@@ -28,10 +29,26 @@ extism = { version = "1.42", optional = true }
 # enabling ureq's default (rustls) features adds NO new crates to Cargo.lock.
 ureq = { version = "3", optional = true }
 sha2 = { version = "0.11", optional = true }
+base64 = { version = "0.22", optional = true }
+zeroize = { version = "1", optional = true }
+ed25519-dalek = { version = "3", optional = true, default-features = false, features = ["fast", "zeroize"] }
+gix = { version = "0.91", optional = true, default-features = false, features = [
+    "revision",
+    "mailmap",
+    "status",
+    "sha1",
+    "index",
+    "attributes",
+    "excludes",
+    "dirwalk",
+    "blob-diff",
+] }
 
 [features]
 default = []
 plugins = ["dep:extism", "dep:ureq", "dep:sha2", "cutver-pdk/schema"]
+git-gix = ["dep:gix"]
+attest-verify = ["dep:ed25519-dalek", "dep:base64", "dep:zeroize", "dep:sha2"]
 
 [dev-dependencies]
 # Unit tests inside the engine build temporary repositories and manifests. `tempfile` is already in

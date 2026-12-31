@@ -25,6 +25,8 @@ pub(super) struct Request {
     pub commit: String,
     pub conclusion: gates::Conclusion,
     pub run: Option<String>,
+    pub sign_key: Option<PathBuf>,
+    pub artifacts: Vec<PathBuf>,
     pub json: bool,
 }
 
@@ -46,13 +48,7 @@ pub(super) fn run(
             return 1;
         }
     };
-    let recorded = gates::record(
-        &config,
-        &gate,
-        &request.commit,
-        request.conclusion,
-        request.run.as_deref(),
-    );
+    let recorded = record_attestation(&config, &gate, &request);
     match recorded {
         Ok(recorded) => report(&recorded, request.json),
         Err(error) => {
@@ -60,6 +56,82 @@ pub(super) fn run(
             1
         }
     }
+}
+
+fn record_attestation(config: &Config, gate: &GateName, request: &Request) -> Result<gates::Recorded, String> {
+    if request.sign_key.is_none() && request.artifacts.is_empty() {
+        return gates::record(
+            config,
+            gate,
+            &request.commit,
+            request.conclusion,
+            request.run.as_deref(),
+        )
+        .map_err(|e| e.to_string());
+    }
+    record_signed_or_digested(config, gate, request)
+}
+
+#[cfg(feature = "attest-verify")]
+fn record_signed_or_digested(config: &Config, gate: &GateName, request: &Request) -> Result<gates::Recorded, String> {
+    use crate::attest::{AttestationSigner, Ed25519KeySigner, compute_artifact_digests};
+
+    let timestamp = Some(gates::format_rfc3339_utc(std::time::SystemTime::now()));
+    let artifacts = if request.artifacts.is_empty() {
+        None
+    } else {
+        Some(compute_artifact_digests(&config.root_dir, &request.artifacts).map_err(|e| e.to_string())?)
+    };
+    let draft = gates::Attestation {
+        gate: gate.clone(),
+        commit: request.commit.to_ascii_lowercase(),
+        conclusion: request.conclusion,
+        verified_at: crate::changelog::format_date(std::time::SystemTime::now()),
+        run: request.run.clone(),
+        package: None,
+        timestamp: timestamp.clone(),
+        artifacts: artifacts.clone(),
+        signature: None,
+    };
+    let signature = match &request.sign_key {
+        Some(key_path) => {
+            let resolved = if key_path.is_absolute() {
+                key_path.clone()
+            } else {
+                config.root_dir.join(key_path)
+            };
+            let signer = Ed25519KeySigner::from_key_file(&resolved).map_err(|e| e.to_string())?;
+            Some(signer.sign_attestation(&draft).map_err(|e| e.to_string())?)
+        }
+        None => None,
+    };
+    gates::record_with_options(
+        config,
+        gate,
+        &request.commit,
+        request.conclusion,
+        gates::RecordOptions {
+            run: request.run.as_deref(),
+            package: None,
+            timestamp,
+            artifacts,
+            signature,
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(feature = "attest-verify"))]
+fn record_signed_or_digested(
+    _config: &Config,
+    _gate: &GateName,
+    _request: &Request,
+) -> Result<gates::Recorded, String> {
+    Err(crate::attest::AttestationError::FeatureRequired {
+        feature: "attest-verify",
+        action: "signing attestations or computing artifact SHA-256 digests",
+    }
+    .to_string())
 }
 
 /// Reports the record that was just written, on the channel the invocation asked for (#404 S3).

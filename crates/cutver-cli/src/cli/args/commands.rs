@@ -6,9 +6,11 @@ pub use crate::semver_bump::Channel;
 use super::config::ConfigCommands;
 use super::gate::GateCommands;
 use super::global::GlobalArgs;
+use super::manifest::ManifestCommands;
 use super::plugin::PluginCommands;
 use super::release::ReleaseCommands;
 use super::repo::RepoCommands;
+use super::workspace::WorkspaceCommands;
 
 /// Cut a release. Bump SemVer. Every project, every language.
 #[derive(Parser, Debug)]
@@ -51,6 +53,12 @@ pub enum Commands {
         /// Also validate that every tag in scope has a release-notes file, and that each names its breaking commits
         #[arg(long)]
         check_notes: bool,
+        /// Atomically repair unambiguous lockstep manifest version drift under RAII rollback (ADR-0018)
+        #[arg(long)]
+        fix: bool,
+        /// Preview planned `--fix` edits without writing to disk
+        #[arg(long)]
+        dry_run: bool,
         /// Print the diagnosis as one JSON object on stdout instead of the dashboard, so a machine reads drift, and the checks that were skipped, as data. The exit code still reports the outcome: 0 clean, 2 drift, 1 a check could not run
         #[arg(long)]
         json: bool,
@@ -59,6 +67,16 @@ pub enum Commands {
     Changelog {
         #[command(subcommand)]
         command: ChangelogCommands,
+    },
+    /// Inspect workspace members, dependency graph, and affected packages
+    Workspace {
+        #[command(subcommand)]
+        command: WorkspaceCommands,
+    },
+    /// Inspect, validate, and surgically update declared manifests
+    Manifest {
+        #[command(subcommand)]
+        command: ManifestCommands,
     },
     /// Manage installed plugins
     #[command(hide = !cfg!(feature = "plugins"))]

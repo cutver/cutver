@@ -11,7 +11,7 @@ use crate::warnings::WarningSink;
 /// declared, so the empty prefix is used: a heading may still carry the historical `v`/`V` marker,
 /// and `git::types` stays the one module that decides what to strip.
 pub fn resolve_prefix(cfg: Option<&config::Config>) -> TagPrefix {
-    cfg.map(|c| TagPrefix::new(&c.git.tag_prefix)).unwrap_or_default()
+    cfg.map(|c| c.git.tag_prefix.clone()).unwrap_or_default()
 }
 
 pub fn load_template_file(
@@ -151,37 +151,37 @@ pub fn resolve_release_tag_and_prefix(
     root_dir: &Path,
     content: &str,
     version: &str,
-) -> (crate::git::TagName, crate::git::TagPrefix) {
+) -> Result<(crate::git::TagName, crate::git::TagPrefix), crate::git::TagError> {
     let prefix = resolve_prefix(cfg);
     let clean_ver = TagName::parse(version)
         .map(|t| t.normalize_version(&prefix).to_string())
         .unwrap_or_else(|_| strip_version_prefix(version, &prefix).to_string());
 
     if cfg.is_some() {
-        return (prefix.format_tag(&clean_ver), prefix);
+        return Ok((prefix.format_tag(&clean_ver)?, prefix));
     }
 
     // Nothing is declared, so the default prefix a project without a config gets is the candidate
     // to probe first, followed by a bare tag, and finally the marker the heading itself carried.
-    let default_prefix = TagPrefix::new(crate::config::Git::default().tag_prefix);
-    let default_tag = default_prefix.format_tag(&clean_ver);
+    let default_prefix = crate::config::Git::default().tag_prefix;
+    let default_tag = default_prefix.format_tag(&clean_ver)?;
     if crate::git::tag_exists(root_dir, default_tag.as_str()).unwrap_or(false) {
-        return (default_tag, default_prefix);
+        return Ok((default_tag, default_prefix));
     }
 
     let empty_prefix = TagPrefix::default();
-    let bare_tag = empty_prefix.format_tag(&clean_ver);
+    let bare_tag = empty_prefix.format_tag(&clean_ver)?;
     if crate::git::tag_exists(root_dir, bare_tag.as_str()).unwrap_or(false) {
-        return (bare_tag, empty_prefix);
+        return Ok((bare_tag, empty_prefix));
     }
 
     if let Some(raw) = find_raw_heading_version(content, &clean_ver, &empty_prefix)
         && strip_one_version_marker(raw, &empty_prefix) != raw
     {
-        return (default_tag, default_prefix);
+        return Ok((default_tag, default_prefix));
     }
 
-    (bare_tag, empty_prefix)
+    Ok((bare_tag, empty_prefix))
 }
 
 #[cfg(test)]

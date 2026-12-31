@@ -23,6 +23,7 @@ pub struct VersioningComputeRequest {
 /// Output payload returned by a versioning plugin containing the computed version.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct VersioningComputeResponse {
     /// Next SemVer version string computed by the plugin.
     pub next_version: String,

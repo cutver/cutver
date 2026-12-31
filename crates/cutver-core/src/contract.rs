@@ -5,9 +5,30 @@
 //! Adding a key is *not* a new version, because a consumer that ignores unknown keys keeps reading
 //! the same values (Pillar IV.2: change is additive).
 //!
-//! This module sits at the crate root, not under [`crate::cli`], because the engine owns the
-//! contract and the CLI is one of its readers. A sibling binary built on the same library emits the
-//! same envelope, so the number cannot belong to the layer that parses argv (#438).
+//! This module lives in `cutver-core` so every consumer (CLI, `cutver-mcp`, `cutver-app`, and
+//! library embedders) renders the exact same machine documents from one single source of truth
+//! (#438, #498, ADR-0023).
+
+pub mod doctor;
+pub mod events;
+pub mod failure;
+pub mod release;
+
+pub use doctor::{
+    BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,
+    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginJson, VersionDriftJson,
+    WorkspaceDriftJson, render_report_json,
+};
+pub use events::{
+    CancellationToken, EngineEvent, EventEnvelope, EventSink, EventTier, NoopEventSink, RunId, RunPhase, VecEventSink,
+};
+pub use failure::{FailureCode, render_failure};
+pub use release::{
+    CommandResultDoc, ManifestChangeDoc, PostReleaseDoc, PublishDocument, ReleaseDocument, render_publish_json,
+    render_summary_json,
+};
+
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -41,6 +62,21 @@ impl<'a, T: Serialize> Versioned<'a, T> {
             payload,
         }
     }
+}
+
+/// Relativizes `path` against an optional `root_dir`, normalizing all separators to `/`.
+pub fn relativize_path(path: &str, root_dir: Option<&Path>) -> String {
+    let normalized_input = path.replace('\\', "/");
+    let p = Path::new(&normalized_input);
+    let rel_p = match root_dir {
+        Some(root) => {
+            let normalized_root_str = root.to_string_lossy().replace('\\', "/");
+            let norm_root = Path::new(&normalized_root_str);
+            p.strip_prefix(norm_root).unwrap_or(p)
+        }
+        None => p,
+    };
+    rel_p.to_string_lossy().replace('\\', "/")
 }
 
 #[cfg(test)]

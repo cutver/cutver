@@ -15,7 +15,7 @@ categories = ["command-line-utilities", "development-tools"]
 # The engine, published on its own schedule (ADR-0007). `version` is declared beside `path` on
 # purpose: `cargo publish` strips the path and resolves this version from the registry, so a
 # path-only declaration would compile here and fail at release time, after the tag exists.
-cutver-core = { version = "0.9.0", path = "../cutver-core" }
+cutver-core = { version = "0.10.0", path = "../cutver-core" }
 clap = { version = "4", features = ["derive"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
@@ -26,6 +26,8 @@ default = []
 # The CLI owns the flag and the engine owns the dependency: forwarding keeps one switch instead of
 # two spellings, and keeps the WebAssembly runtime out of every build that does not ask for it.
 plugins = ["cutver-core/plugins"]
+git-gix = ["cutver-core/git-gix"]
+attest-verify = ["cutver-core/attest-verify"]
 
 [dev-dependencies]
 # `clap` is already a direct dependency above, so this adds NO new crates to Cargo.lock. The parity
@@ -34,7 +36,7 @@ plugins = ["cutver-core/plugins"]
 clap = { version = "4", features = ["derive"] }
 # The engine's types are read directly by the integration suites, which live in the CLI package
 # because they drive the binary. Each of these is already in Cargo.lock.
-cutver-pdk = { version = "0.3.0", path = "../cutver-pdk", features = ["schema"] }
+cutver-pdk = { version = "0.4.0", path = "../cutver-pdk", features = ["schema"] }
 semver = { version = "1", features = ["serde"] }
 toml = "1"
 toml_edit = "0.25"
@@ -49,6 +51,9 @@ wat = "1"
 # digests, so the CLI needs it as a test-only dependency rather than as a second declaration of a
 # runtime dependency it no longer has. Already in Cargo.lock.
 sha2 = "0.11"
+zeroize = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }
 
 # `tempfile` is already in Cargo.lock as a transitive dependency of `cbindgen`
 # (build tooling) and `wasmtime` (pulled in by the optional `extism` dependency),

@@ -256,3 +256,121 @@ fn cli_plugin_schema_fails_closed_without_plugins_feature() {
         "expected lean refusal to mention `--features plugins`, got: {stderr}"
     );
 }
+
+#[test]
+fn plugin_contract_schema_enforces_issue_564_hardening() {
+    let schema = cutver_pdk::schema::contract_schema();
+    assert_eq!(
+        schema.get("$id").and_then(Value::as_str),
+        Some(cutver_pdk::schema::CONTRACT_SCHEMA_ID)
+    );
+
+    let defs = schema["$defs"].as_object().expect("$defs object");
+    let inv = defs["PluginInvocation"].as_object().expect("PluginInvocation object");
+    assert_eq!(
+        inv["properties"]["protocol"]["const"].as_str(),
+        Some(cutver_pdk::PROTOCOL_VERSION)
+    );
+    assert_eq!(
+        inv["anyOf"].as_array().map(Vec::len),
+        Some(22),
+        "PluginInvocation.anyOf must enumerate all 22 valid (capability, operation) pairs"
+    );
+    assert_eq!(
+        inv["allOf"].as_array().map(Vec::len),
+        Some(22),
+        "PluginInvocation.allOf must map all 22 valid pairs to their request DTO"
+    );
+
+    let responses = [
+        "ManifestReadResponse",
+        "ManifestWriteResponse",
+        "ManifestReadDependenciesResponse",
+        "ManifestWriteDependencyResponse",
+        "ManifestReadLockfileResponse",
+        "PreBumpResponse",
+        "ChangelogRenderResponse",
+        "VersioningComputeResponse",
+        "ForgeUpsertReleaseResponse",
+        "ForgeSyncNotesResponse",
+        "ForgeUploadAssetResponse",
+    ];
+    for name in responses {
+        let def = defs[name].as_object().expect("response def object");
+        assert_eq!(
+            def.get("additionalProperties").and_then(Value::as_bool),
+            Some(false),
+            "{name} must set additionalProperties: false"
+        );
+        assert_eq!(
+            def["properties"]["protocol"]["const"].as_str(),
+            Some(cutver_pdk::PROTOCOL_VERSION),
+            "{name} must allow optional protocol const"
+        );
+        assert!(
+            !def_required(defs, name).contains("protocol"),
+            "{name} must keep protocol optional"
+        );
+    }
+
+    for req in [
+        "ManifestReadRequest",
+        "ManifestWriteRequest",
+        "PreBumpPayload",
+        "PostReleasePayload",
+        "ChangelogRenderRequest",
+        "VersioningComputeRequest",
+        "ForgeUpsertReleaseRequest",
+    ] {
+        assert_ne!(
+            defs[req].get("additionalProperties").and_then(Value::as_bool),
+            Some(false),
+            "request DTO {req} must remain open for additive 1.x compatibility"
+        );
+    }
+
+    for payload in [
+        "PreBumpPayload",
+        "PostBumpPayload",
+        "PostCommitPayload",
+        "PrePublishPayload",
+        "PostTagPayload",
+        "PostPushPayload",
+        "PostReleasePayload",
+        "PrePromotePayload",
+        "PostPromotePayload",
+        "PostNotesSyncPayload",
+        "RollbackPayload",
+        "PublishFailedPayload",
+    ] {
+        let props = def_properties(defs, payload);
+        assert!(props.contains_key("package"), "{payload} must expose optional package");
+        assert!(props.contains_key("channel"), "{payload} must expose optional channel");
+    }
+
+    assert_eq!(
+        defs["ForgeUploadAssetRequest"]["properties"]["sha256"]["pattern"].as_str(),
+        Some("^[0-9a-fA-F]{64}$")
+    );
+    assert!(
+        defs["ForgeUploadAssetResponse"].get("not").is_some(),
+        "ForgeUploadAssetResponse must encode uploaded/skipped mutual exclusivity"
+    );
+
+    let mut missing_docs = Vec::new();
+    for (def_name, def_val) in defs {
+        let Some(props) = def_val.get("properties").and_then(Value::as_object) else {
+            continue;
+        };
+        for (prop_name, prop_val) in props {
+            let desc = prop_val.get("description").and_then(Value::as_str).unwrap_or("");
+            if desc.trim().is_empty() {
+                missing_docs.push(format!("{def_name}.{prop_name}"));
+            }
+        }
+    }
+    assert!(
+        missing_docs.is_empty(),
+        "DTO properties missing schema descriptions: {missing_docs:?}"
+    );
+}

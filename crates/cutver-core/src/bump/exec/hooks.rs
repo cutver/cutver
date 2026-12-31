@@ -196,6 +196,8 @@ pub(crate) fn run_plugin_pre_bump(
         bump_level: bump_level_name(bump_level).to_string(),
         tag_name: tag.to_string(),
         dry_run,
+        package: None,
+        channel: None,
     };
     for plugin_name in manager.plugins_for_event("on_pre_bump") {
         let res = manager.dispatch_pre_bump(plugin_name, &payload)?;
@@ -225,6 +227,8 @@ pub(crate) fn run_plugin_post_bump(
         tag_name: tag.to_string(),
         modified_files: modified_files.to_vec(),
         dry_run,
+        package: None,
+        channel: None,
     };
     for plugin_name in manager.plugins_for_event("on_post_bump") {
         manager.dispatch_post_bump(plugin_name, &payload)?;

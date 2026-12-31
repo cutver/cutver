@@ -62,7 +62,25 @@ pub enum GateCommands {
         /// The run that produced the verdict, recorded with it and reported by `release plan`
         #[arg(long, value_name = "URL")]
         run: Option<String>,
+        /// Optional path to an Ed25519 signing seed file (requires `--features attest-verify`)
+        #[arg(long, value_name = "PATH")]
+        sign_key: Option<std::path::PathBuf>,
+        /// Workspace-relative artifact file whose SHA-256 digest is bound into the attestation (repeatable)
+        #[arg(long, value_name = "PATH")]
+        artifact: Vec<std::path::PathBuf>,
         /// Print the record this run wrote as one JSON object on stdout instead of the one line: the gate, the commit, the conclusion, the day it was recorded, the run when the gate names one, and the path of the file it landed in. A gate that names no run reports `run` as `null`, so an adapter parses one shape
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify gate attestations against `[gates.trust]` with unmerged Integrity, Compliance, and Freshness verdicts
+    Verify {
+        /// Optional gate name to verify; defaults to every gate in `[gates] require`
+        #[arg(value_name = "GATE")]
+        gate: Option<String>,
+        /// The expected commit SHA the attestation must cover
+        #[arg(long, value_name = "SHA")]
+        commit: String,
+        /// Print the unmerged verification report as one JSON object on stdout
         #[arg(long)]
         json: bool,
     },
@@ -77,7 +95,8 @@ impl GateCommands {
             Self::Add { json, .. }
             | Self::Remove { json, .. }
             | Self::List { json, .. }
-            | Self::Attest { json, .. } => *json,
+            | Self::Attest { json, .. }
+            | Self::Verify { json, .. } => *json,
         }
     }
 }

@@ -17,11 +17,18 @@ pub struct PreBumpPayload {
     pub tag_name: String,
     /// Whether this is a simulation run (`--dry-run`).
     pub dry_run: bool,
+    /// Optional workspace package name for independent per-package releases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// Optional target release channel (e.g. "stable", "alpha", "beta").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
 }
 
 /// Structured response returned by a plugin from `on_pre_bump`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct PreBumpResponse {
     /// Whether the preflight check passed. If false, release aborts.
     pub allow: bool,
@@ -47,6 +54,12 @@ pub struct PostBumpPayload {
     pub modified_files: Vec<String>,
     /// Whether this is a simulation run (`--dry-run`).
     pub dry_run: bool,
+    /// Optional workspace package name for independent per-package releases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// Optional target release channel (e.g. "stable", "alpha", "beta").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
 }
 
 /// Payload delivered to a plugin during `on_post_release` after Git commit/tag/push succeeds.
@@ -71,6 +84,12 @@ pub struct PostReleasePayload {
     /// invent one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// Optional workspace package name for independent per-package releases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// Optional target release channel (e.g. "stable", "alpha", "beta").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
 }
 
 #[cfg(test)]
@@ -86,6 +105,8 @@ mod tests {
             bump_level: "minor".to_string(),
             tag_name: "v1.1.0".to_string(),
             dry_run: false,
+            package: None,
+            channel: None,
         };
         let pre_json = serde_json::to_string(&pre_req).unwrap();
         let deserialized_pre: PreBumpPayload = serde_json::from_str(&pre_json).unwrap();
@@ -107,6 +128,8 @@ mod tests {
             tag_name: "v1.1.0".to_string(),
             modified_files: vec!["Cargo.toml".to_string()],
             dry_run: false,
+            package: None,
+            channel: None,
         };
         let post_json = serde_json::to_string(&post_bump).unwrap();
         let deserialized_post: PostBumpPayload = serde_json::from_str(&post_json).unwrap();
@@ -119,6 +142,8 @@ mod tests {
             commit_sha: "abcdef123456".to_string(),
             dry_run: false,
             notes: Some("## [v1.1.0] - 2026-11-12\n### Features\n- a thing".to_string()),
+            package: None,
+            channel: None,
         };
         let post_rel_json = serde_json::to_string(&post_rel).unwrap();
         let deserialized_rel: PostReleasePayload = serde_json::from_str(&post_rel_json).unwrap();

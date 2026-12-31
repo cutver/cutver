@@ -14,6 +14,7 @@
 //! `docs/internals/engine-api-snapshot.md`.
 
 pub mod atomic;
+pub mod attest;
 pub mod bump;
 pub mod changelog;
 pub mod config;

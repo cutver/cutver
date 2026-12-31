@@ -52,6 +52,8 @@ pub(super) fn dispatch(scope: &PublicationScope<'_>) -> Result<Dispatch, Error> 
         commit_sha: commit_sha.clone(),
         dry_run: scope.dry_run,
         notes: scope.notes.map(str::to_string),
+        package: None,
+        channel: None,
     };
     let mut dispatched = Vec::new();
     for plugin_name in scope.plugin_manager.plugins_for_event(event) {

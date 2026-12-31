@@ -356,6 +356,8 @@ fn test_dispatch_roundtrip_with_echo_driver() {
         bump_level: "minor".to_string(),
         tag_name: "v1.1.0".to_string(),
         dry_run: false,
+        package: None,
+        channel: None,
     };
     let pre_err = manager.dispatch_pre_bump(&name, &pre_bump_payload).unwrap_err();
     assert!(matches!(pre_err, PluginError::InvalidPayload { .. }));
@@ -367,6 +369,8 @@ fn test_dispatch_roundtrip_with_echo_driver() {
         tag_name: "v1.1.0".to_string(),
         modified_files: vec![],
         dry_run: false,
+        package: None,
+        channel: None,
     };
     assert!(manager.dispatch_post_bump(&name, &post_bump_payload).is_ok());
 
@@ -382,6 +386,8 @@ fn test_dispatch_roundtrip_with_echo_driver() {
 - a thing"
                 .to_string(),
         ),
+        package: None,
+        channel: None,
     };
     assert!(manager.dispatch_post_release(&name, &post_rel_payload).is_ok());
 }

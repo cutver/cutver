@@ -203,7 +203,7 @@ pub(super) fn resolve_next_version(
             root_dir: repo.to_string_lossy().into_owned(),
             current_version: current.to_string(),
             bump_level: bump_level_str.to_string(),
-            tag_prefix: config.git.tag_prefix.clone(),
+            tag_prefix: config.git.tag_prefix.as_str().to_string(),
             previous_tag: previous_tag.clone(),
             commits,
         };

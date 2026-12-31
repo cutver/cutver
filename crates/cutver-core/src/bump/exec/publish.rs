@@ -154,7 +154,7 @@ impl PublishSummary {
     /// The `Stable-only` line this run prints when the floating major tag it left alone was a
     /// deliberate skip (#326 T6): the rule and its wording stay beside the function that decides.
     pub fn floating_tag_skipped(&self, config: &Config) -> Option<String> {
-        let version: Version = self.tag.strip_prefix(&config.git.tag_prefix)?.parse().ok()?;
+        let version: Version = self.tag.strip_prefix(config.git.tag_prefix.as_str())?.parse().ok()?;
         context::floating_tag(config, &version).skipped
     }
 }

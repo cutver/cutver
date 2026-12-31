@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rayon::prelude::*;
@@ -188,20 +187,20 @@ fn template_sink_drift(
 pub fn doctor_changelog(config: &Config) -> Result<ChangelogDrift, Error> {
     let changelog_path = match &config.changelog.path {
         Some(p) => {
-            if Path::new(p).is_absolute() {
-                PathBuf::from(p)
+            if p.as_path().is_absolute() {
+                p.as_path().to_path_buf()
             } else {
-                config.root_dir.join(p)
+                config.root_dir.join(p.as_path())
             }
         }
         None => config.root_dir.join("CHANGELOG.md"),
     };
 
     let content = read(&changelog_path)?;
-    let prefix = git::TagPrefix::new(&config.git.tag_prefix);
+    let prefix = &config.git.tag_prefix;
     // The same prefix-aware listing the changelog read surface uses: a heading carries the
     // configured `[git] tag_prefix`, so `## release-1.2.0` names `1.2.0` under `release-`.
-    let changelog_versions = changelog::list_versions_with_prefix(&content, &prefix);
+    let changelog_versions = changelog::list_versions_with_prefix(&content, prefix);
     let git_tags = git::list_tags(&config.root_dir, Some(&config.git.tag_prefix))?;
 
     let changelog_set: HashSet<&str> = changelog_versions.iter().map(String::as_str).collect();
@@ -212,10 +211,10 @@ pub fn doctor_changelog(config: &Config) -> Result<ChangelogDrift, Error> {
         let Ok(tag_name) = git::TagName::parse(tag) else {
             continue;
         };
-        if tag_name.is_floating_major(&prefix) {
+        if tag_name.is_floating_major(prefix) {
             continue;
         }
-        let normalized = tag_name.normalize_version(&prefix);
+        let normalized = tag_name.normalize_version(prefix);
         if !changelog_set.contains(normalized) {
             missing_in_changelog.push(tag.clone());
         }

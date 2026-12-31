@@ -29,7 +29,7 @@ pub(super) fn publish_context(
             &config.git.tag_prefix,
             config.workspace.tag_template.as_deref(),
         ),
-        None => config.git.tag_prefix.clone(),
+        None => config.git.tag_prefix.as_str().to_string(),
     };
     let prev_tag = git::latest_tag(repo, Some(&tag_prefix))?;
     // The closing phase runs after the bump, so the previous version is only readable from the tag.

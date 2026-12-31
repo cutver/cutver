@@ -71,6 +71,7 @@ pub struct PluginCommitEntry {
 /// Response returned by a changelog plugin containing rendered notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ChangelogRenderResponse {
     /// Rendered Markdown content of the changelog section body.
     pub body: String,

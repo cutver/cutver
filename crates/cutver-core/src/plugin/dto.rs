@@ -40,11 +40,12 @@ pub fn decode_answer<Res: DeserializeOwned>(
     capability: &str,
     answer: &[u8],
 ) -> Result<Res, PluginError> {
-    let decoded: serde_json::Value = serde_json::from_slice(answer).map_err(|source| PluginError::InvalidPayload {
-        name: name.clone(),
-        capability: capability.to_string(),
-        source,
-    })?;
+    let mut decoded: serde_json::Value =
+        serde_json::from_slice(answer).map_err(|source| PluginError::InvalidPayload {
+            name: name.clone(),
+            capability: capability.to_string(),
+            source,
+        })?;
 
     if let Some(declared) = decoded.get("protocol") {
         // A declaration this host cannot read is still a declaration. Reading a non-string as
@@ -58,6 +59,9 @@ pub fn decode_answer<Res: DeserializeOwned>(
                 host: PROTOCOL_VERSION,
                 plugin: declared,
             });
+        }
+        if let Some(map) = decoded.as_object_mut() {
+            map.remove("protocol");
         }
     }
 
@@ -95,5 +99,22 @@ mod tests {
         let capability_at = serialized.find("\"capability\":\"changelog.v1\"").unwrap();
         let operation_at = serialized.find("\"operation\":\"render\"").unwrap();
         assert!(capability_at < operation_at, "unexpected envelope order: {serialized}");
+    }
+
+    #[test]
+    fn test_decode_answer_strips_protocol_and_rejects_unknown_fields() {
+        let name = PluginName::new("strict-plugin").unwrap();
+
+        let ok_bytes = br#"{"protocol":"1","version":"1.2.3"}"#;
+        let parsed: ManifestReadResponse = decode_answer(&name, "manifest.v1", ok_bytes).unwrap();
+        assert_eq!(parsed.version, "1.2.3");
+
+        let mismatch_bytes = br#"{"protocol":"2","version":"1.2.3"}"#;
+        let err = decode_answer::<ManifestReadResponse>(&name, "manifest.v1", mismatch_bytes).unwrap_err();
+        assert!(matches!(err, PluginError::ProtocolMismatch { .. }), "got {err:?}");
+
+        let typo_bytes = br#"{"protocol":"1","version":"1.2.3","typo":true}"#;
+        let err = decode_answer::<ManifestReadResponse>(&name, "manifest.v1", typo_bytes).unwrap_err();
+        assert!(matches!(err, PluginError::InvalidPayload { .. }), "got {err:?}");
     }
 }

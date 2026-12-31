@@ -240,71 +240,7 @@ pub fn print_publish_summary(summary: &PublishSummary, resume: Option<&[String]>
     println!("{}", render_publish_plan(summary, &theme, resume, floating_skipped));
 }
 
-/// The machine-readable result of a closing phase (#404 S1).
-///
-/// Field order is part of the contract, so the shape is a struct rather than a map; `src/cli/json.rs`
-/// owns the `schemaVersion` this object opens with. Payload keys are snake_case, like `ReleasePlan`
-/// and the release result.
-///
-/// A `--dry-run` changes the values and never the keys (S5): every field that reports an action says
-/// the run did not do it, which is how `src/cli/ci/fields.rs` already words the same facts for the CI
-/// channel. The push list, the floating-tag move and the command exit codes are the three that read
-/// `dry_run`, because a rehearsal fills them from the plan it printed.
-#[derive(serde::Serialize)]
-struct PublishJson<'a> {
-    tag: &'a str,
-    commit: &'a str,
-    dry_run: bool,
-    tag_skipped: bool,
-    pushed_refs: &'a [String],
-    floating_tag: Option<&'a str>,
-    floating_tag_moved: bool,
-    publish_commands: Vec<CommandJson<'a>>,
-    post_release: PostReleaseJson<'a>,
-}
-
-/// One `[publish] commands` result: its 1-based position, the command as it was rendered, and the
-/// code its child exited with. `exit_code` is `null` for a dry run, which ran none, and for an entry a
-/// resume left alone because the gate channel attests it (#326 S4).
-#[derive(serde::Serialize)]
-struct CommandJson<'a> {
-    position: usize,
-    command: &'a str,
-    exit_code: Option<i32>,
-}
-
-/// The `on_post_release` outcome: the plugins the phase dispatched, and the ones a resume left alone
-/// because a plugin is arbitrary code that may already have run in the attempt it continues.
-#[derive(serde::Serialize)]
-struct PostReleaseJson<'a> {
-    dispatched: &'a [String],
-    left_alone: &'a [String],
-}
-
-/// Renders the closing phase as the compact object `--json` prints: one line, `schemaVersion` first.
+/// Renders the closing phase as the compact object `--json` prints via `cutver_core::contract`.
 fn render_publish_json(summary: &PublishSummary) -> Result<String, serde_json::Error> {
-    let published = !summary.dry_run;
-    let fields = PublishJson {
-        tag: &summary.tag,
-        commit: &summary.commit,
-        dry_run: summary.dry_run,
-        tag_skipped: summary.tag_skipped,
-        pushed_refs: if published { summary.push_refs.as_slice() } else { &[] },
-        floating_tag: summary.floating_tag.as_deref(),
-        floating_tag_moved: published && summary.floating_tag.is_some(),
-        publish_commands: summary
-            .publish_command_results
-            .iter()
-            .map(|result| CommandJson {
-                position: result.position,
-                command: &result.command,
-                exit_code: if published { result.exit_code } else { None },
-            })
-            .collect(),
-        post_release: PostReleaseJson {
-            dispatched: &summary.post_release_dispatched,
-            left_alone: &summary.post_release_left_alone,
-        },
-    };
-    serde_json::to_string(&crate::contract::Versioned::new(&fields))
+    crate::contract::render_publish_json(summary)
 }

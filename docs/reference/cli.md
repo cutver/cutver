@@ -167,28 +167,28 @@ cutver release publish --tag v1.3.0 --commit "$(git rev-parse HEAD)" --resume
 
 ### `cutver gate`
 
-Edits `[gates] require` in `cutver.toml` and nothing else: `add` declares a gate and creates the table when the file has none, `remove` drops one and keeps the key when the last gate goes (`require = []` is the honest record), `list` reports the declaration, and `attest` records the verdict the other three answer about, so `release publish --require-gate` can read it. Every comment, key order, blank line and byte the key does not own survives, and a gate already declared (`add`) or not declared (`remove`) is refused with a message naming the gate and the file, never silently skipped.
+Edits `[gates] require` in `cutver.toml` (`add`/`remove`/`list`), records verdicts (`attest`), and verifies signed verdicts against `[gates.trust]` (`verify`, ADR-0021). Comments and key order survive edits; duplicate `add` or missing `remove` fails closed.
 
 ```text
 cutver gate add <NAME> [--dry-run] [--json]
 cutver gate remove <NAME> [--dry-run] [--json]
 cutver gate list [--commit <SHA>] [--json]
-cutver gate attest <GATE> --commit <SHA> --conclusion success|failure [--run <URL>] [--json]
+cutver gate attest <GATE> --commit <SHA> --conclusion success|failure [--run <URL>] [--sign-key <PATH>] [--artifact <PATH>]... [--json]
+cutver gate verify [GATE] --commit <SHA> [--json]
 ```
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
-| `[NAME]` | | The gate to declare or drop: letters, digits, `-`, `_` and an inner `.`, which is also its file name inside `[gates] dir`. |
-| | `--dry-run` | Prints the exact `[gates]` table this run would write and writes nothing. |
-| | `--commit <SHA>` | `list` only: reports whether each declared gate has an attestation for this commit. Without it the declaration is reported and no attestation is read; a `[gates] dir` the file does not declare is named rather than answered from the default, and a gate with no attestation is a finding, never a refusal. |
-| `[GATE]` | | `attest` only: the gate this attestation covers. It becomes the file name inside `[gates] dir`, so only letters, digits, `-`, `_` and an inner `.` are accepted. The verdict is recorded, never verified: `cutver` signs nothing and talks to no network, so an attestation is only as trustworthy as the machine that wrote it. |
-| | `--conclusion <VERDICT>` | `attest` only: `success` or `failure`, and nothing else. A recorded `failure` refuses a release that requires the gate, in the same voice as a missing attestation. |
-| | `--run <URL>` | `attest` only: the run that produced the verdict, stored with it and reported by `release plan --json`. |
-| | `--json` | Prints the outcome as one compact object instead of the report: `action`, `gate`, `path`, `require`, `dry_run` and `written` for `add`/`remove`; `commit`, `dir` and `gates` (`name`, `attested`) for `list`; the record it wrote for `attest`. The next-steps block is the human channel's only. |
+| `[NAME]` / `[GATE]` | | Gate name (letters, digits, `-`, `_`, inner `.`). Becomes the file name inside `[gates] dir`. |
+| | `--dry-run` | Prints the exact `[gates]` edit without writing. |
+| | `--commit <SHA>` | `list`/`attest`/`verify`: commit SHA to look up, record, or verify. |
+| | `--conclusion <VERDICT>` | `attest` only: `success` or `failure`. A recorded `failure` blocks publish. |
+| | `--run <URL>` | `attest` only: CI run URL stored with the record and surfaced by `release plan --json`. |
+| | `--sign-key <PATH>` | `attest` only: path to an Ed25519 seed file to emit a DSSE + in-toto v1 signature (`--features attest-verify`). |
+| | `--artifact <PATH>` | `attest` only: repeatable workspace-relative file whose SHA-256 digest is bound into the attestation (`--features attest-verify`). |
+| | `--json` | Prints one compact JSON object instead of human prose. |
 
-`add` and `remove` also print a channel-neutral next-steps block: `attest` first, then `publish --require-gate`, what `cutver` will not do, and the two traps this repository measured — `actions/upload-artifact` skips hidden paths, so a `[gates] dir` under `.cutver/` needs `include-hidden-files: true`, and a workflow that pins its job list fails its own contract test until the pin names the new job. The core writes no vendor file: the template to copy is `examples/github-actions-gates.yml` (ADR-0006 rule 2).
-
----
+`add` and `remove` print channel-neutral next steps (`attest` then `publish --require-gate`, plus `include-hidden-files: true` for `.cutver/`). The core writes no vendor workflow; copy `examples/github-actions-gates.yml` (ADR-0006 rule 2).
 
 ## Related Documentation
 

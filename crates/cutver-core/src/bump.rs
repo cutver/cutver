@@ -11,6 +11,8 @@ pub use exec::{
     DoctorDiagnosis, doctor, doctor_changelog, doctor_full, run, run_deferred_publish, run_for_package, run_promote,
     run_promote_for_package, run_publish, run_with_first_release,
 };
+pub use exec::{DoctorFixOutcome, ManifestFix, doctor_fix};
+pub use exec::{ManifestSetEntry, ManifestSetOutcome, parse_target_version, set_manifest_versions};
 pub use exec::{NotesDrift, UnreferencedBreaking, doctor_notes};
 pub use exec::{NotesSyncRequest, NotesSyncSummary, run_notes_sync};
 pub use exec::{PublishRequest, PublishSummary};

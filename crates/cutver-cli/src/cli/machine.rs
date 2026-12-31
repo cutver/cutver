@@ -38,10 +38,15 @@ pub fn wants_machine(command: &Commands) -> bool {
             }
             ReleaseCommands::Plan { json, .. }
             | ReleaseCommands::Publish { json, .. }
-            | ReleaseCommands::NotesSync { json, .. } => *json,
+            | ReleaseCommands::NotesSync { json, .. }
+            | ReleaseCommands::Status { json }
+            | ReleaseCommands::Commits { json, .. }
+            | ReleaseCommands::Rollback { json, .. } => *json,
         },
         Commands::Config { command } => match command {
-            ConfigCommands::Init { json, .. } => *json,
+            ConfigCommands::Init { json, .. } | ConfigCommands::Show { json } | ConfigCommands::Validate { json } => {
+                *json
+            }
         },
         // `gate` asks for the envelope per action: `add`, `remove`, `list` and `attest` each carry `--json`,
         // which the argument type answers for, the way `plugin`'s subcommands do.
@@ -65,7 +70,8 @@ pub fn wants_machine(command: &Commands) -> bool {
             | PluginCommands::Update(_)
             | PluginCommands::Remove { .. } => false,
         },
-        Commands::Repo { .. } | Commands::External(_) => false,
+        Commands::Repo { command } => matches!(command, crate::cli::args::RepoCommands::Info { json: true }),
+        Commands::External(_) => false,
     }
 }
 
@@ -81,7 +87,10 @@ pub fn wants_json_stdout(command: &Commands) -> bool {
             ReleaseCommands::Bump { json, .. } | ReleaseCommands::Promote { json, .. } => *json,
             ReleaseCommands::Plan { json, .. }
             | ReleaseCommands::Publish { json, .. }
-            | ReleaseCommands::NotesSync { json, .. } => *json,
+            | ReleaseCommands::NotesSync { json, .. }
+            | ReleaseCommands::Status { json }
+            | ReleaseCommands::Commits { json, .. }
+            | ReleaseCommands::Rollback { json, .. } => *json,
         },
         other => wants_machine(other),
     }

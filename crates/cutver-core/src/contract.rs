@@ -15,9 +15,9 @@ pub mod failure;
 pub mod release;
 
 pub use doctor::{
-    BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorReport, EnvGrantJson,
-    GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginJson, VersionDriftJson, WorkspaceDriftJson,
-    render_report_json,
+    BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,
+    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginJson, VersionDriftJson,
+    WorkspaceDriftJson, render_report_json,
 };
 pub use events::{
     CancellationToken, EngineEvent, EventEnvelope, EventSink, EventTier, NoopEventSink, RunId, RunPhase, VecEventSink,

@@ -2,6 +2,7 @@ pub(crate) mod cascade;
 mod changelog;
 mod command;
 mod doctor;
+mod doctor_fix;
 mod guard;
 mod hooks;
 mod manifest;
@@ -29,6 +30,7 @@ pub(crate) use manifest::{compute, current_source, read_effective_manifest};
 #[allow(unused_imports)]
 pub(crate) use command::{is_known_lockfile, run_publish_command};
 pub use doctor::{DoctorDiagnosis, doctor, doctor_changelog, doctor_full};
+pub use doctor_fix::{DoctorFixOutcome, ManifestFix, doctor_fix};
 pub use manifest_set::{ManifestSetEntry, ManifestSetOutcome, parse_target_version, set_manifest_versions};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
 pub use notes_sync::{NotesSyncRequest, NotesSyncSummary, run_notes_sync};

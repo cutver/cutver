@@ -20,4 +20,10 @@ pub enum RepoCommands {
         #[arg(long, value_name = "BROWSER")]
         browser: Option<String>,
     },
+    /// Report repository metadata (root, branch, HEAD, remote URL, cleanliness, latest tag)
+    Info {
+        /// Print repository metadata as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }

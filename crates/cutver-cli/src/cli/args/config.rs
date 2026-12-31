@@ -33,4 +33,16 @@ pub enum ConfigCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Show the resolved configuration summary
+    Show {
+        /// Print the resolved configuration as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Validate `cutver.toml` syntax, unknown keys, and manifest declarations
+    Validate {
+        /// Print validation results as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
 }

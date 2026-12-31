@@ -331,6 +331,7 @@ fn doctor_defaults() {
         check_changelog,
         check_notes,
         json,
+        ..
     } = cli.command
     else {
         panic!("expected doctor");
@@ -347,6 +348,7 @@ fn doctor_with_json_keeps_the_exit_code_meanings_out_of_the_flag() {
         check_changelog,
         check_notes,
         json,
+        ..
     } = cli.command
     else {
         panic!("expected doctor");
@@ -363,6 +365,7 @@ fn doctor_with_check_changelog() {
         check_changelog,
         check_notes,
         json,
+        ..
     } = cli.command
     else {
         panic!("expected doctor");
@@ -379,6 +382,7 @@ fn doctor_with_check_notes() {
         check_changelog,
         check_notes,
         json,
+        ..
     } = cli.command
     else {
         panic!("expected doctor");
@@ -571,7 +575,10 @@ fn init_defaults() {
         path,
         no_template,
         ..
-    } = into_config(cli);
+    } = into_config(cli)
+    else {
+        panic!("expected init")
+    };
     assert!(!update);
     assert!(!force);
     assert!(!no_template);
@@ -597,7 +604,10 @@ fn init_with_long_flags() {
         path,
         no_template,
         ..
-    } = into_config(cli);
+    } = into_config(cli)
+    else {
+        panic!("expected init")
+    };
     assert!(update);
     assert!(force);
     assert!(no_template);
@@ -656,7 +666,10 @@ fn init_with_short_flags() {
         path,
         no_template,
         ..
-    } = into_config(cli);
+    } = into_config(cli)
+    else {
+        panic!("expected init")
+    };
     assert!(update);
     assert!(force);
     assert!(!no_template);

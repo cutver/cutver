@@ -53,6 +53,12 @@ pub enum Commands {
         /// Also validate that every tag in scope has a release-notes file, and that each names its breaking commits
         #[arg(long)]
         check_notes: bool,
+        /// Atomically repair unambiguous lockstep manifest version drift under RAII rollback (ADR-0018)
+        #[arg(long)]
+        fix: bool,
+        /// Preview planned `--fix` edits without writing to disk
+        #[arg(long)]
+        dry_run: bool,
         /// Print the diagnosis as one JSON object on stdout instead of the dashboard, so a machine reads drift, and the checks that were skipped, as data. The exit code still reports the outcome: 0 clean, 2 drift, 1 a check could not run
         #[arg(long)]
         json: bool,

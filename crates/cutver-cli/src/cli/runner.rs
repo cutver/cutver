@@ -1,8 +1,10 @@
 pub mod bump;
 pub mod changelog;
 pub mod changelog_context;
+pub mod config_ops;
 pub mod dispatch;
 pub mod doctor;
+pub mod doctor_fix;
 pub mod external;
 pub mod gate;
 pub mod init;
@@ -13,6 +15,8 @@ pub mod open;
 pub mod plan;
 pub mod plugin;
 pub mod publish;
+pub mod release_ops;
+pub mod repo_info;
 pub mod workspace;
 
 #[cfg(test)]

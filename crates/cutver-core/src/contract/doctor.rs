@@ -24,6 +24,16 @@ pub struct DoctorReport {
     pub plugin_load_error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace_drift: Option<WorkspaceDriftJson>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fixes: Option<DoctorFixJson>,
+}
+
+/// Transactional `doctor --fix` outcome emitted only when `--fix` is requested (ADR-0018).
+#[derive(Debug, Serialize)]
+pub struct DoctorFixJson {
+    pub dry_run: bool,
+    pub fixed: Vec<VersionDriftJson>,
+    pub unfixed_count: usize,
 }
 
 impl DoctorReport {
@@ -69,6 +79,7 @@ impl DoctorReport {
             needs: Vec::new(),
             plugin_load_error: None,
             workspace_drift: None,
+            fixes: None,
         }
     }
 }

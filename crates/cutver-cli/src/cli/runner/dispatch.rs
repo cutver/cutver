@@ -223,6 +223,20 @@ pub fn run(args: Cli) -> i32 {
                     json,
                 )
             }
+            ReleaseCommands::Status { json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::release_ops::run_release_status(&c, json),
+                Err(code) => code,
+            },
+            ReleaseCommands::Commits { from, to, json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::release_ops::run_release_commits(&c, from, to, json),
+                Err(code) => code,
+            },
+            ReleaseCommands::Rollback { tag, dry_run, json } => {
+                match load_config(&warnings, root, args.global.config) {
+                    Ok(c) => super::release_ops::run_release_rollback(&c, tag, dry_run, json),
+                    Err(code) => code,
+                }
+            }
         },
         Commands::Config { command } => match command {
             ConfigCommands::Init {
@@ -238,6 +252,14 @@ pub fn run(args: Cli) -> i32 {
                 let target = path.or_else(|| root.map(std::path::Path::to_path_buf));
                 super::init::run_init(&warnings, target, update, force, no_template, dry_run, json)
             }
+            ConfigCommands::Show { json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::config_ops::run_config_show(&c, json),
+                Err(code) => code,
+            },
+            ConfigCommands::Validate { json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::config_ops::run_config_validate(&c, json),
+                Err(code) => code,
+            },
         },
         Commands::Repo { command } => match command {
             RepoCommands::Open {
@@ -252,17 +274,30 @@ pub fn run(args: Cli) -> i32 {
                 print_url,
                 browser.as_deref(),
             ),
+            RepoCommands::Info { json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::repo_info::run_repo_info(&c, json),
+                Err(code) => code,
+            },
         },
         Commands::Changelog { command } => run_changelog(&warnings, root, args.global.config.as_deref(), command),
         Commands::Doctor {
             check_changelog,
             check_notes,
+            fix,
+            dry_run,
             json,
         } => {
+            if dry_run && !fix {
+                print_error(FailureCode::Doctor, "`--dry-run` on `doctor` requires `--fix`");
+                return 1;
+            }
             let config = match load_config(&warnings, root, args.global.config) {
                 Ok(c) => c,
                 Err(code) => return code,
             };
+            if fix {
+                return super::doctor_fix::run_doctor_fix(&config, dry_run, json);
+            }
             run_doctor(&config, check_changelog, check_notes, json)
         }
         Commands::Gate { command } => run_gate(&warnings, root, args.global.config, command),

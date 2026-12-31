@@ -382,6 +382,8 @@ pub(crate) fn run_post_notes_sync(
         plugin: plugin.to_string(),
         changed,
         dry_run,
+        package: None,
+        channel: None,
     };
     for name in manager.plugins_for_event("on_post_notes_sync") {
         manager.dispatch_post_notes_sync(name, &payload)?;

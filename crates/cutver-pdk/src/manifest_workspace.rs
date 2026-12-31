@@ -65,6 +65,7 @@ pub struct ManifestReadDependenciesRequest {
 /// Response payload returned by a plugin after reading a manifest's dependencies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ManifestReadDependenciesResponse {
     /// Declared package identifier of the manifest, if the manifest defines one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,6 +96,7 @@ pub struct ManifestWriteDependencyRequest {
 /// Response payload returned by a plugin after rewriting a dependency requirement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ManifestWriteDependencyResponse {
     /// Updated manifest content with surgical edits preserved.
     pub content: String,
@@ -113,6 +115,7 @@ pub struct ManifestReadLockfileRequest {
 /// Response payload returned by a plugin after reading a lockfile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ManifestReadLockfileResponse {
     /// Entries recorded in the lockfile.
     #[serde(default)]

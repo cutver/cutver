@@ -318,6 +318,8 @@ fn pre_bump(call: PluginCall) -> PluginInvocation {
         bump_level: "minor".to_string(),
         tag_name: "v1.3.0".to_string(),
         dry_run: false,
+        package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("the pre-bump payload serializes")
 }
@@ -330,6 +332,8 @@ fn post_bump(call: PluginCall) -> PluginInvocation {
         tag_name: "v1.3.0".to_string(),
         modified_files: vec!["Cargo.toml".to_string(), "CHANGELOG.md".to_string()],
         dry_run: false,
+        package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("the post-bump payload serializes")
 }
@@ -343,6 +347,8 @@ fn post_release(call: PluginCall) -> PluginInvocation {
         commit_sha: "4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4".to_string(),
         dry_run: false,
         notes: None,
+        package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("the post-release payload serializes")
 }
@@ -478,6 +484,8 @@ fn post_notes_sync(call: PluginCall) -> PluginInvocation {
         plugin: "github-publish".to_string(),
         changed: true,
         dry_run: false,
+        package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("post_notes_sync serializes")
 }
@@ -491,6 +499,7 @@ fn rollback(call: PluginCall) -> PluginInvocation {
         error: "post_bump failed".to_string(),
         dry_run: false,
         package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("rollback serializes")
 }
@@ -507,6 +516,7 @@ fn publish_failed(call: PluginCall) -> PluginInvocation {
             "cutver release publish --tag v1.3.0 --commit 4f2c1ab8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4 --resume".to_string(),
         dry_run: false,
         package: None,
+        channel: None,
     };
     PluginInvocation::new(call, &request).expect("publish_failed serializes")
 }

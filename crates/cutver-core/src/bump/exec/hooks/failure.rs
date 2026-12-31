@@ -51,6 +51,7 @@ pub(crate) fn run_on_rollback_best_effort(
         error: causal_error.to_string(),
         dry_run: false,
         package: package.map(str::to_string),
+        channel: None,
     };
     for name in manager.plugins_for_event("on_rollback") {
         if let Err(err) = manager.dispatch_rollback(name, &payload) {
@@ -106,6 +107,7 @@ pub(crate) fn run_on_publish_failed_best_effort(
         resume_command,
         dry_run: false,
         package: package.map(str::to_string),
+        channel: Some(channel.to_string()),
     };
     for name in manager.plugins_for_event("on_publish_failed") {
         if let Err(err) = manager.dispatch_publish_failed(name, &payload) {

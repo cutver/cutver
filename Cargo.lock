@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "cutver-pdk"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "quote",
  "schemars",

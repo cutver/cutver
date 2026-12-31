@@ -35,6 +35,9 @@ const REMOTE: &str = "origin";
 /// The gate name that attests `[publish] commands` entry `index`, which is 1-based (D4).
 const COMMAND_GATE_PREFIX: &str = "publish-";
 
+/// The gate name prefix that attests a `publish.v1` plugin target (ADR-0016).
+const PUBLISHER_GATE_PREFIX: &str = "publish-plugin-";
+
 /// The gate name that attests a successful `on_post_release` dispatch (S3).
 const POST_RELEASE_GATE: &str = "post-release";
 
@@ -213,6 +216,36 @@ pub(super) fn record_post_release(config: &Config, commit: &str, package: Option
     record(config, &post_release_gate(config, commit, package)?, commit, package)
 }
 
+/// Whether the attestation store records `plugin_name` as already published for `(package, commit)`.
+pub(super) fn is_plugin_publisher_attested(
+    config: &Config,
+    commit: &str,
+    plugin_name: &str,
+    package: Option<&str>,
+) -> Result<bool, Error> {
+    Ok(is_attested(
+        config,
+        &publisher_gate(config, commit, plugin_name, package)?,
+        commit,
+        package,
+    ))
+}
+
+/// Records that `publish.v1` plugin `plugin_name` completed for `(package, commit)`.
+pub(super) fn record_plugin_publisher(
+    config: &Config,
+    commit: &str,
+    plugin_name: &str,
+    package: Option<&str>,
+) -> Result<(), Error> {
+    record(
+        config,
+        &publisher_gate(config, commit, plugin_name, package)?,
+        commit,
+        package,
+    )
+}
+
 /// The one writer path: `gates::record_for_package`, matching `cutver gate attest`.
 fn record(config: &Config, gate: &GateName, commit: &str, package: Option<&str>) -> Result<(), Error> {
     gates::record_for_package(config, gate, commit, gates::Conclusion::Success, None, package)
@@ -267,6 +300,15 @@ fn post_release_gate(config: &Config, commit: &str, package: Option<&str>) -> Re
     let raw = match package {
         Some(pkg) => format!("{}-{POST_RELEASE_GATE}", gate_slug(pkg)),
         None => POST_RELEASE_GATE.to_string(),
+    };
+    parse_scoped_gate(config, commit, raw)
+}
+
+fn publisher_gate(config: &Config, commit: &str, plugin_name: &str, package: Option<&str>) -> Result<GateName, Error> {
+    let slug = gate_slug(plugin_name);
+    let raw = match package {
+        Some(pkg) => format!("{}-{PUBLISHER_GATE_PREFIX}{slug}", gate_slug(pkg)),
+        None => format!("{PUBLISHER_GATE_PREFIX}{slug}"),
     };
     parse_scoped_gate(config, commit, raw)
 }

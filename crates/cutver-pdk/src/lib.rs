@@ -10,18 +10,21 @@
 //! thin and `wasm32-wasip1`-friendly.
 
 mod changelog;
+mod check;
 mod forge;
 mod invocation;
 mod lifecycle;
 mod lifecycle_ext;
 mod manifest;
 mod manifest_workspace;
+mod publish;
 #[cfg(feature = "schema")]
 pub mod schema;
 mod types;
 mod versioning;
 
 pub use changelog::{ChangelogRenderRequest, ChangelogRenderResponse, PluginCommitEntry, PluginContributor};
+pub use check::{CheckFinding, CheckGateVerdict, CheckInspectRequest, CheckInspectResponse, CheckPhase, CheckStatus};
 pub use forge::{
     ForgeAssetConflictMode, ForgeSyncNotesRequest, ForgeSyncNotesResponse, ForgeUploadAssetRequest,
     ForgeUploadAssetResponse, ForgeUpsertReleaseRequest, ForgeUpsertReleaseResponse,
@@ -38,5 +41,6 @@ pub use manifest_workspace::{
     ManifestReadDependenciesResponse, ManifestReadLockfileRequest, ManifestReadLockfileResponse,
     ManifestWriteDependencyRequest, ManifestWriteDependencyResponse,
 };
+pub use publish::{PublishPluginRequest, PublishPluginResponse, PublishStatus};
 pub use types::{Capability, ParseCapabilityError, ParsePluginOperationError, PluginOperation};
 pub use versioning::{VersioningComputeRequest, VersioningComputeResponse};

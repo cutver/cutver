@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::{Versioned, relativize_path};
 use crate::bump::{ChangelogDrift, Drift, NotesDrift};
 use crate::config::Need;
+use crate::plugin::dto::{CheckFinding, CheckGateVerdict, CheckStatus};
 use crate::plugin::types::{FilesystemGrant, RuntimeKind};
 use crate::workspace::{ConstraintMismatch, DependencyCycle, LockfileMismatch, WorkspaceDiagnostics};
 
@@ -26,6 +27,20 @@ pub struct DoctorReport {
     pub workspace_drift: Option<WorkspaceDriftJson>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fixes: Option<DoctorFixJson>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_checks: Option<Vec<PluginCheckJson>>,
+}
+
+/// Additive `check.v1` plugin diagnostic emitted on `doctor --json` only when configured (ADR-0015).
+#[derive(Debug, Clone, Serialize)]
+pub struct PluginCheckJson {
+    pub plugin: String,
+    pub check_id: String,
+    pub status: CheckStatus,
+    pub advisory: bool,
+    pub findings: Vec<CheckFinding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gate_verdict: Option<CheckGateVerdict>,
 }
 
 /// Transactional `doctor --fix` outcome emitted only when `--fix` is requested (ADR-0018).
@@ -80,6 +95,7 @@ impl DoctorReport {
             plugin_load_error: None,
             workspace_drift: None,
             fixes: None,
+            plugin_checks: None,
         }
     }
 }

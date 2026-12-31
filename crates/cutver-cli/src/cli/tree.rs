@@ -357,10 +357,7 @@ pub(super) fn append_blockers(out: &mut String, blockers: &[String], theme: &The
     }
     out.push_str(&format!(
         "\n\n{}",
-        theme.warning(format!(
-            "A real bump would abort on {} blocker(s):",
-            blockers.len()
-        ))
+        theme.warning(format!("A real bump would abort on {} blocker(s):", blockers.len()))
     ));
     for blocker in blockers {
         out.push_str(&format!("\n  {} {blocker}", theme.error("•")));

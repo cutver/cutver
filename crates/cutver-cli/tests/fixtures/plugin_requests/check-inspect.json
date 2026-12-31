@@ -1,0 +1,1 @@
+{"protocol":"1","capability":"check.v1","operation":"inspect","payload":{"channel":"stable","dry_run":true,"files":["Cargo.toml"],"phase":"doctor","root_dir":"/workspace","tag_name":"v1.2.3","version":"1.2.3"}}

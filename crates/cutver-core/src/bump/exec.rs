@@ -29,7 +29,7 @@ pub(crate) use manifest::{compute, current_source, read_effective_manifest};
 
 #[allow(unused_imports)]
 pub(crate) use command::{is_known_lockfile, run_publish_command};
-pub use doctor::{DoctorDiagnosis, doctor, doctor_changelog, doctor_full};
+pub use doctor::{DoctorDiagnosis, PluginCheckOutcome, doctor, doctor_changelog, doctor_full};
 pub use doctor_fix::{DoctorFixOutcome, ManifestFix, doctor_fix};
 pub use manifest_set::{ManifestSetEntry, ManifestSetOutcome, parse_target_version, set_manifest_versions};
 pub use notes::{NotesDrift, UnreferencedBreaking, doctor_notes};
@@ -37,6 +37,6 @@ pub use notes_sync::{NotesSyncRequest, NotesSyncSummary, run_notes_sync};
 pub use pipeline::{
     run, run_deferred_publish, run_for_package, run_promote, run_promote_for_package, run_with_first_release,
 };
-pub use publish::{PublishRequest, PublishSummary, run_publish};
+pub use publish::{PublishPluginReceipt, PublishRequest, PublishSummary, run_publish};
 #[allow(unused_imports)]
 pub use transaction::MutationTransaction;

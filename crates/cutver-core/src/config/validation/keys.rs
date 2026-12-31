@@ -112,6 +112,8 @@ pub(super) const PLUGIN_KEYS: &[&str] = &[
     "operations",
     "lockfiles",
     "events",
+    "phases",
+    "advisory",
     "manifest_match",
     "permissions",
     "timeout_seconds",

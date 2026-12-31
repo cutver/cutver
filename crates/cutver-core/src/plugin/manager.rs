@@ -4,11 +4,13 @@
 //! `manager.rs` re-exports the public interface from focused sibling submodules
 //! under `manager/` with zero legacy `mod.rs`.
 
+mod check;
 mod core;
 mod factory;
 mod forge;
 mod glob;
 mod lifecycle;
+mod publish;
 #[cfg(test)]
 mod tests;
 

@@ -127,6 +127,15 @@ fn plugin_contract_schema_covers_all_capabilities_and_optionality() {
         "ForgeSyncNotesResponse",
         "ForgeUploadAssetRequest",
         "ForgeUploadAssetResponse",
+        "CheckStatus",
+        "CheckPhase",
+        "CheckFinding",
+        "CheckGateVerdict",
+        "CheckInspectRequest",
+        "CheckInspectResponse",
+        "PublishStatus",
+        "PublishPluginRequest",
+        "PublishPluginResponse",
     ] {
         assert!(defs.contains_key(expected), "schema missing `$defs.{expected}`");
     }
@@ -160,6 +169,10 @@ fn plugin_contract_schema_covers_all_capabilities_and_optionality() {
         "upsert_release",
         "sync_notes",
         "upload_asset",
+        "inspect",
+        "verify",
+        "dry_run",
+        "publish",
     ]
     .into_iter()
     .collect();
@@ -273,13 +286,13 @@ fn plugin_contract_schema_enforces_issue_564_hardening() {
     );
     assert_eq!(
         inv["anyOf"].as_array().map(Vec::len),
-        Some(22),
-        "PluginInvocation.anyOf must enumerate all 22 valid (capability, operation) pairs"
+        Some(26),
+        "PluginInvocation.anyOf must enumerate all 26 valid (capability, operation) pairs"
     );
     assert_eq!(
         inv["allOf"].as_array().map(Vec::len),
-        Some(22),
-        "PluginInvocation.allOf must map all 22 valid pairs to their request DTO"
+        Some(26),
+        "PluginInvocation.allOf must map all 26 valid pairs to their request DTO"
     );
 
     let responses = [
@@ -294,6 +307,8 @@ fn plugin_contract_schema_enforces_issue_564_hardening() {
         "ForgeUpsertReleaseResponse",
         "ForgeSyncNotesResponse",
         "ForgeUploadAssetResponse",
+        "CheckInspectResponse",
+        "PublishPluginResponse",
     ];
     for name in responses {
         let def = defs[name].as_object().expect("response def object");

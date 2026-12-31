@@ -155,9 +155,18 @@ fn plan_without_package_human_renders_full_workspace_tree() {
     let plan = run_cutver(root, &["release", "plan"]);
     assert_eq!(plan.status.code(), Some(0), "stderr: {}", stderr(&plan));
     let out = stdout(&plan);
-    assert!(out.contains("Workspace Release Plan: 2 package(s) (2 releasable)"), "{out}");
-    assert!(out.contains("core 0.1.0 -> 0.2.0 (core-v0.2.0) [crates/core/Cargo.toml]"), "{out}");
-    assert!(out.contains("app 1.0.0 -> 1.0.1 (app-v1.0.1) [crates/app/Cargo.toml]"), "{out}");
+    assert!(
+        out.contains("Workspace Release Plan: 2 package(s) (2 releasable)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("core 0.1.0 -> 0.2.0 (core-v0.2.0) [crates/core/Cargo.toml]"),
+        "{out}"
+    );
+    assert!(
+        out.contains("app 1.0.0 -> 1.0.1 (app-v1.0.1) [crates/app/Cargo.toml]"),
+        "{out}"
+    );
     assert!(!out.contains("├── No-op"), "{out}");
     assert!(!out.contains("[SKIPPED]"), "{out}");
 }

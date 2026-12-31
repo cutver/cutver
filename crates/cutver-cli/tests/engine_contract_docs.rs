@@ -64,6 +64,7 @@ fn engine_renders_release_publish_doctor_and_failure_envelopes() {
         post_release_dispatched: vec!["github-publish".to_string()],
         tag_skipped: false,
         dry_run: false,
+        publish_receipts: vec![],
     };
     let pub_json: Value = serde_json::from_str(&render_publish_json(&pub_summary).expect("render publish")).unwrap();
     assert_eq!(pub_json["schemaVersion"], 1);

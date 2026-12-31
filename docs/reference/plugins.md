@@ -115,6 +115,8 @@ capabilities = ["changelog.v1"]
 | `hash` | The registry's SHA-256, re-verified on every load **when present**. `add` always writes it; an entry written by hand without it gives up the load-time check. |
 | `capabilities` | What the plugin may do. Validated against the canonical set; an unknown value fails closed. |
 | `events` | Lifecycle events this plugin handles. Empty means **all** of them. |
+| `phases` | Phases where a `check.v1` plugin runs (`doctor`, `plan`, `pre_bump`). Empty means all phases. |
+| `advisory` | Boolean for `check.v1`: when `true`, drift is reported without failing `doctor` or blocking `bump`. |
 | `manifest_match` | Manifest globs this plugin is offered. Empty means **none**. |
 | `permissions` | `network`, `env` and `filesystem` grants. For `wasm`, denied unless granted ([Runtime Sandbox](#runtime-sandbox)); for `process`, only `env` applies and nothing is sandboxed. |
 | `timeout_seconds` | `integer`, seconds. `30` when unset for `runtime = "process"` (`crates/cutver-core/src/plugin/manager/factory.rs:12,102`); passed to the WASM sandbox when set, and with no value the sandbox gets no timeout configured (`crates/cutver-core/src/plugin/driver/wasm.rs:139-143`). It bounds one call, not the whole release. |
@@ -186,13 +188,7 @@ you are working on.
 
 ## Related Documentation
 
-- [Plugin Overview](../guides/plugin-overview.md): what a plugin is, the lifecycle slots, and one
-  worked request and answer.
-- [The Reference Plugin](../guides/plugin-github-publish.md): the `github-publish` declaration this
-  repository releases with, its draft-then-promote flow, and how that release fails.
-- [The Process Runtime](../guides/plugin-process-runtime.md): `command`, stdin/stdout, env grants and
-  the timeout, for the runtime with no sandbox.
-- [Plugin Architecture and Wire Contract](../rfcs/0001-wasm-plugin-architecture.md): how the WebAssembly
-  runtime, capabilities and the host boundary fit together.
-- [cutver.toml Configuration Reference](configuration.md): the rest of the configuration tables.
-- [CLI Commands and Exit Codes](cli.md): global flags and exit codes.
+- [Plugin Overview](../guides/plugin-overview.md) and [Reference Plugin](../guides/plugin-github-publish.md) (`github-publish` draft-then-promote flow).
+- [Process Runtime](../guides/plugin-process-runtime.md) and [WASM Plugin Architecture](../rfcs/0001-wasm-plugin-architecture.md).
+- [Configuration Reference](configuration.md) and [CLI Reference](cli.md) (global flags and exit codes).
+- Capabilities: `check.v1` (read-only diagnostics, ADR-0015) and `publish.v1` (resumable registry publishers, ADR-0016).

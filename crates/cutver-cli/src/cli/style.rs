@@ -58,14 +58,7 @@ impl Stream {
     }
 }
 
-/// Detects whether colors should be enabled based on standard environment variables
-/// and terminal detection.
-///
-/// Precedence:
-/// 1. `CLICOLOR_FORCE`: if present and != "0", colors enabled.
-/// 2. `NO_COLOR`: if present and non-empty, colors disabled (per no-color.org).
-/// 3. `CLICOLOR`: if present and == "0", colors disabled.
-/// 4. Terminal detection: enabled if the target stream is a TTY.
+/// Detects whether colors should be enabled based on `CLICOLOR_FORCE`, `NO_COLOR`, `CLICOLOR`, and TTY.
 pub fn colors_enabled_for_stream(stream: Stream) -> bool {
     colors_enabled_with_env(
         stream.is_terminal(),
@@ -85,15 +78,9 @@ pub fn colors_enabled_with_env(
     if clicolor_force == Some(true) {
         return true;
     }
-
-    if no_color {
+    if no_color || clicolor == Some(false) {
         return false;
     }
-
-    if clicolor == Some(false) {
-        return false;
-    }
-
     is_tty
 }
 
@@ -342,7 +329,11 @@ mod tests {
         assert!(truecolor_enabled_with_env(None, Some("vscode"), false));
         assert!(truecolor_enabled_with_env(None, Some("WezTerm"), false));
         assert!(!truecolor_enabled_with_env(None, None, false));
-        assert!(!truecolor_enabled_with_env(Some("256color"), Some("Apple_Terminal"), false));
+        assert!(!truecolor_enabled_with_env(
+            Some("256color"),
+            Some("Apple_Terminal"),
+            false
+        ));
     }
 
     #[test]

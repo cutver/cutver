@@ -11,13 +11,30 @@ use crate::config::{Config, VersioningMode};
 use crate::git;
 use crate::manifest::ManifestEditor;
 use crate::plugin::PluginManager;
+use crate::plugin::dto::{CheckInspectRequest, CheckInspectResponse, CheckPhase, CheckStatus};
 use crate::workspace::{LoadedManifest, WorkspaceDiagnostics, analyze_loaded};
+
+/// Outcome of one `check.v1` plugin executed during `doctor` (ADR-0015).
+#[derive(Debug, Clone)]
+pub struct PluginCheckOutcome {
+    pub plugin: String,
+    pub advisory: bool,
+    pub response: CheckInspectResponse,
+}
+
+impl PluginCheckOutcome {
+    /// True when this check reported blocking drift (non-advisory).
+    pub fn is_blocking_drift(&self) -> bool {
+        !self.advisory && self.response.status == CheckStatus::Drift
+    }
+}
 
 /// Complete read-only diagnosis returned by [`doctor_full`].
 pub struct DoctorDiagnosis {
     pub version_drift: Vec<Drift>,
     pub source_version: semver::Version,
     pub workspace: WorkspaceDiagnostics,
+    pub plugin_checks: Vec<PluginCheckOutcome>,
 }
 
 /// The drift every manifest carries against the source of truth, and the version that source
@@ -69,12 +86,74 @@ pub fn doctor_full(config: &Config) -> Result<DoctorDiagnosis, Error> {
         })
         .collect();
     let workspace = analyze_loaded(&config.root_dir, &loaded_refs)?;
+    let plugin_checks = run_doctor_check_plugins(config, &plugin_manager, &expected)?;
 
     Ok(DoctorDiagnosis {
         version_drift,
         source_version: expected,
         workspace,
+        plugin_checks,
     })
+}
+
+fn run_doctor_check_plugins(
+    config: &Config,
+    plugin_manager: &PluginManager,
+    version: &semver::Version,
+) -> Result<Vec<PluginCheckOutcome>, Error> {
+    let plugins = plugin_manager.check_plugins(CheckPhase::Doctor);
+    if plugins.is_empty() {
+        return Ok(Vec::new());
+    }
+    let files: Vec<String> = config
+        .manifest
+        .iter()
+        .map(|m| crate::contract::relativize_path(m.path.as_str(), Some(&config.root_dir)))
+        .collect();
+    let req = CheckInspectRequest {
+        root_dir: config.root_dir.to_string_lossy().replace('\\', "/"),
+        version: version.to_string(),
+        tag_name: git::tag_name(&config.git.tag_prefix, &version.to_string()),
+        channel: crate::semver_bump::channel_of(version).to_string(),
+        phase: CheckPhase::Doctor,
+        dry_run: true,
+        files,
+    };
+    let mut outcomes = Vec::with_capacity(plugins.len());
+    for plugin_name in plugins {
+        let response = plugin_manager.dispatch_check_inspect(plugin_name, &req)?;
+        if response.status == CheckStatus::Error {
+            return Err(Error::PreBumpRejected {
+                plugin: plugin_name.clone(),
+                reason: format_check_failure(&response),
+            });
+        }
+        outcomes.push(PluginCheckOutcome {
+            plugin: plugin_name.to_string(),
+            advisory: plugin_manager.is_check_advisory(plugin_name),
+            response,
+        });
+    }
+    Ok(outcomes)
+}
+
+fn format_check_failure(response: &CheckInspectResponse) -> String {
+    if response.findings.is_empty() {
+        return format!(
+            "check '{}' reported status '{}'",
+            response.check_id,
+            response.status.as_str()
+        );
+    }
+    let details: Vec<String> = response
+        .findings
+        .iter()
+        .map(|f| match &f.remediation {
+            Some(fix) => format!("[{}] {} (fix: {fix})", f.code, f.message),
+            None => format!("[{}] {}", f.code, f.message),
+        })
+        .collect();
+    format!("check '{}': {}", response.check_id, details.join("; "))
 }
 
 type OwnedManifest<'a> = (

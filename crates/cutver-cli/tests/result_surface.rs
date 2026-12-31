@@ -278,6 +278,7 @@ fn a_publish_result_serializes_with_every_field_a_consumer_reads() {
         post_release_dispatched: vec!["notify".to_string()],
         tag_skipped: false,
         dry_run: true,
+        publish_receipts: Vec::new(),
     };
     let document = serde_json::to_string(&summary).expect("a publish result serializes as one object");
 

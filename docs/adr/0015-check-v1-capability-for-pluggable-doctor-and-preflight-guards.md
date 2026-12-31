@@ -1,6 +1,6 @@
 # ADR-0015: Add `check.v1` capability for pluggable doctor and preflight diagnostics
 
-**Status**: proposed
+**Status**: accepted (implemented in `cutver-pdk`, `cutver-core`, and `cutver-cli`)
 **Date**: 2026-12-24
 **Owner**: repository maintainer
 **Depends on**: [Pillar VII.1](../../CONTRACT.md) (ADR-ratified capability contracts)

@@ -29,8 +29,11 @@ mod commands;
 mod context;
 mod hooks;
 mod post_release;
+mod publishers;
 mod resume;
 mod validate;
+
+pub use publishers::PublishPluginReceipt;
 
 /// Everything the publication half reads. One struct instead of ten positional arguments.
 pub(crate) struct PublicationScope<'a> {
@@ -75,6 +78,7 @@ pub(crate) struct Published {
     pub publish_command_results: Vec<PublishCommand>,
     pub resume_from: Option<usize>,
     pub commands_ran: usize,
+    pub publish_receipts: Vec<PublishPluginReceipt>,
 }
 
 impl Published {
@@ -89,6 +93,7 @@ impl Published {
             publish_command_results: Vec::new(),
             resume_from: None,
             commands_ran: 0,
+            publish_receipts: Vec::new(),
         }
     }
 }
@@ -148,6 +153,8 @@ pub struct PublishSummary {
     /// Whether the release tag already pointed at HEAD, so this run created none.
     pub tag_skipped: bool,
     pub dry_run: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub publish_receipts: Vec<PublishPluginReceipt>,
 }
 
 impl PublishSummary {
@@ -243,6 +250,7 @@ fn publish_prepared(
         post_release_dispatched: published.post_release.dispatched,
         tag_skipped: published.tag_skipped,
         dry_run: request.dry_run,
+        publish_receipts: published.publish_receipts,
     })
 }
 
@@ -274,6 +282,7 @@ pub(crate) fn finalize(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
     let floating_tag = handle_floating_tag(scope, pushes).map_err(|e| on_fail("floating_tag", e))?;
     hooks::post_push(scope, &pushes.performed_refs, ch).map_err(|e| on_fail("post_push", e))?;
     let commands = commands::run(scope).map_err(|e| on_fail("publish_commands", e))?;
+    let publish_receipts = publishers::run(scope).map_err(|e| on_fail("publish_plugins", e))?;
     let post_release = post_release::dispatch(scope).map_err(|e| on_fail("post_release", e))?;
     Ok(Published {
         tag_skipped,
@@ -283,6 +292,7 @@ pub(crate) fn finalize(scope: &PublicationScope<'_>, pushes: &mut PushLog) -> Re
         publish_command_results: commands.results,
         resume_from: commands.resume_from,
         commands_ran: commands.executed,
+        publish_receipts,
         post_release,
         deferred: false,
     })

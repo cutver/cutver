@@ -21,8 +21,8 @@ pub use schema::machine_contract_schema;
 
 pub use doctor::{
     BreakingJson, ChangelogDriftJson, ConstraintMismatchJson, CycleJson, DoctorCheck, DoctorFixJson, DoctorReport,
-    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginJson, VersionDriftJson,
-    WorkspaceDriftJson, render_report_json,
+    EnvGrantJson, GrantEffect, GrantJson, LockfileMismatchJson, NotesDriftJson, PluginCheckJson, PluginJson,
+    VersionDriftJson, WorkspaceDriftJson, render_report_json,
 };
 pub use events::{
     CancellationToken, EngineEvent, EventEnvelope, EventSink, EventTier, NoopEventSink, RunId, RunPhase, VecEventSink,

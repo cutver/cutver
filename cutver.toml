@@ -1,21 +1,17 @@
-# cutver's own release configuration — dogfooding: every bump of this crate runs through this tool.
-# A comment here says why this repository deviates from a default. What a key does lives in
-# docs/reference/configuration-tables.md, which is the contract and is maintained there.
-#
-# There is no `[project]` table: 1.0.0 removed it. Its only key, `name`, was accepted and had no
-# effect — the changelog's project name comes from the repository name — and the removal is what the
-# deprecation channel announced (`docs/reference/configuration.md`, section "Removed in 1.0.0"). A
-# file that still declares it is refused, so this comment cannot drift back into "accepted".
+[workspace]
+versioning = "independent"
 
 [[manifest]]
-path = "Cargo.toml"
+path = "crates/cutver-cli/Cargo.toml"
+kind = "cargo-package"
+primary = true
+
+[[manifest]]
+glob = "crates/*/Cargo.toml"
 kind = "cargo-package"
 
 [preflight]
-# The default build never compiles the WebAssembly driver, so the gate must exercise the feature
-# the release will ship.
-tests = "cargo test --features plugins"
-# Sized for that stack from a cold cache, which is the slowest thing this gate compiles.
+tests = "cargo test --workspace --features cutver/plugins"
 default_timeout = 1200
 
 [changelog]
@@ -32,52 +28,25 @@ require_branch = "main"
 floating_major_tag = true
 
 [release_notes]
-# Notes became a release artifact at v0.20.0. The four tags from there on have a file; everything
-# older was cut before the convention existed, so it is history rather than debt. Moving this floor
-# down would demand notes nobody can review retroactively; moving it up would exempt a tag that has
-# them. `cutver doctor --check-notes`, the release preflight and the bump's own gate all read it, and
-# declaring this table is what makes `cutver bump` refuse a tag whose notes were never written.
 since = "v0.20.0"
 
 [hooks]
-# Phase 1, before any manifest is touched: an unformatted tree must not become a release commit.
 pre_bump = "cargo fmt --all -- --check"
-# `--workspace` also compiles the `cutver-pdk` member, so a break in the wire contract fails here
-# instead of shipping. That member carries its own version and its own publication schedule.
-post_bump = "cargo check --workspace --features plugins"
-# Neither hook is killed without this key — an absent timeout means no bound at all — and 1200 is
-# the `[preflight]` budget for the same cold Extism and Wasmtime compile.
+post_bump = "cargo check --workspace --features cutver/plugins"
 default_timeout = 1200
 
 [gates]
-# `publish` refuses without these verdicts, and only the release workflow writes them: the smoke
-# matrix passed for the release commit. They live outside the workflow's `needs:` graph on purpose,
-# so reordering a job or re-running `publish` alone still cannot skip the smoke.
 require = ["smoke", "smoke-plugins"]
 
 [needs.publish]
-# `cargo publish`, the only `[publish] commands` entry, authenticates with this and nothing else does.
-# Declaring it makes `cutver publish` refuse before the tag when the secret is absent, instead of
-# failing inside `cargo publish` with the tag already pushed — the case `--resume --commit` exists for.
-# The release workflow exports it on its publish step (`.github/workflows/release.yml`), so the
-# release is unaffected; a local `cutver plan` reports it as a blocker while the variable is unset,
-# which is the honest reading (`cutver plan --json` still exits `0`).
 env = ["CARGO_REGISTRY_TOKEN"]
 
 [publish]
-# The root package only: `cutver-pdk` carries its own version, and bumping the CLI is not evidence
-# that its API changed.
 push = true
-# Publication was paused while the GitHub path was proven, so v0.16.0 was never published and the
-# gap 0.15.0 -> 0.17.0 is permanent. Never close it with `--no-verify`: it would ship a crate that
-# does not compile for its consumers.
-commands = ["cargo publish"]
+commands = ["cargo publish -p cutver"]
 default_timeout = 300
 
 [plugins.github-publish]
-# A lean build cannot load this and fails closed with `WasmNotSupported`; release with the
-# `cutver-plugins-*` archive. 0.2.1 is valid from here on, because each release is cut by the
-# previously published binary.
 runtime = "wasm"
 source = "github-publish-0.2.1.wasm"
 hash = "0a38c934200f833a35cae3a53c03c403566f42f4abc58a744a7b2d8a09874a9b"
@@ -87,16 +56,9 @@ events = ["on_pre_bump", "on_post_release"]
 [plugins.github-publish.permissions]
 network = ["api.github.com", "uploads.github.com"]
 env = ["GITHUB_TOKEN", "GITHUB_REPOSITORY"]
-# Wider than the two files the plugin reads, kept to match the configuration cutver/sandbox validates.
 filesystem = ["."]
 
 [plugins.github-publish.config]
 repository = "cutver/cutver"
-# The plugin's default is false, and without it the plugin publishes a public, asset-less release
-# during the version job, before the binaries exist. Measured 2026-11-30 (#317): the host does not
-# deliver `[plugins.<name>.config]` in the invocation, and this plugin reads the table from this file
-# itself through the `filesystem` grant above — which is how `draft` reaches it.
 draft = true
 title_template = "cutver {version}"
-# `checksums` and `generate_release_notes` stay unset on purpose: they cover assets the publish job
-# uploads afterward with `gh release upload`, and notes this repository renders itself.

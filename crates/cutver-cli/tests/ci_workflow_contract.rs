@@ -28,7 +28,12 @@ const LABEL_CONTEXT: &str = "Exactly one type label";
 const LEGS: [&str; 5] = ["changes", "docs", "test", "test-plugins", "publish-dry-run"];
 
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     raw.replace("\r\n", "\n") // line endings are a checkout setting
 }
@@ -359,7 +364,11 @@ const EXEMPT: [(&str, &str); 1] = [(
 #[test]
 fn every_document_stays_under_the_line_ceiling() {
     const CEILING: usize = 200;
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root");
     let mut files: Vec<std::path::PathBuf> = GOVERNED_ROOT_FILES.iter().map(|name| root.join(name)).collect();
     collect_markdown(&root.join("docs"), &mut files);
 
@@ -382,7 +391,11 @@ fn every_document_stays_under_the_line_ceiling() {
 /// leaves a named exemption protecting nothing, and an entry with no reason passes review unnoticed.
 #[test]
 fn every_named_exemption_is_real_and_carries_its_reason() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root");
     for (name, reason) in EXEMPT {
         assert!(
             !reason.trim().is_empty(),

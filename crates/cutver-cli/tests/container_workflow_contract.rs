@@ -26,7 +26,12 @@
 use std::path::PathBuf;
 
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     // Git checks these files out with CRLF on Windows. Line endings are a checkout setting, not
     // content, so every assertion in this file compares normalised text.

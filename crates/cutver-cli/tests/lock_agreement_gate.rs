@@ -42,7 +42,12 @@ const ROOT_MANIFEST: &str = concat!(
 );
 
 fn repo_path(relative: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative)
 }
 
 fn repo_text(relative: &str) -> String {

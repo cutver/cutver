@@ -10,7 +10,7 @@ level = "enforced"
 statement = "An unknown top-level table in cutver.toml is rejected with error.code config naming the table."
 surface = "cutver.toml root"
 covers = []
-evidence = "tests/unknown_config_keys.rs::unknown_top_level_table_is_rejected_and_names_table_and_key"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::unknown_top_level_table_is_rejected_and_names_table_and_key"
 
 [[rule]]
 id = "config.table.version.closed-key-set"
@@ -25,7 +25,7 @@ covers = [
   "config-key:version.strategy",
   "config-key:version.plugin",
 ]
-evidence = "tests/config_deprecations.rs::a_typo_is_refused_with_the_same_sentence_a_removed_key_gets"
+evidence = "crates/cutver-cli/tests/config_deprecations.rs::a_typo_is_refused_with_the_same_sentence_a_removed_key_gets"
 
 [[rule]]
 id = "config.table.workspace.closed-key-set"
@@ -40,7 +40,7 @@ covers = [
   "config-key:workspace.release_units",
   "config-key:workspace.tag_template",
 ]
-evidence = "tests/unknown_config_keys.rs::workspace_table_accepts_versioning_and_rejects_unknown_key"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::workspace_table_accepts_versioning_and_rejects_unknown_key"
 
 [[rule]]
 id = "config.table.manifest.closed-key-set"
@@ -67,7 +67,7 @@ covers = [
   "config-key:manifest.plugin",
   "config-key:manifest.template",
 ]
-evidence = "tests/unknown_config_keys.rs::neighbouring_unknown_cases_still_name_a_real_table_or_key"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::neighbouring_unknown_cases_still_name_a_real_table_or_key"
 
 [[rule]]
 id = "config.table.changelog.closed-key-set"
@@ -93,7 +93,7 @@ covers = [
   "config-key:changelog.plugin",
   "config-key:changelog.new_contributors",
 ]
-evidence = "tests/unknown_config_keys.rs::unknown_key_in_known_table_is_rejected_and_names_table_and_key"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::unknown_key_in_known_table_is_rejected_and_names_table_and_key"
 
 [[rule]]
 id = "config.table.git.closed-key-set"
@@ -110,7 +110,7 @@ covers = [
   "config-key:git.require_branch",
   "config-key:git.floating_major_tag",
 ]
-evidence = "tests/e2e_rule_config.rs::the_git_table_rejects_an_unknown_key_without_writing"
+evidence = "crates/cutver-cli/tests/e2e_rule_config.rs::the_git_table_rejects_an_unknown_key_without_writing"
 
 [[rule]]
 id = "config.table.release-notes.closed-key-set"
@@ -124,7 +124,7 @@ covers = [
   "config-key:release_notes.dir",
   "config-key:release_notes.since",
 ]
-evidence = "tests/config_release_notes.rs::unknown_key_in_release_notes_is_rejected_and_names_table_and_key"
+evidence = "crates/cutver-cli/tests/config_release_notes.rs::unknown_key_in_release_notes_is_rejected_and_names_table_and_key"
 
 [[rule]]
 id = "config.table.hooks.closed-key-set"
@@ -150,7 +150,7 @@ covers = [
   "config-key:hooks.default_timeout",
   "config-key:hooks.stage_paths",
 ]
-evidence = "tests/e2e_rule_config.rs::the_hooks_table_rejects_an_unknown_key_without_writing"
+evidence = "crates/cutver-cli/tests/e2e_rule_config.rs::the_hooks_table_rejects_an_unknown_key_without_writing"
 
 [[rule]]
 id = "config.table.publish.closed-key-set"
@@ -165,7 +165,7 @@ covers = [
   "config-key:publish.commands",
   "config-key:publish.default_timeout",
 ]
-evidence = "tests/e2e_rule_config.rs::the_publish_table_rejects_an_unknown_key_without_writing"
+evidence = "crates/cutver-cli/tests/e2e_rule_config.rs::the_publish_table_rejects_an_unknown_key_without_writing"
 
 [[rule]]
 id = "config.table.artifact.closed-key-set"
@@ -180,7 +180,7 @@ covers = [
   "config-key:artifact.at_least",
   "config-key:artifact.description",
 ]
-evidence = "tests/e2e_rule_config.rs::the_artifact_table_rejects_an_unknown_key_without_writing"
+evidence = "crates/cutver-cli/tests/e2e_rule_config.rs::the_artifact_table_rejects_an_unknown_key_without_writing"
 
 [[rule]]
 id = "config.table.gates.closed-key-set"
@@ -194,7 +194,7 @@ covers = [
   "config-key:gates.dir",
   "config-key:gates.require",
 ]
-evidence = "tests/e2e_gates_channel.rs::the_gates_table_is_a_registered_table_with_a_closed_key_set"
+evidence = "crates/cutver-cli/tests/e2e_gates_channel.rs::the_gates_table_is_a_registered_table_with_a_closed_key_set"
 
 [[rule]]
 id = "config.table.needs.closed-key-set"
@@ -208,7 +208,7 @@ covers = [
   "config-key:needs.env",
   "config-key:needs.path",
 ]
-evidence = "tests/phase_needs.rs::an_unknown_key_inside_a_phase_table_is_refused"
+evidence = "crates/cutver-cli/tests/phase_needs.rs::an_unknown_key_inside_a_phase_table_is_refused"
 
 [[rule]]
 id = "config.table.plugins.closed-key-set"
@@ -232,7 +232,7 @@ covers = [
   "config-key:plugins.timeout_seconds",
   "config-key:plugins.config",
 ]
-evidence = "tests/unknown_config_keys.rs::unknown_plugin_and_permissions_keys_are_rejected"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::unknown_plugin_and_permissions_keys_are_rejected"
 
 [[rule]]
 id = "config.table.permissions.closed-key-set"
@@ -246,7 +246,7 @@ covers = [
   "config-key:permissions.env",
   "config-key:permissions.filesystem",
 ]
-evidence = "tests/unknown_config_keys.rs::unknown_plugin_and_permissions_keys_are_rejected"
+evidence = "crates/cutver-cli/tests/unknown_config_keys.rs::unknown_plugin_and_permissions_keys_are_rejected"
 
 [[rule]]
 id = "config.table.preflight.open-step-names"
@@ -256,4 +256,4 @@ level = "enforced"
 statement = "[preflight] is open by design: any step name is accepted and only default_timeout is reserved."
 surface = "[preflight]"
 covers = ["config-table:preflight"]
-evidence = "tests/e2e_rule_config.rs::the_preflight_table_accepts_any_step_name"
+evidence = "crates/cutver-cli/tests/e2e_rule_config.rs::the_preflight_table_accepts_any_step_name"

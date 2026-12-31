@@ -27,7 +27,7 @@
 
 use std::path::PathBuf;
 
-const MANIFEST: &str = "Cargo.toml";
+const MANIFEST: &str = "crates/cutver-cli/Cargo.toml";
 /// The page a releaser reads. Chosen deliberately: `docs/adr/0007-…` holds the decision, and
 /// `.github/workflows/publish-crate.yml` is the manual backfill for a release whose publication was
 /// paused — neither is opened before a dispatch. `CONTRIBUTING.md` is where the release procedure
@@ -36,7 +36,12 @@ const RELEASE_PAGE: &str = "CONTRIBUTING.md";
 const ENGINE: &str = "cutver-core";
 
 fn repo_text(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .join(relative);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("failed to read {}: {err}", path.display()));
     raw.replace("\r\n", "\n")
 }

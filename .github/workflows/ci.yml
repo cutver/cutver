@@ -79,7 +79,7 @@ jobs:
         if: needs.changes.outputs.docs_only == 'true'
       - name: Contract and documentation tests
         if: needs.changes.outputs.docs_only == 'true'
-        run: cargo test --locked --test freeze_scope_list --test ci_workflow_contract --test documentation_examples
+        run: cargo test --locked -p cutver --test freeze_scope_list --test ci_workflow_contract --test documentation_examples
 
   # Runs WITHOUT `--features plugins` on purpose: this job is the Pillar VI.4
   # guard that the lean build (no Extism, no WASM dependency tree) keeps
@@ -134,7 +134,7 @@ jobs:
       - name: Lean dependency shape
         if: matrix.os == 'ubuntu-latest'
         run: |
-          graph=$(cargo tree --locked --no-default-features -e normal --prefix none)
+          graph=$(cargo tree --locked --workspace --no-default-features -e normal --prefix none)
           names=$(printf '%s\n' "$graph" | awk '{print $1}' | sort -u)
           if printf '%s\n' "$names" | grep -qE '^(extism|wasmtime)'; then
             echo "::error::the lean build reaches a WebAssembly runtime; extism and wasmtime belong behind --features plugins"
@@ -148,10 +148,10 @@ jobs:
       # `matrix.plugins` is absent on the other two entries, which evaluates to null, i.e. false.
       - name: Build (plugins feature)
         if: matrix.plugins
-        run: cargo build --locked --workspace --all-targets --features plugins
+        run: cargo build --locked --workspace --all-targets --features cutver/plugins
       - name: Test (plugins feature)
         if: matrix.plugins
-        run: cargo test --locked --workspace --features plugins
+        run: cargo test --locked --workspace --features cutver/plugins
       - name: Clippy
         if: matrix.os == 'ubuntu-latest'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -193,12 +193,12 @@ jobs:
         with:
           key: plugins-feature
       - name: Build
-        run: cargo build --locked --workspace --all-targets --features plugins
+        run: cargo build --locked --workspace --all-targets --features cutver/plugins
       - name: Test
-        run: cargo test --locked --workspace --features plugins
+        run: cargo test --locked --workspace --features cutver/plugins
       - name: Clippy
         if: matrix.os == 'ubuntu-latest'
-        run: cargo clippy --locked --workspace --all-targets --features plugins -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --features cutver/plugins -- -D warnings
 
   publish-dry-run:
     name: Publish dry-run

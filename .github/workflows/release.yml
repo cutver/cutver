@@ -145,7 +145,7 @@ jobs:
           key: release-cli
 
       - name: Build the CLI from this commit
-        run: cargo build --locked --release --features plugins
+        run: cargo build --locked --release -p cutver --features plugins
 
       # Every `cutver` step below resolves the binary through PATH, so the build above is the one
       # that runs. The plugin-enabled variant is required: a lean build fails closed on the
@@ -347,7 +347,7 @@ jobs:
 
       - name: Build
         run: |
-          cargo build --locked --release --features plugins --target ${{ matrix.target }}
+          cargo build --locked --release -p cutver --features plugins --target ${{ matrix.target }}
           cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}
@@ -615,7 +615,7 @@ jobs:
           key: release-cli
 
       - name: Build the CLI from the release commit
-        run: cargo build --locked --release --features plugins
+        run: cargo build --locked --release -p cutver --features plugins
 
       - name: Put the built CLI first on PATH
         run: echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"

@@ -13,6 +13,11 @@ use std::path::{Path, PathBuf};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates dir")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
 }
 
 fn repo_text(relative: &str) -> String {
@@ -387,7 +392,6 @@ fn the_image_is_built_on_pull_requests_without_pushing() {
          release has already happened"
     );
     for path in [
-        "      - 'src/**'",
         "      - 'crates/**'",
         "      - 'Cargo.toml'",
         "      - 'Cargo.lock'",
@@ -594,12 +598,10 @@ fn every_workspace_crate_manifest_and_source_reaches_the_builder_stage() {
     }
 }
 
-/// `src/` and every `crates/*/src`, sorted: the engine lives in `crates/cutver-core` now (ADR-0007),
-/// so a walk that stops at `src/` scans the CLI layer and calls it the crate.
+/// Every `crates/*/src`, sorted.
 fn source_roots() -> Vec<PathBuf> {
-    let mut roots = vec![repo_root().join("src")];
     let Ok(entries) = std::fs::read_dir(repo_root().join("crates")) else {
-        return roots;
+        return Vec::new();
     };
     let mut members: Vec<PathBuf> = entries
         .flatten()
@@ -607,6 +609,5 @@ fn source_roots() -> Vec<PathBuf> {
         .filter(|root| root.is_dir())
         .collect();
     members.sort();
-    roots.extend(members);
-    roots
+    members
 }

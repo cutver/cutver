@@ -7,12 +7,14 @@ for all of them and documented once, [there](cli.md#exit-codes).
 
 ### `cutver doctor`
 
-Validates configuration syntax, verifies declared manifest files, and detects **version drift** across packages: `cutver doctor [--check-changelog] [--check-notes] [--json]`.
+Validates configuration syntax, verifies declared manifest files, detects **version drift**, and repairs unambiguous lockstep drift with `--fix`: `cutver doctor [--check-changelog] [--check-notes] [--fix] [--dry-run] [--json]`.
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |
 | | `--check-changelog` | Verifies that release entries in `CHANGELOG.md` match Git release tags. Headings are read through `[git] tag_prefix`, the same as `changelog latest` and `show`, so the commands agree: with `tag_prefix = "release-"`, `## release-1.2.0` is the entry for that tag. A tag whose entry is really absent is still drift, exit code `2`. |
 | | `--check-notes` | Verifies the release-notes contract: every tag at or above [`[release_notes] since`](configuration-tables.md#release_notes) has a non-blank `<tag>.md` in [`[release_notes] dir`](configuration-tables.md#release_notes), and every breaking commit of a tag's range that can reach a consumer is named in that file as `#<PR>` or by its 7-character short hash. Breaking-ness is `src/conventional`'s, the classifier the bump gate itself obeys; a `docs`, `test`, `tests`, `ci`, `style` or `chore` commit cannot be the break even when its message carries the token, because writing about a break is not one. Drift is exit code `2`, and the flag is opt-in exactly like `--check-changelog`: without it the `notes` check reports `skipped`. |
+| | `--fix` | Atomically repairs unambiguous lockstep manifest version drift under RAII rollback (never touches `Independent` members, templates, or Git history). |
+| | `--dry-run` | Previews planned `--fix` edits without writing to disk (requires `--fix`). |
 | | `--json` | Prints the diagnosis as one JSON object on stdout — `ok`, a `checks` entry per check (`ok`/`drift`/`skipped`), the drift arrays, the `plugins` report and `plugin_load_error` — and renders no dashboard or drift text. The exit code still reports the outcome: `0` clean, `2` drift, `1` a check could not run. See the [machine contract](../internals/machine-contract.md). |
 | `-c <PATH>` | `--config <PATH>` | Explicit path to `cutver.toml`. |
 
@@ -86,6 +88,46 @@ the flags it shares.
 | :--- | :--- | :--- |
 | | `--print-url` | Prints the resolved URL to stdout instead of launching a browser; `--dry-run` is a visible alias, so a script can ask for the target without opening it. |
 | | `--browser <BROWSER>` | Launches this browser or command instead of the environment's default. |
+
+#### `repo info`
+
+Reports structured repository metadata (`root_dir`, `branch`, `head`, `remote_url`, `has_origin`, `clean`, `latest_tag`): `cutver repo info [--json]`.
+
+---
+
+### `cutver workspace`
+
+Inspects workspace members, internal dependency graphs, and affected packages (ADR-0023).
+
+```text
+cutver workspace list [--json]
+cutver workspace graph [--json]
+cutver workspace affected [--from <REF>] [--to <REF>] [--json]
+```
+
+| Flag | Long Option | Description |
+| :--- | :--- | :--- |
+| | `--from <REF>` | `affected` only: start Git ref (defaults to latest release tag). |
+| | `--to <REF>` | `affected` only: end Git ref (defaults to `HEAD`). |
+| | `--json` | Prints the result as one compact JSON object on stdout. |
+
+---
+
+### `cutver manifest`
+
+Inspects, validates, and surgically updates declared manifests under atomic rollback (ADR-0023).
+
+```text
+cutver manifest list [--json]
+cutver manifest check [--json]
+cutver manifest set <VERSION> [--path <PATH>] [--dry-run] [--json]
+```
+
+| Flag | Long Option | Description |
+| :--- | :--- | :--- |
+| | `--path <PATH>` | `set` only: limit update to one declared non-template manifest path. |
+| | `--dry-run` | `set` only: preview edits without writing to disk. |
+| | `--json` | Prints the result as one compact JSON object on stdout. |
 
 ---
 

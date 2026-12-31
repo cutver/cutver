@@ -52,6 +52,8 @@ wat = "1"
 # runtime dependency it no longer has. Already in Cargo.lock.
 sha2 = "0.11"
 zeroize = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }
 
 # `tempfile` is already in Cargo.lock as a transitive dependency of `cbindgen`
 # (build tooling) and `wasmtime` (pulled in by the optional `extism` dependency),

@@ -29,7 +29,7 @@ kind = "cargo-package"
 package = "cutver-mcp"
 
 [preflight]
-tests = "cargo test --workspace --features cutver/plugins"
+tests = "cargo test --workspace --features cutver/plugins,cutver/attest-verify"
 default_timeout = 1200
 
 [changelog]
@@ -56,11 +56,26 @@ commands = ["cargo fmt --all -- --check"]
 when = "always"
 
 [hooks.post_bump]
-commands = ["cargo check --workspace --features cutver/plugins"]
+commands = [
+  "cargo check --workspace --features cutver/plugins,cutver/attest-verify",
+  "cargo test -p {% if package %}{{ package }}{% else %}cutver{% endif %} --test api_signatures",
+]
 when = "always"
+env = { API_SNAPSHOT = "update" }
+stage_paths = [
+  "crates/cutver-cli/api-signatures.txt",
+  "crates/cutver-core/api-signatures.txt",
+  "crates/cutver-pdk/api-signatures.txt",
+  "crates/cutver-macros/api-signatures.txt",
+  "crates/cutver-mcp/api-signatures.txt",
+]
 
 [gates]
 require = ["smoke", "smoke-plugins"]
+
+[gates.trust]
+require_signed = true
+public_keys = ["ed25519:Rj3K7nFBwdGuUBraisypq0dXJCV4YegCLow78plOlt0="]
 
 [needs.publish]
 env = ["CARGO_REGISTRY_TOKEN"]

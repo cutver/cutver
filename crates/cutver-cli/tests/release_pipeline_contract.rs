@@ -2758,3 +2758,51 @@ fn linux_arm64_builds_natively_on_ubuntu_arm_without_cross() {
         );
     }
 }
+
+#[test]
+fn the_attest_job_signs_and_verifies_gates_with_ed25519() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    for job_id in ["version", "build-plugins", "publish"] {
+        let body = code(job(&workflow, job_id));
+        assert!(
+            body.contains("--features plugins,attest-verify"),
+            "job `{job_id}` must build `cutver` with `plugins,attest-verify`"
+        );
+    }
+
+    let attest = code(job(&workflow, "attest"));
+    for required in [
+        "CUTVER_GATE_SIGNING_KEY: ${{ secrets.CUTVER_GATE_SIGNING_KEY }}",
+        "CUTVER_GATE_SIGNING_KEY secret is missing",
+        "--sign-key \"$key_path\"",
+        "\"$bin\" gate verify --commit \"$COMMIT\"",
+    ] {
+        assert!(
+            attest.contains(required),
+            "attest job must sign and verify gates: missing `{required}`"
+        );
+    }
+
+    let config = repo_text("cutver.toml");
+    let parsed: toml::Value = toml::from_str(&config).expect("cutver.toml must parse");
+    let trust = parsed
+        .get("gates")
+        .and_then(|g| g.get("trust"))
+        .expect("cutver.toml must declare `[gates.trust]`");
+    assert_eq!(
+        trust.get("require_signed").and_then(toml::Value::as_bool),
+        Some(true),
+        "`[gates.trust] require_signed` must be true"
+    );
+    let keys = trust
+        .get("public_keys")
+        .and_then(toml::Value::as_array)
+        .expect("`[gates.trust] public_keys` must be an array");
+    assert!(
+        !keys.is_empty()
+            && keys
+                .iter()
+                .all(|k| k.as_str().is_some_and(|s| s.starts_with("ed25519:"))),
+        "`[gates.trust] public_keys` must contain non-empty `ed25519:` entries"
+    );
+}

@@ -30,6 +30,7 @@ fn write_file(dir: &Path, rel: &str, content: &str) {
 fn cutver_json(dir: &Path, args: &[&str]) -> (i32, Value) {
     let out = Command::new(bin())
         .current_dir(dir)
+        .env_remove("GITHUB_ACTIONS")
         .args(args)
         .output()
         .expect("run cutver");
@@ -158,6 +159,7 @@ fn doctor_dry_run_without_fix_fails_closed() {
     let dir = setup_workspace();
     let out = Command::new(bin())
         .current_dir(dir.path())
+        .env_remove("GITHUB_ACTIONS")
         .args(["doctor", "--dry-run"])
         .output()
         .unwrap();
@@ -218,11 +220,12 @@ fn release_rollback_refuses_pushed_commit() {
 
     let out = Command::new(bin())
         .current_dir(root)
-        .args(["release", "rollback", "--json"])
+        .args(["release", "rollback", "--json", "--no-ci"])
         .output()
         .expect("run cutver");
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let err: Value = serde_json::from_str(stderr.trim()).expect("JSON error envelope on stderr");
+    let err: Value = serde_json::from_str(stderr.trim())
+        .unwrap_or_else(|e| panic!("JSON error envelope on stderr: {e}\nstderr:\n{stderr}"));
     assert!(err["error"]["message"].as_str().unwrap().contains("remote branch"));
 }

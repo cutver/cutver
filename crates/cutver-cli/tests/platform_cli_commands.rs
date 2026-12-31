@@ -188,3 +188,92 @@ fn release_apply_refuses_wrong_digest_and_accepts_matching_digest_dry_run() {
     assert_eq!(applied["version"], "1.1.0");
     assert_eq!(applied["released"], false);
 }
+
+#[test]
+fn events_jsonl_config_migrate_completions_and_changelog_render_work() {
+    let dir = setup_repo();
+    let root = dir.path();
+
+    // `--events jsonl` emits EventEnvelope lines on stderr while stdout remains pure JSON.
+    let out = Command::new(bin())
+        .current_dir(root)
+        .env_remove("GITHUB_ACTIONS")
+        .args(["release", "verify", "--json", "--events", "jsonl"])
+        .output()
+        .expect("run cutver");
+    assert_eq!(out.status.code(), Some(1));
+    let stdout_doc: Value =
+        serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("pure JSON stdout");
+    assert_eq!(stdout_doc["ok"], false);
+    let stderr_lines: Vec<Value> = String::from_utf8_lossy(&out.stderr)
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid JSONL event on stderr"))
+        .collect();
+    assert!(stderr_lines.len() >= 2);
+    assert_eq!(stderr_lines[0]["event"]["kind"], "run_started");
+
+    let (code, mig) = cutver_json(root, &["config", "migrate", "--dry-run", "--json"]);
+    assert_eq!(code, 0);
+    assert_eq!(mig["clean"], true);
+    assert_eq!(mig["dry_run"], true);
+
+    let bash = Command::new(bin())
+        .args(["config", "completions", "bash"])
+        .output()
+        .expect("completions bash");
+    assert!(bash.status.success());
+    assert!(String::from_utf8_lossy(&bash.stdout).contains("complete -F _cutver cutver"));
+
+    let ps = Command::new(bin())
+        .args(["config", "completions", "powershell"])
+        .output()
+        .expect("completions powershell");
+    assert!(ps.status.success());
+    assert!(String::from_utf8_lossy(&ps.stdout).contains("Register-ArgumentCompleter"));
+
+    let (code, rendered) = cutver_json(root, &["changelog", "render", "1.1.0", "--json"]);
+    assert_eq!(code, 0);
+    assert_eq!(rendered["version"], "1.1.0");
+    assert_eq!(rendered["commit_count"], 1);
+    assert!(rendered["rendered"].as_str().unwrap().contains("add run"));
+    assert!(
+        !fs::read_to_string(root.join("CHANGELOG.md")).unwrap().contains("1.1.0"),
+        "changelog render must never write disk"
+    );
+}
+
+#[test]
+fn plugin_verify_and_check_match_feature_gate() {
+    let dir = setup_repo();
+    let root = dir.path();
+
+    let out = Command::new(bin())
+        .current_dir(root)
+        .args(["plugin", "verify", "--json", "--no-ci"])
+        .output()
+        .expect("plugin verify");
+
+    if cfg!(feature = "plugins") {
+        assert_eq!(out.status.code(), Some(0));
+        let doc: Value = serde_json::from_str(String::from_utf8_lossy(&out.stdout).trim()).expect("JSON stdout");
+        assert_eq!(doc["ok"], true);
+        assert_eq!(doc["checked"], 0);
+    } else {
+        assert_eq!(out.status.code(), Some(1));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let err: Value = serde_json::from_str(stderr.trim()).expect("JSON error envelope");
+        assert!(err["error"]["message"].as_str().unwrap().contains("plugins"));
+    }
+
+    let check = Command::new(bin())
+        .current_dir(root)
+        .args(["plugin", "check", "--json", "--no-ci"])
+        .output()
+        .expect("plugin check");
+    if cfg!(feature = "plugins") {
+        assert_eq!(check.status.code(), Some(0));
+    } else {
+        assert_eq!(check.status.code(), Some(1));
+    }
+}

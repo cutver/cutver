@@ -47,6 +47,7 @@ pub fn print_error_prefixed(code: FailureCode, prefix: &str, msg: impl std::fmt:
 
 pub fn run(args: Cli) -> i32 {
     machine::select(&args.command);
+    crate::cli::events::select(args.global.events);
     ci::select(ci::CiMode::from_flags(args.global.ci, args.global.no_ci));
     // The same seam `--ci` uses (S1): one global flag resolved before dispatch picks a command, so
     // no command can be the reason a plugin's diagnostics are unreachable. It is written to the
@@ -275,6 +276,11 @@ pub fn run(args: Cli) -> i32 {
                 Err(code) => code,
             },
             ConfigCommands::Schema { .. } => super::config_ops::run_config_schema(),
+            ConfigCommands::Migrate { dry_run, json } => match load_config(&warnings, root, args.global.config) {
+                Ok(c) => super::config_ops::run_config_migrate(&c, dry_run, json),
+                Err(code) => code,
+            },
+            ConfigCommands::Completions { shell } => super::completions::run_config_completions(shell),
         },
         Commands::Repo { command } => match command {
             RepoCommands::Open {

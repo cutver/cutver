@@ -49,6 +49,7 @@ Utilities to extract and inspect release notes from `CHANGELOG.md`; `latest` pri
 ```text
 cutver changelog latest [-H/--include-header] [-p/--path <PATH>] [--template <PATH>] [--json]
 cutver changelog show <VERSION> [-H/--include-header] [-p/--path <PATH>] [--template <PATH>] [--json]
+cutver changelog render <VERSION> [--from <REF>] [--to <REF>] [--template <PATH>] [--json]
 cutver changelog open [TARGET] [--print-url] [--browser <BROWSER>]
 ```
 
@@ -56,6 +57,8 @@ cutver changelog open [TARGET] [--print-url] [--browser <BROWSER>]
 | :--- | :--- | :--- |
 | `-H` | `--include-header` | Keeps the release heading the entry was extracted from. |
 | `-p <PATH>` | `--path <PATH>` | Reads this changelog file instead of the one `cutver.toml` declares or `CHANGELOG.md`. |
+| | `--from <REF>` | `render` only: start Git ref (defaults to latest release tag). |
+| | `--to <REF>` | `render` only: end Git ref (defaults to `HEAD`). |
 | | `--template <PATH>` | Renders the body through an arbitrary MiniJinja template file. |
 | | `--json` | Prints the release context as one JSON object on stdout instead of the rendered notes. |
 
@@ -144,8 +147,12 @@ cutver plugin restore [--registry <BASE>] [--dry-run]
 cutver plugin update [NAME] [--version <VERSION>] [--registry <BASE>] [--dry-run]
 cutver plugin info <NAME> [--registry <BASE>] [--json]
 cutver plugin search [QUERY] [--registry <BASE>] [--json]
+cutver plugin verify [--json]
+cutver plugin check [--json]
 cutver plugin remove <NAME> [--keep-artifact]
 ```
+
+`plugin verify` checks artifact presence and SHA-256 digests; `plugin check` also validates driver and grant initialization. Both accept `--json`.
 
 ```bash
 cutver plugin schema

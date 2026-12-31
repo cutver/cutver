@@ -14,9 +14,9 @@ mod tests;
 mod workspace;
 
 pub use commands::{BumpLevel, ChangelogCommands, Channel, Cli, Commands};
-pub use config::ConfigCommands;
+pub use config::{ConfigCommands, ShellKind};
 pub use gate::GateCommands;
-pub use global::GlobalArgs;
+pub use global::{EventsFormat, GlobalArgs};
 pub use manifest::ManifestCommands;
 pub use normalize::{MOVED, Moved, normalize_args};
 pub use plugin::{

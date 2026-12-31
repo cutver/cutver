@@ -311,6 +311,46 @@
     },
     {
       "feature_gate": null,
+      "id": "config.migrate",
+      "mutating": false,
+      "noun": "config",
+      "requires_authorization": false,
+      "verb": "migrate"
+    },
+    {
+      "feature_gate": null,
+      "id": "config.completions",
+      "mutating": false,
+      "noun": "config",
+      "requires_authorization": false,
+      "verb": "completions"
+    },
+    {
+      "feature_gate": null,
+      "id": "changelog.render",
+      "mutating": false,
+      "noun": "changelog",
+      "requires_authorization": false,
+      "verb": "render"
+    },
+    {
+      "feature_gate": "plugins",
+      "id": "plugin.verify",
+      "mutating": false,
+      "noun": "plugin",
+      "requires_authorization": false,
+      "verb": "verify"
+    },
+    {
+      "feature_gate": "plugins",
+      "id": "plugin.check",
+      "mutating": false,
+      "noun": "plugin",
+      "requires_authorization": false,
+      "verb": "check"
+    },
+    {
+      "feature_gate": null,
       "id": "repo.info",
       "mutating": false,
       "noun": "repo",

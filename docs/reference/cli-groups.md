@@ -117,9 +117,11 @@ cutver config init --update [OPTIONS]
 cutver config show [--json]
 cutver config validate [--json]
 cutver config schema [--json]
+cutver config migrate [--dry-run] [--json]
+cutver config completions <SHELL>
 ```
 
-`config show` prints the resolved configuration summary; `config validate` verifies syntax, unknown keys, and manifest declarations; `config schema` prints the canonical Draft 2020-12 machine-contract JSON Schema. All accept `--json`.
+`config show` prints the resolved configuration summary; `config validate` verifies syntax, unknown keys, and manifest declarations; `config schema` prints the canonical Draft 2020-12 machine-contract JSON Schema; `config migrate` reports deprecated keys (`--dry-run`, `--json`); `config completions` emits shell completions (`bash`, `zsh`, `fish`, `powershell`).
 
 | Flag | Long Option | Description |
 | :--- | :--- | :--- |

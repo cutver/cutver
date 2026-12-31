@@ -293,6 +293,11 @@
         "config.show",
         "config.validate",
         "config.schema",
+        "config.migrate",
+        "config.completions",
+        "changelog.render",
+        "plugin.verify",
+        "plugin.check",
         "repo.info"
       ],
       "type": "string"

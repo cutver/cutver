@@ -39,7 +39,8 @@ pub fn run_release_apply(
             return 1;
         }
     };
-    let engine = CutverEngine::system();
+    let ports = crate::ports::EnginePorts::system().with_events(crate::cli::events::sink());
+    let engine = CutverEngine::new(ports, crate::engine::PolicyEngine::default());
     let planned = match engine.plan_release(config, level.into(), channel, None, None) {
         Ok(p) => p,
         Err(err) => {
@@ -78,7 +79,9 @@ pub fn run_release_apply(
 
 /// Verifies release readiness across manifest drift, clean working tree, and required gates.
 pub fn run_release_verify(config: &Config, json: bool) -> i32 {
-    let doctor = match CutverEngine::system().doctor(config) {
+    let ports = crate::ports::EnginePorts::system().with_events(crate::cli::events::sink());
+    let engine = CutverEngine::new(ports, crate::engine::PolicyEngine::default());
+    let doctor = match engine.doctor(config) {
         Ok(report) => report,
         Err(err) => {
             print_error(FailureCode::Doctor, err);

@@ -92,6 +92,46 @@ pub fn run_config_schema() -> i32 {
     }
 }
 
+#[derive(Serialize)]
+struct MigrationItem {
+    message: String,
+    removal_version: String,
+}
+
+#[derive(Serialize)]
+struct ConfigMigrateDoc {
+    clean: bool,
+    dry_run: bool,
+    deprecations: Vec<MigrationItem>,
+}
+
+pub fn run_config_migrate(config: &Config, dry_run: bool, json: bool) -> i32 {
+    let deprecations: Vec<MigrationItem> = config
+        .deprecations
+        .iter()
+        .map(|d| MigrationItem {
+            message: d.message(),
+            removal_version: crate::config::REMOVAL_VERSION.to_string(),
+        })
+        .collect();
+    let doc = ConfigMigrateDoc {
+        clean: deprecations.is_empty(),
+        dry_run,
+        deprecations,
+    };
+    if json {
+        return print_json(doc);
+    }
+    if doc.clean {
+        println!("cutver.toml uses no deprecated keys");
+        return 0;
+    }
+    for item in &doc.deprecations {
+        println!("[remove in {}] {}", item.removal_version, item.message);
+    }
+    0
+}
+
 fn print_json<T: Serialize>(doc: T) -> i32 {
     match serde_json::to_string(&Versioned::new(&doc)) {
         Ok(line) => {

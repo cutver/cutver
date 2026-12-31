@@ -26,6 +26,18 @@ pub enum PluginCommands {
     Search(PluginSearchArgs),
     /// Print canonical JSON Schema for the plugin wire contract (envelope and all capabilities)
     Schema,
+    /// Verify plugin artifact presence and SHA-256 digests against `cutver.toml`
+    Verify {
+        /// Print verification results as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check plugin artifacts, digests, driver initialization, and grant health
+    Check {
+        /// Print check results as one JSON object on stdout
+        #[arg(long)]
+        json: bool,
+    },
     /// Remove a `[plugins.<name>]` declaration and its unreferenced cached artifact
     Remove {
         /// Name of the plugin to remove (as declared under `[plugins.<name>]`)

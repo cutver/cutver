@@ -14,7 +14,7 @@ pub use output::execute_changelog_output;
 
 pub use super::changelog_context::{
     extract_heading_date, find_raw_heading_version, load_optional_config, load_template_file, resolve_prefix,
-    resolve_release_tag_and_prefix,
+    resolve_release_tag_and_prefix, root_dir_for,
 };
 use super::dispatch::print_error;
 use super::loading::resolve_changelog_path;
@@ -271,6 +271,22 @@ pub fn run_changelog(
             let format = ChangelogFormat::from_options(json, template, include_header);
             run_changelog_show(warnings, root, config_override, &target_path, &version, format)
         }
+        ChangelogCommands::Render {
+            version,
+            from,
+            to,
+            template,
+            json,
+        } => super::changelog_render::run_render(
+            warnings,
+            root,
+            config_override,
+            &version,
+            from.as_deref(),
+            to.as_deref(),
+            template.as_deref(),
+            json,
+        ),
         ChangelogCommands::Open {
             target,
             print_url,
@@ -363,24 +379,6 @@ pub fn run_changelog_show(
         context_supplier,
         markdown_supplier,
     )
-}
-
-/// The directory git queries run against.
-///
-/// A relative `--path` has an empty parent, and an empty path is not a directory: handing it to `git`
-/// as the working directory failed with an opaque OS error instead of the `"."` this fallback means.
-fn root_dir_for(cfg: Option<&config::Config>, target_path: &Path, root: Option<&Path>) -> PathBuf {
-    cfg.map(|c| c.root_dir.clone())
-        .or_else(|| {
-            target_path
-                .parent()
-                .filter(|parent| !parent.as_os_str().is_empty())
-                .map(Path::to_path_buf)
-        })
-        // A read that resolved no configuration still runs its git queries somewhere: the repository
-        // the invocation named, when it named one, and else the `"."` this fallback always meant.
-        .or_else(|| root.map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 #[cfg(test)]

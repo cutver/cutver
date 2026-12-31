@@ -49,6 +49,11 @@ export type OperationId =
   | "config.show"
   | "config.validate"
   | "config.schema"
+  | "config.migrate"
+  | "config.completions"
+  | "changelog.render"
+  | "plugin.verify"
+  | "plugin.check"
   | "repo.info"
 ;
 
@@ -91,6 +96,11 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   { id: "config.show", noun: "config", verb: "show", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "config.validate", noun: "config", verb: "validate", mutating: false, requires_authorization: false, feature_gate: null },
   { id: "config.schema", noun: "config", verb: "schema", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "config.migrate", noun: "config", verb: "migrate", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "config.completions", noun: "config", verb: "completions", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "changelog.render", noun: "changelog", verb: "render", mutating: false, requires_authorization: false, feature_gate: null },
+  { id: "plugin.verify", noun: "plugin", verb: "verify", mutating: false, requires_authorization: false, feature_gate: "plugins" },
+  { id: "plugin.check", noun: "plugin", verb: "check", mutating: false, requires_authorization: false, feature_gate: "plugins" },
   { id: "repo.info", noun: "repo", verb: "info", mutating: false, requires_authorization: false, feature_gate: null },
 ] as const;
 

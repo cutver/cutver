@@ -119,6 +119,11 @@ pub const OPERATION_CATALOG: &[OperationSpec] = &[
     ro("config.show", "config", "show", None),
     ro("config.validate", "config", "validate", None),
     ro("config.schema", "config", "schema", None),
+    ro("config.migrate", "config", "migrate", None),
+    ro("config.completions", "config", "completions", None),
+    ro("changelog.render", "changelog", "render", None),
+    ro("plugin.verify", "plugin", "verify", Some("plugins")),
+    ro("plugin.check", "plugin", "check", Some("plugins")),
     ro("repo.info", "repo", "info", None),
 ];
 

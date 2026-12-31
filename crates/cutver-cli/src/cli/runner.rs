@@ -1,6 +1,8 @@
 pub mod bump;
 pub mod changelog;
 pub mod changelog_context;
+pub mod changelog_render;
+pub mod completions;
 pub mod config_ops;
 pub mod dispatch;
 pub mod doctor;

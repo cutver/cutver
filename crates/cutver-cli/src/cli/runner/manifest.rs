@@ -228,7 +228,9 @@ fn run_diff(config: &Config, raw_version: &str, package: Option<&str>, json: boo
             return 1;
         }
     };
-    let diffs = match crate::engine::CutverEngine::system().manifest_diff(config, &target, package) {
+    let ports = crate::ports::EnginePorts::system().with_events(crate::cli::events::sink());
+    let engine = crate::engine::CutverEngine::new(ports, crate::engine::PolicyEngine::default());
+    let diffs = match engine.manifest_diff(config, &target, package) {
         Ok(diffs) => diffs,
         Err(err) => {
             print_error(FailureCode::Bump, err);

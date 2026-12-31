@@ -743,8 +743,6 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
                 "--defer-publish",
                 "--channel",
                 "alpha",
-                "--package",
-                "cutver",
             ],
         ),
         (
@@ -757,8 +755,6 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
                 "--dry-run",
                 "--channel",
                 "alpha",
-                "--package",
-                "cutver",
             ],
         ),
     ] {
@@ -768,7 +764,6 @@ fn a_dispatch_channel_reaches_the_bump_arguments() {
                 ("bump", "minor"),
                 ("channel", "alpha"),
                 ("dry_run", dry_run),
-                ("package", "cutver"),
             ],
         );
         assert_eq!(
@@ -796,7 +791,7 @@ fn an_empty_channel_keeps_todays_bump_arguments() {
         (
             "auto",
             "false",
-            vec!["release", "bump", "auto", "--defer-publish", "--package", "cutver"],
+            vec!["release", "bump", "auto", "--defer-publish"],
         ),
         (
             "minor",
@@ -807,8 +802,6 @@ fn an_empty_channel_keeps_todays_bump_arguments() {
                 "minor",
                 "--defer-publish",
                 "--dry-run",
-                "--package",
-                "cutver",
             ],
         ),
     ] {
@@ -818,7 +811,6 @@ fn an_empty_channel_keeps_todays_bump_arguments() {
                 ("bump", bump),
                 ("channel", ""),
                 ("dry_run", dry_run),
-                ("package", "cutver"),
             ],
         );
         assert_eq!(

@@ -62,7 +62,7 @@ fn format_workspace_header(packages: &[PackagePlan], theme: &Theme) -> String {
     } else {
         theme.muted("no-op")
     };
-    let title = theme.bold("Workspace Release Plan");
+    let title = theme.accent_bright(theme.bold("Workspace Release Plan"));
     format!(
         "{} {title}: {} package(s) ({status})",
         theme.info_icon(),

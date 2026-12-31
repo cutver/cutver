@@ -158,7 +158,7 @@ mod tests {
         let theme = Theme::new(true);
         let line = "## [1.2.0] - 2026-03-01";
         let styled = style_markdown_line(line, &theme);
-        assert!(styled.contains("\x1b[36m\x1b[1m[1.2.0] - 2026-03-01\x1b[0m\x1b[0m"));
+        assert!(styled.contains("\x1b[38;2;56;198;214m\x1b[1m[1.2.0] - 2026-03-01\x1b[0m\x1b[0m"));
     }
 
     #[test]
@@ -174,8 +174,8 @@ mod tests {
         let theme = Theme::new(true);
         let line = "- **cli**: add changelog styling (#72)";
         let styled = style_markdown_line(line, &theme);
-        assert!(styled.contains("\x1b[36m\x1b[1mcli\x1b[0m\x1b[0m"));
-        assert!(styled.contains("\x1b[90m(#72)\x1b[0m"));
+        assert!(styled.contains("\x1b[38;2;56;198;214m\x1b[1mcli\x1b[0m\x1b[0m"));
+        assert!(styled.contains("\x1b[38;2;126;143;150m(#72)\x1b[0m"));
     }
 
     #[test]

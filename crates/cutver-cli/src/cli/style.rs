@@ -1,6 +1,47 @@
 use std::fmt::Display;
 use std::io::IsTerminal;
 
+/// Official Larimar mineral palette tokens from the Cutver design system.
+///
+/// Mirrors Layer 1/2/3 dark volcanic terminal tokens defined in `cutver.dev/src/styles/tokens.css`.
+pub mod larimar {
+    /// Larimar highlight (`#75ddea`).
+    pub const ACCENT_300: (u8, u8, u8) = (117, 221, 234);
+    /// Larimar primary brand/accent (`#38c6d6`).
+    pub const ACCENT_400: (u8, u8, u8) = (56, 198, 214);
+    /// Larimar deep accent (`#1ca3b5`).
+    pub const ACCENT_500: (u8, u8, u8) = (28, 163, 181);
+    /// Larimar ink used on solid Larimar badges (`#041e22`).
+    pub const ACCENT_950: (u8, u8, u8) = (4, 30, 34);
+    /// Volcanic Basalt muted text (`#7e8f96`).
+    pub const BASALT_MUTED: (u8, u8, u8) = (126, 143, 150);
+    /// Volcanic Basalt border and tree connectors (`#324046`).
+    pub const BASALT_BORDER: (u8, u8, u8) = (50, 64, 70);
+    /// Mineral Jade success/verified status (`#5cc489`).
+    pub const VERIFIED: (u8, u8, u8) = (92, 196, 137);
+    /// Amber warning status (`#f0b429`).
+    pub const WARN: (u8, u8, u8) = (240, 180, 41);
+    /// Coral danger/error status (`#f87171`).
+    pub const DANGER: (u8, u8, u8) = (248, 113, 113);
+
+    pub const SGR_ACCENT_BRIGHT: &str = "\x1b[38;2;117;221;234m";
+    pub const SGR_ACCENT: &str = "\x1b[38;2;56;198;214m";
+    pub const SGR_MUTED: &str = "\x1b[38;2;126;143;150m";
+    pub const SGR_BORDER: &str = "\x1b[38;2;50;64;70m";
+    pub const SGR_SUCCESS: &str = "\x1b[38;2;92;196;137m";
+    pub const SGR_WARNING: &str = "\x1b[38;2;240;180;41m";
+    pub const SGR_ERROR: &str = "\x1b[38;2;248;113;113m";
+    pub const SGR_BADGE: &str = "\x1b[1;38;2;4;30;34;48;2;56;198;214m";
+}
+
+/// Color fidelity level selected for a terminal stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorLevel {
+    None,
+    Ansi16,
+    TrueColor,
+}
+
 /// Stream target to evaluate color support for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stream {
@@ -56,61 +97,130 @@ pub fn colors_enabled_with_env(
     is_tty
 }
 
-/// Terminal style configuration.
+/// Pure helper determining whether the terminal environment advertises 24-bit truecolor support.
+pub fn truecolor_enabled_with_env(colorterm: Option<&str>, term_program: Option<&str>, wt_session: bool) -> bool {
+    if let Some(ct) = colorterm {
+        let lower = ct.to_ascii_lowercase();
+        if lower.contains("truecolor") || lower.contains("24bit") {
+            return true;
+        }
+    }
+    if wt_session {
+        return true;
+    }
+    matches!(
+        term_program,
+        Some("WezTerm" | "iTerm.app" | "vscode" | "Alacritty" | "ghostty" | "kitty" | "Hyper")
+    )
+}
+
+/// Resolves the [`ColorLevel`] for the given output stream.
+pub fn color_level_for_stream(stream: Stream) -> ColorLevel {
+    if !colors_enabled_for_stream(stream) {
+        return ColorLevel::None;
+    }
+    let colorterm = std::env::var("COLORTERM").ok();
+    let term_program = std::env::var("TERM_PROGRAM").ok();
+    let wt_session = std::env::var_os("WT_SESSION").is_some_and(|v| !v.is_empty());
+    if truecolor_enabled_with_env(colorterm.as_deref(), term_program.as_deref(), wt_session) {
+        ColorLevel::TrueColor
+    } else {
+        ColorLevel::Ansi16
+    }
+}
+
+/// Terminal style configuration bound to the Larimar mineral palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
-    enabled: bool,
+    level: ColorLevel,
 }
 
 impl Theme {
-    /// Create a theme explicitly enabled or disabled.
+    /// Create a theme explicitly enabled (Larimar truecolor) or disabled.
     pub const fn new(enabled: bool) -> Self {
-        Self { enabled }
+        let level = if enabled {
+            ColorLevel::TrueColor
+        } else {
+            ColorLevel::None
+        };
+        Self { level }
+    }
+
+    /// Create a theme with an explicit color fidelity level.
+    pub const fn with_level(level: ColorLevel) -> Self {
+        Self { level }
     }
 
     /// Auto-detect theme settings for stdout.
     pub fn stdout() -> Self {
-        Self::new(colors_enabled_for_stream(Stream::Stdout))
+        Self::with_level(color_level_for_stream(Stream::Stdout))
     }
 
     /// Auto-detect theme settings for stderr.
     pub fn stderr() -> Self {
-        Self::new(colors_enabled_for_stream(Stream::Stderr))
+        Self::with_level(color_level_for_stream(Stream::Stderr))
     }
 
     /// Returns whether colors are enabled for this theme.
     pub const fn is_enabled(self) -> bool {
-        self.enabled
+        !matches!(self.level, ColorLevel::None)
     }
 
-    /// Accent style: Cyan (target versions, tags, fix commands).
+    /// Returns the active color fidelity level.
+    pub const fn level(self) -> ColorLevel {
+        self.level
+    }
+
+    /// Accent style: Larimar `#38c6d6` (target versions, tags, fix commands).
     pub fn accent<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[36m")
+        self.wrap_semantic(text, larimar::SGR_ACCENT, "\x1b[36m")
     }
 
-    /// Muted style: Dim / Gray (secondary labels, paths).
+    /// Bright accent style: Larimar 300 `#75ddea` (highlights, headers).
+    pub fn accent_bright<T: Display>(&self, text: T) -> String {
+        self.wrap_semantic(text, larimar::SGR_ACCENT_BRIGHT, "\x1b[96m")
+    }
+
+    /// Muted style: Volcanic Basalt `#7e8f96` (secondary labels, paths).
     pub fn muted<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[90m")
+        self.wrap_semantic(text, larimar::SGR_MUTED, "\x1b[90m")
     }
 
-    /// Success style: Soft Green (✔ and success states).
+    /// Border style: Volcanic Basalt `#324046` (box-drawing borders and connectors).
+    pub fn border<T: Display>(&self, text: T) -> String {
+        self.wrap_semantic(text, larimar::SGR_BORDER, "\x1b[90m")
+    }
+
+    /// Success style: Mineral Jade `#5cc489`.
     pub fn success<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[32m")
+        self.wrap_semantic(text, larimar::SGR_SUCCESS, "\x1b[32m")
     }
 
-    /// Warning style: Amber / Yellow (ℹ [DRY RUN] and warnings).
+    /// Warning style: Amber `#f0b429`.
     pub fn warning<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[33m")
+        self.wrap_semantic(text, larimar::SGR_WARNING, "\x1b[33m")
     }
 
-    /// Error style: Coral Red (✖ and error labels).
+    /// Error style: Coral `#f87171`.
     pub fn error<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[31m")
+        self.wrap_semantic(text, larimar::SGR_ERROR, "\x1b[31m")
     }
 
     /// Bold style.
     pub fn bold<T: Display>(&self, text: T) -> String {
-        self.wrap(text, "\x1b[1m")
+        match self.level {
+            ColorLevel::None => text.to_string(),
+            ColorLevel::Ansi16 | ColorLevel::TrueColor => format!("\x1b[1m{text}\x1b[0m"),
+        }
+    }
+
+    /// Solid Larimar mineral pill badge for headers and status callouts.
+    pub fn badge<T: Display>(&self, text: T) -> String {
+        match self.level {
+            ColorLevel::TrueColor => format!("{} {text} \x1b[0m", larimar::SGR_BADGE),
+            ColorLevel::Ansi16 => format!("\x1b[1;36m[{text}]\x1b[0m"),
+            ColorLevel::None => text.to_string(),
+        }
     }
 
     /// Success icon: ✔
@@ -130,7 +240,7 @@ impl Theme {
 
     /// Bullet icon: •
     pub fn bullet(&self) -> String {
-        if self.enabled {
+        if self.is_enabled() {
             self.muted("•")
         } else {
             "•".to_string()
@@ -139,23 +249,21 @@ impl Theme {
 
     /// Arrow icon: ->
     pub fn arrow(&self) -> String {
-        if self.enabled {
+        if self.is_enabled() {
             self.muted("->")
         } else {
             "->".to_string()
         }
     }
 
-    fn wrap<T: Display>(&self, text: T, code: &str) -> String {
-        if self.enabled {
-            format!("{code}{text}\x1b[0m")
-        } else {
-            text.to_string()
+    fn wrap_semantic<T: Display>(&self, text: T, truecolor: &str, ansi16: &str) -> String {
+        match self.level {
+            ColorLevel::TrueColor => format!("{truecolor}{text}\x1b[0m"),
+            ColorLevel::Ansi16 => format!("{ansi16}{text}\x1b[0m"),
+            ColorLevel::None => text.to_string(),
         }
     }
 }
-
-// Global convenience functions detecting stdout/stderr automatically or falling back.
 
 pub fn success_icon() -> String {
     Theme::stdout().success_icon()
@@ -215,50 +323,75 @@ mod tests {
 
     #[test]
     fn test_colors_enabled_logic() {
-        // TTY true, no env -> true
         assert!(colors_enabled_with_env(true, false, None, None));
-        // TTY false, no env -> false
         assert!(!colors_enabled_with_env(false, false, None, None));
-
-        // NO_COLOR=1 disables even on TTY
         assert!(!colors_enabled_with_env(true, true, None, None));
-        // CLICOLOR_FORCE overrides NO_COLOR
         assert!(colors_enabled_with_env(true, true, Some(true), None));
         assert!(colors_enabled_with_env(false, true, Some(true), None));
-        // CLICOLOR_FORCE=0 does not override NO_COLOR
         assert!(!colors_enabled_with_env(true, true, Some(false), None));
-
-        // CLICOLOR=0 disables
         assert!(!colors_enabled_with_env(true, false, None, Some(false)));
-        // CLICOLOR=1 on non-TTY still requires TTY unless CLICOLOR_FORCE
         assert!(!colors_enabled_with_env(false, false, None, Some(true)));
     }
 
     #[test]
-    fn test_theme_colored_output() {
+    fn test_truecolor_detection() {
+        assert!(truecolor_enabled_with_env(Some("truecolor"), None, false));
+        assert!(truecolor_enabled_with_env(Some("24bit"), None, false));
+        assert!(truecolor_enabled_with_env(Some("TRUECOLOR"), None, false));
+        assert!(truecolor_enabled_with_env(None, None, true));
+        assert!(truecolor_enabled_with_env(None, Some("vscode"), false));
+        assert!(truecolor_enabled_with_env(None, Some("WezTerm"), false));
+        assert!(!truecolor_enabled_with_env(None, None, false));
+        assert!(!truecolor_enabled_with_env(Some("256color"), Some("Apple_Terminal"), false));
+    }
+
+    #[test]
+    fn test_theme_larimar_truecolor_output() {
         let theme = Theme::new(true);
+        assert_eq!(theme.level(), ColorLevel::TrueColor);
+        assert_eq!(theme.accent("test"), "\x1b[38;2;56;198;214mtest\x1b[0m");
+        assert_eq!(theme.accent_bright("test"), "\x1b[38;2;117;221;234mtest\x1b[0m");
+        assert_eq!(theme.muted("test"), "\x1b[38;2;126;143;150mtest\x1b[0m");
+        assert_eq!(theme.border("─"), "\x1b[38;2;50;64;70m─\x1b[0m");
+        assert_eq!(theme.success("test"), "\x1b[38;2;92;196;137mtest\x1b[0m");
+        assert_eq!(theme.warning("test"), "\x1b[38;2;240;180;41mtest\x1b[0m");
+        assert_eq!(theme.error("test"), "\x1b[38;2;248;113;113mtest\x1b[0m");
+        assert_eq!(theme.bold("test"), "\x1b[1mtest\x1b[0m");
+        assert_eq!(theme.badge("LAB"), "\x1b[1;38;2;4;30;34;48;2;56;198;214m LAB \x1b[0m");
+        assert_eq!(theme.success_icon(), "\x1b[38;2;92;196;137m✔\x1b[0m");
+        assert_eq!(theme.error_icon(), "\x1b[38;2;248;113;113m✖\x1b[0m");
+        assert_eq!(theme.info_icon(), "\x1b[38;2;240;180;41mℹ\x1b[0m");
+        assert_eq!(theme.bullet(), "\x1b[38;2;126;143;150m•\x1b[0m");
+        assert_eq!(theme.arrow(), "\x1b[38;2;126;143;150m->\x1b[0m");
+    }
+
+    #[test]
+    fn test_theme_ansi16_fallback_output() {
+        let theme = Theme::with_level(ColorLevel::Ansi16);
+        assert_eq!(theme.level(), ColorLevel::Ansi16);
         assert_eq!(theme.accent("test"), "\x1b[36mtest\x1b[0m");
+        assert_eq!(theme.accent_bright("test"), "\x1b[96mtest\x1b[0m");
         assert_eq!(theme.muted("test"), "\x1b[90mtest\x1b[0m");
+        assert_eq!(theme.border("─"), "\x1b[90m─\x1b[0m");
         assert_eq!(theme.success("test"), "\x1b[32mtest\x1b[0m");
         assert_eq!(theme.warning("test"), "\x1b[33mtest\x1b[0m");
         assert_eq!(theme.error("test"), "\x1b[31mtest\x1b[0m");
-        assert_eq!(theme.bold("test"), "\x1b[1mtest\x1b[0m");
-        assert_eq!(theme.success_icon(), "\x1b[32m✔\x1b[0m");
-        assert_eq!(theme.error_icon(), "\x1b[31m✖\x1b[0m");
-        assert_eq!(theme.info_icon(), "\x1b[33mℹ\x1b[0m");
-        assert_eq!(theme.bullet(), "\x1b[90m•\x1b[0m");
-        assert_eq!(theme.arrow(), "\x1b[90m->\x1b[0m");
+        assert_eq!(theme.badge("LAB"), "\x1b[1;36m[LAB]\x1b[0m");
     }
 
     #[test]
     fn test_theme_uncolored_output() {
         let theme = Theme::new(false);
+        assert_eq!(theme.level(), ColorLevel::None);
         assert_eq!(theme.accent("test"), "test");
+        assert_eq!(theme.accent_bright("test"), "test");
         assert_eq!(theme.muted("test"), "test");
+        assert_eq!(theme.border("─"), "─");
         assert_eq!(theme.success("test"), "test");
         assert_eq!(theme.warning("test"), "test");
         assert_eq!(theme.error("test"), "test");
         assert_eq!(theme.bold("test"), "test");
+        assert_eq!(theme.badge("LAB"), "LAB");
         assert_eq!(theme.success_icon(), "✔");
         assert_eq!(theme.error_icon(), "✖");
         assert_eq!(theme.info_icon(), "ℹ");

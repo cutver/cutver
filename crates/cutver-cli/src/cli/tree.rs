@@ -9,12 +9,24 @@ mod workspace;
 /// Renders the simulation mode banner box for `--dry-run`.
 pub fn render_simulation_banner(theme: &Theme) -> String {
     let title = theme.bold("SIMULATION MODE");
-    let top = format!("┌─ {title} {}┐", theme.warning("─".repeat(50)));
-    let middle = format!(
-        "│ {}│",
-        pad_right("No files, commits, or git tags will be modified.", 67)
+    let top = format!(
+        "{} {title} {}{}",
+        theme.border("┌─"),
+        theme.warning("─".repeat(50)),
+        theme.border("┐")
     );
-    let bottom = format!("└{}┘", theme.warning("─".repeat(68)));
+    let middle = format!(
+        "{} {}{}",
+        theme.border("│"),
+        pad_right("No files, commits, or git tags will be modified.", 67),
+        theme.border("│")
+    );
+    let bottom = format!(
+        "{}{}{}",
+        theme.border("└"),
+        theme.warning("─".repeat(68)),
+        theme.border("┘")
+    );
 
     format!("{top}\n{middle}\n{bottom}")
 }

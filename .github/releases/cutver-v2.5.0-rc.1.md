@@ -59,8 +59,8 @@ Maintaining separate hand-written TypeScript definitions for `OperationId`, `Fai
 <summary>Verification boundary</summary>
 
 - Verified via PR `#569` CI (11/11 required checks passed across Linux, macOS, and Windows default and `plugins` matrices, `Publish dry-run`, container build, and contract checks) at merge commit `792eac9`.
-- Verified `cutver release plan minor --channel rc --json` against the prepared `v2.5.0-rc.1` notes path before opening the release preparation pull request.
-- Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` must be published to crates.io in topological order before `release.yml` runs for `v2.5.0-rc.1`.
+- Verified `cutver release plan minor --package cutver --channel rc --json` against the prepared `cutver-v2.5.0-rc.1` notes path before opening the release preparation pull request.
+- Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` must be published to crates.io in topological order before `release.yml` runs for `cutver-v2.5.0-rc.1`.
 - Not yet verified in production: post-RC stable promotion and package-manager manifest updates (run on stable `v2.5.0` only).
 
 </details>

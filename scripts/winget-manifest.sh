@@ -31,7 +31,8 @@ if [ -z "$TAG" ] || [ -z "$DIST" ] || [ -z "$OUT" ]; then
   exit 2
 fi
 
-VERSION="${TAG#v}"
+VERSION="${TAG#cutver-v}"
+VERSION="${VERSION#v}"
 ID="cutver.cutver"
 BASE="https://github.com/cutver/cutver/releases/download/${TAG}"
 NOTES="https://github.com/cutver/cutver/releases/tag/${TAG}"

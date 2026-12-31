@@ -1,5 +1,6 @@
 [workspace]
 versioning = "independent"
+release_units = "independent"
 
 [[manifest]]
 path = "crates/cutver-cli/Cargo.toml"

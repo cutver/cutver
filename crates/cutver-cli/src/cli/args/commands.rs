@@ -6,9 +6,11 @@ pub use crate::semver_bump::Channel;
 use super::config::ConfigCommands;
 use super::gate::GateCommands;
 use super::global::GlobalArgs;
+use super::manifest::ManifestCommands;
 use super::plugin::PluginCommands;
 use super::release::ReleaseCommands;
 use super::repo::RepoCommands;
+use super::workspace::WorkspaceCommands;
 
 /// Cut a release. Bump SemVer. Every project, every language.
 #[derive(Parser, Debug)]
@@ -59,6 +61,16 @@ pub enum Commands {
     Changelog {
         #[command(subcommand)]
         command: ChangelogCommands,
+    },
+    /// Inspect workspace members, dependency graph, and affected packages
+    Workspace {
+        #[command(subcommand)]
+        command: WorkspaceCommands,
+    },
+    /// Inspect, validate, and surgically update declared manifests
+    Manifest {
+        #[command(subcommand)]
+        command: ManifestCommands,
     },
     /// Manage installed plugins
     #[command(hide = !cfg!(feature = "plugins"))]

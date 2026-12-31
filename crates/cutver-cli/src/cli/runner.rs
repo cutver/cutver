@@ -7,11 +7,13 @@ pub mod external;
 pub mod gate;
 pub mod init;
 pub mod loading;
+pub mod manifest;
 pub mod notes_sync;
 pub mod open;
 pub mod plan;
 pub mod plugin;
 pub mod publish;
+pub mod workspace;
 
 #[cfg(test)]
 mod test_support;
@@ -49,6 +51,8 @@ pub use gate::run_gate;
 #[allow(unused_imports)]
 pub use loading::{load_config, resolve_changelog_path};
 #[allow(unused_imports)]
+pub use manifest::run_manifest;
+#[allow(unused_imports)]
 pub use open::run_open;
 #[allow(unused_imports)]
 pub(crate) use plan::{render_plan_json, run_plan};
@@ -56,3 +60,5 @@ pub(crate) use plan::{render_plan_json, run_plan};
 pub use plugin::run_plugin;
 #[allow(unused_imports)]
 pub use publish::{print_publish_summary, render_publish_plan, run_publish};
+#[allow(unused_imports)]
+pub use workspace::run_workspace;

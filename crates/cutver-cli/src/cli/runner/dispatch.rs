@@ -266,6 +266,20 @@ pub fn run(args: Cli) -> i32 {
             run_doctor(&config, check_changelog, check_notes, json)
         }
         Commands::Gate { command } => run_gate(&warnings, root, args.global.config, command),
+        Commands::Workspace { command } => {
+            let config = match load_config(&warnings, root, args.global.config) {
+                Ok(c) => c,
+                Err(code) => return code,
+            };
+            super::workspace::run_workspace(&config, command)
+        }
+        Commands::Manifest { command } => {
+            let config = match load_config(&warnings, root, args.global.config) {
+                Ok(c) => c,
+                Err(code) => return code,
+            };
+            super::manifest::run_manifest(&config, command)
+        }
         Commands::Plugin { command } => run_plugin(&warnings, root, args.global.config, command),
         Commands::External(ref ext_args) => run_external(ext_args),
     }

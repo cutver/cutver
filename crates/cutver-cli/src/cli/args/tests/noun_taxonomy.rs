@@ -241,7 +241,17 @@ fn the_first_level_is_a_noun_and_the_moved_verbs_are_gone() {
     let root = Cli::command();
     let names: Vec<&str> = root.get_subcommands().map(clap::Command::get_name).collect();
 
-    for noun in ["release", "config", "repo", "gate", "changelog", "plugin", "doctor"] {
+    for noun in [
+        "release",
+        "config",
+        "repo",
+        "gate",
+        "changelog",
+        "plugin",
+        "doctor",
+        "workspace",
+        "manifest",
+    ] {
         assert!(names.contains(&noun), "`{noun}` is a first-level noun: {names:?}");
     }
     for verb in ["bump", "plan", "publish", "init", "open", "attest"] {

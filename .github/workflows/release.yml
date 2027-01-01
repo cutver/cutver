@@ -691,7 +691,7 @@ jobs:
           sha256sum cutver-plugins-* > SHA256SUMS
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Sign SHA256SUMS with Cosign
         run: |
@@ -1043,12 +1043,12 @@ jobs:
           bash scripts/winget-submit.sh "${VERSION}" winget
 
       - name: Smoke test fresh Cutver installation
-        # Pinned by commit to main after PR #23 (namespaced <pkg>-v<semver> tags), not by the floating `v1` tag:
+        # Pinned by commit to v1.6.0 (namespaced <pkg>-v<semver> tags), not by the floating `v1` tag:
         # this step installs the binary users get, so whatever runs here has to be a commit someone reviewed.
         # `plugins: true` is mandatory, not a preference: the lean archive is no longer published, so
         # the action's default resolution would ask for an asset this release does not carry.
         # `verify-signature: "true"` verifies `SHA256SUMS.bundle` using the cosign installed above.
-        uses: cutver/setup@6d579545b384a09ed7fa2f6221a05b323846df45
+        uses: cutver/setup@98009526ec9b2da228a47f7e3da4e019fe746dd4
         with:
           version: ${{ needs.version.outputs.tag }}
           plugins: "true"

@@ -1,5 +1,5 @@
 # cutver 2.5.0-rc.1 | Hexagonal Engine, Codegen Contract, MCP Parity, and Larimar CLI
-2026-12-31 | cutver-core 0.10.0 | cutver-pdk 0.4.0 | cutver-macros 0.1.0 | schemaVersion: 1
+2027-01-01 | cutver-core 0.10.0 | cutver-pdk 0.4.0 | cutver-macros 0.1.0 | schemaVersion: 1
 
 Cutver 2.5.0-rc.1 is the release candidate introducing the centralized `CutverEngine` facade, hexagonal I/O ports, `PlanDigest` authorization type-state, generated TypeScript wire contracts, `check.v1` and `publish.v1` plugin contracts, DSSE Ed25519 signed gate attestations, full workspace plan rendering, and the Larimar mineral CLI theme. The CLI crate now lives at `crates/cutver-cli` while keeping the `cutver` binary name and `schemaVersion: 1` contract intact. Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` are published to crates.io ahead of this prerelease.
 
@@ -15,7 +15,7 @@ Cutver 2.5.0-rc.1 is the release candidate introducing the centralized `CutverEn
 | Supply chain and CI | SLSA provenance, native ARM64 builds, `ADR-0021` to `ADR-0025`, and `CONTRACT.md` updates | No | [#562](https://github.com/cutver/cutver/pull/562), [#565](https://github.com/cutver/cutver/pull/565), [#566](https://github.com/cutver/cutver/pull/566) |
 
 > [!NOTE]
-> This is a release candidate on the `rc` channel. Package managers (Homebrew, Scoop, and Winget) stay pinned to `v2.4.0` until `v2.5.0` stable ships. Existing `cutver.toml` files remain valid with no edits.
+> This is a release candidate on the `rc` channel. It is marked as a prerelease (leaving the GitHub `latest` slot on `v2.4.0`), and Homebrew, Scoop, and Winget stay pinned to `v2.4.0` until stable `2.5.0` ships. Existing `cutver.toml` files remain valid with no edits.
 
 ## Hexagonal engine ports and PlanDigest authorization
 
@@ -58,8 +58,7 @@ cutver gate verify --commit <40-hex-sha> --json
 
 *Action required*: no.
 
-- Added post-bump `api-signatures.txt` refresh via `[hooks.post_bump]` (`API_SNAPSHOT=update` and explicit `stage_paths`), fixed `release-smoke` fixture paths after `#567`, pinned `sigstore/cosign-installer@v4.1.4`, and pinned `cutver/setup` to `v1.6.0` (`98009526ec9b2da228a47f7e3da4e019fe746dd4`) ([#571](https://github.com/cutver/cutver/pull/571), [#572](https://github.com/cutver/cutver/pull/572)).
-
+- Added namespaced `<pkg>-v<semver>` independent release pipeline support, `publish-library.yml`, post-bump `api-signatures.txt` refresh via `[hooks.post_bump]` (`API_SNAPSHOT=update` and explicit `stage_paths`), fixed `release-smoke` fixture paths after `#567`, pinned `sigstore/cosign-installer@v4.1.4`, and pinned `cutver/setup` to `v1.6.0` (`98009526ec9b2da228a47f7e3da4e019fe746dd4`) ([#570](https://github.com/cutver/cutver/pull/570), [#571](https://github.com/cutver/cutver/pull/571), [#572](https://github.com/cutver/cutver/pull/572)).
 - Added `check.v1` diagnostic plugin contract (ADR-0015) and `publish.v1` publishing plugin contract (ADR-0016) across `cutver-pdk 0.4.0`, `cutver-core 0.10.0`, and `cutver-cli` ([#569](https://github.com/cutver/cutver/pull/569)).
 - Added `crates/cutver-macros` with `cutver_op` and `cutver_capability` procedural macros for operation metadata and contract consistency ([#568](https://github.com/cutver/cutver/pull/568), [#569](https://github.com/cutver/cutver/pull/569)).
 - Migrated the root CLI crate into `crates/cutver-cli` so workspace layout separates binary, core engine, PDK, macros, MCP adapter, and codegen ([#567](https://github.com/cutver/cutver/pull/567)).
@@ -68,7 +67,7 @@ cutver gate verify --commit <40-hex-sha> --json
 
 ## What this release does not include
 
-- Stable promotion of `v2.5.0` or updates to Homebrew, Scoop, or Winget manifests (deferred to the stable release).
+- Stable promotion of `2.5.0`, moving the GitHub `latest` slot off `v2.4.0`, or updates to Homebrew, Scoop, or Winget manifests (deferred to the stable release).
 - Publication of `cutver-mcp` to crates.io (`publish = false` in `crates/cutver-mcp/Cargo.toml`).
 - Desktop UI binaries (`cutver-app` ships from its own repository).
 
@@ -76,8 +75,9 @@ cutver gate verify --commit <40-hex-sha> --json
 <summary>Verification boundary</summary>
 
 - Verified via PR `#569` CI (11/11 required checks passed across Linux, macOS, and Windows default and `plugins` matrices, `Publish dry-run`, container build, and contract checks) at merge commit `792eac9`.
-- Verified `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` published on crates.io (`yanked: false`) ahead of `cutver-v2.5.0-rc.1`.
-- Verified Ed25519 signed gate attestations and release workflow pins via `attest_security_contract` (4/4), `release_pipeline_contract` (59/59), `api_signatures` (17/17), and release run `53089405940` (`Check & Version`, 8/8 `Build plugins`, 8/8 `Smoke plugins`, and `Attest the release gates` passed).
-- Not yet verified in production: post-RC stable promotion and package-manager manifest updates (run on stable `v2.5.0` only).
+- Verified companion crates published on crates.io (`yanked: false`): `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0`.
+- Verified end-to-end release publication via run [`53094031670`](https://github.com/cutver/cutver/actions/runs/53094031670) (`Check & Version`, 8/8 `Build plugins` with `plugins,attest-verify`, 8/8 `Smoke plugins`, DSSE Ed25519 `Attest the release gates`, Cosign `v4.1.4` `SHA256SUMS.bundle`, SLSA build provenance, `cutver 2.5.0-rc.1` published to crates.io with `yanked: false`, and live `cutver/setup@v1.6.0` smoke verification with `verify-signature: "true"`).
+- Verified Ed25519 signed gate attestations and release workflow pins via `attest_security_contract` (4/4), `release_pipeline_contract` (59/59), and `api_signatures` (17/17).
+- Not yet verified in production: post-RC stable promotion and package-manager manifest updates (run on stable `2.5.0` only).
 
 </details>

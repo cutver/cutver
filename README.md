@@ -8,7 +8,7 @@
 
 # Cutver
 
-Two-phase release platform for polyglot repositories. One `cutver.toml` bumps manifests, checks preflights, credentials, notes, and CI gates before writing disk, renders the changelog, and separates the release commit from tagging and publishing.
+Two-phase release platform for polyglot repositories. Bump manifests, check signed gates, write changelogs, and publish only after verification passes.
 
 [![CI](https://github.com/cutver/cutver/actions/workflows/ci.yml/badge.svg)](https://github.com/cutver/cutver/actions/workflows/ci.yml)
 [![Release](https://github.com/cutver/cutver/actions/workflows/release.yml/badge.svg)](https://github.com/cutver/cutver/actions/workflows/release.yml)
@@ -19,10 +19,9 @@ Two-phase release platform for polyglot repositories. One `cutver.toml` bumps ma
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#what-it-does-today">Capabilities</a> ·
-  <a href="#platform-ecosystem">Ecosystem</a> ·
+  <a href="#capabilities">Capabilities</a> ·
+  <a href="#ecosystem">Ecosystem</a> ·
   <a href="#plugins">Plugins</a> ·
-  <a href="#planned-work">Planned work</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://cutver.dev">cutver.dev</a>
 </p>
@@ -37,22 +36,22 @@ Two-phase release platform for polyglot repositories. One `cutver.toml` bumps ma
 
 </div>
 
-## What it does today
+## Capabilities
 
-Tags that land before CI, credentials, or release notes pass leave broken releases behind. Cutver validates declared prerequisites before mutating the working tree and splits cutting the bump commit from tagging and publishing, so each attested `[publish]` step can resume on the same commit after a failure.
+Tags that land before CI, credentials, or release notes pass leave broken releases behind. Cutver validates declared prerequisites before mutating the working tree and splits cutting the release commit from tagging and publishing, so attested publish steps resume on the same commit after a failure.
 
 | Capability | Observable behavior |
 | :--- | :--- |
-| Two-phase release | `cutver release bump --defer-publish` updates manifests, changelog, and commits without tagging; `cutver release publish` tags and ships after smoke tests or note edits, and `--resume --commit <SHA>` continues past attested `[publish]` steps. |
-| Fail before writing | `[needs.<phase>]`, `[gates]`, and `[release_notes]` reject missing credentials, unattested CI gates, or missing/blank notes before modifying files. |
-| Polyglot workspaces | Dependency graphs, cycle checks, lockfile guards, atomic cascades, and independent `--package <NAME>` releases across Cargo, Node/JS/TS (`npm`, `pnpm`, `yarn`, `bun`), Python (`pyproject.toml`), and Go (`go.mod`). |
-| Channels, notes, and hooks | Custom SemVer 2.0 prerelease channels (`--channel <name>`), `cutver release promote`, tag-preserving `cutver release notes-sync` via `forge.v1`, and structured `[hooks]` across 12 lifecycle slots including `on_rollback` and `on_publish_failed`. |
-| Signed supply chain | Release workflows create SSH-signed commits and tags, keyless Cosign signatures (`SHA256SUMS.bundle`), and SLSA Build Provenance attestations (`actions/attest@v4`) verifiable with `gh attestation verify`. |
-| Contract, core, and MCP | `--json` and `--report` emit `schemaVersion: 1` payloads (exit codes `0`, `1`, `2`); `cutver-core` exposes the Rust engine and `cutver-mcp` serves 21 tools over `rmcp` (MCP `2026-07-28`) with per-root locks. |
+| Two-phase release | `cutver release bump --defer-publish` updates manifests, changelog, and commits without tagging; `cutver release publish` tags and ships after smoke checks or note edits, and `--resume --commit <SHA>` continues past attested publish steps. |
+| Fail-closed gates | `[needs.<phase>]`, `[gates]`, `[gates.trust]`, and `[release_notes]` reject missing credentials, missing or untrusted gate attestations, and blank notes before modifying files; `cutver doctor --fix` remediates supported drift transactionally. |
+| Polyglot workspaces | Dependency graphs, cycle checks, lockfile guards, atomic cascades, full workspace `cutver release plan` trees, and independent `--package <NAME>` releases across Cargo, Node/JS/TS, Python, and Go. |
+| Channels, notes, and hooks | Custom SemVer prerelease channels (`--channel <name>`), `cutver release promote`, tag-preserving `cutver release notes-sync`, and lifecycle hooks across pre-bump, post-bump, publish, rollback, and failure stages. |
+| Signed supply chain | Release workflows sign commits, tags, gate verdicts (`cutver gate verify`), checksums, and build provenance before promoting a release. |
+| Automation and MCP | `--json` and `--report` emit versioned machine contracts; the workspace also ships an embeddable engine crate and the `cutver-mcp` stdio server for coding agents. |
 
 ## Quick start
 
-Package managers and containers ship the plugin-enabled build (`cutver-plugins-<version>-<slug>`). Building from source requires Rust 1.99+ (`cargo install cutver` builds lean without WASM; pass `--features plugins` to enable WebAssembly plugins).
+Package managers and containers ship the plugin-enabled build. `cargo install cutver` builds lean without the WebAssembly runtime; pass `--features plugins` to enable plugins or `--features plugins,attest-verify` to include offline gate signature verification.
 
 | Platform | Install |
 | :--- | :--- |
@@ -60,7 +59,7 @@ Package managers and containers ship the plugin-enabled build (`cutver-plugins-<
 | Windows (Scoop) | `scoop bucket add cutver https://github.com/cutver/scoop-bucket && scoop install cutver` |
 | macOS / Linux (Homebrew) | `brew install cutver/tap/cutver` |
 | Rust (Cargo) | `cargo install cutver --features plugins` |
-| Container | `docker pull ghcr.io/cutver/cutver:latest` (`:plugins` points to the same digest) |
+| Container | `docker pull ghcr.io/cutver/cutver:latest` |
 
 Initialize `cutver.toml`, check manifest health, and inspect the next release plan:
 
@@ -70,7 +69,7 @@ cutver doctor
 cutver release plan
 ```
 
-Expected result: `cutver config init` writes `cutver.toml` from detected manifests, `cutver doctor` exits `0` when versions agree, and `cutver release plan` prints the deduced next version. `doctor` and `release plan` are read-only; delete `cutver.toml` to undo `config init`.
+Expected result: `cutver config init` writes `cutver.toml` from detected manifests, `cutver doctor` exits `0` when versions agree, and `cutver release plan` renders the deduced release plan. `doctor` and `release plan` are read-only; delete `cutver.toml` to undo `config init`.
 
 ### Two-phase release example
 
@@ -111,45 +110,27 @@ Run `cutver release bump auto` without `--defer-publish` to execute both phases 
 cutver release notes-sync --tag v1.3.0 --notes-file .github/releases/v1.3.0.md
 ```
 
-## Platform ecosystem
+## Ecosystem
 
-| Component | Role |
+| Project | Role |
 | :--- | :--- |
-| [cutver.dev](https://cutver.dev) | Official website, guides, and remote docs MCP server. |
-| [cutver/setup](https://github.com/cutver/setup) | GitHub Action installing `cutver` and `cutver-mcp` with `SHA256SUMS` checks and opt-in Cosign bundle verification. |
-| [cutver/release-pr](https://github.com/cutver/release-pr) | Rolling Release PR GitHub Action built over the two-phase `--json` contract. |
-| [cutver/plugins](https://github.com/cutver/plugins) & [cutver/registry](https://github.com/cutver/registry) | 8 official sandboxed WASM plugins and the declarative index with SHA-256 digests. |
-| [cutver/skills](https://github.com/cutver/skills) | Official AI coding agent skills for Cutver 2.x workflows. |
-| `cutver-core` & `cutver-mcp` | Embeddable Rust release engine and sibling MCP stdio server inside this workspace. |
+| [cutver.dev](https://cutver.dev) | Official website, guides, references, and remote docs MCP server. |
+| [cutver/setup](https://github.com/cutver/setup) | GitHub Action that installs, caches, and verifies `cutver` and `cutver-mcp` across Linux, macOS, and Windows runners. |
+| [cutver/release-pr](https://github.com/cutver/release-pr) | GitHub Action for rolling Release PRs built on Cutver's two-phase release lifecycle. |
+| [cutver/plugins](https://github.com/cutver/plugins) & [cutver/registry](https://github.com/cutver/registry) | Official first-party plugins and the declarative catalog with capabilities and integrity digests. |
+| [cutver/skills](https://github.com/cutver/skills) | Official AI coding agent skills for Cutver release workflows, gates, changelogs, and plugins. |
+| `cutver-core` & `cutver-mcp` | Embeddable release engine crate and sibling MCP stdio server inside this workspace. |
 
 ## Plugins
 
-Five pipeline stages accept typed plugins over one versioned JSON envelope (`PROTOCOL_VERSION = "1"`):
+Cutver routes extension points through one versioned JSON envelope covering manifests, lifecycle hooks, changelogs, versioning schemes, forges, diagnostic checks, and registry publishers. Plugins run as capability-sandboxed WebAssembly modules or timeout-bounded child processes, with SHA-256 verification on install and every load.
 
-| Slot | Responsibility |
-| :--- | :--- |
-| `manifest.v1` | Read, write, and query dependencies and lockfiles for custom manifest formats. |
-| `lifecycle.v1` | React to 12 events (`on_pre_bump` through `on_post_release`, `on_pre_publish`, `on_pre_promote`, `on_rollback`, `on_publish_failed`). |
-| `changelog.v1` | Render release notes deterministically without network access. |
-| `versioning.v1` | Compute the next version with custom schemes such as CalVer. |
-| `forge.v1` | Execute idempotent `upsert_release`, `sync_notes`, and `upload_asset` calls against a forge. |
-
-Plugins run as capability-sandboxed WASM modules (`runtime = "wasm"`) or timeout-bounded child processes (`runtime = "process"`), with SHA-256 verification on install and every load. Official plugins in [`cutver/registry`](https://github.com/cutver/registry): `github-publish`, `gitlab-publish`, `gitea-publish`, `webhook-notify`, `helm-chart`, `calver`, `keepachangelog`, and `github-releases`.
+Browse verified plugins in [`cutver/registry`](https://github.com/cutver/registry) or review the capability contracts in [Plugin Capabilities](docs/guides/plugin-capabilities.md).
 
 ```bash
-cutver plugin schema > cutver-plugin-contract.schema.json
 cutver plugin search
+cutver plugin schema > cutver-plugin-contract.schema.json
 ```
-
-## Planned work
-
-Accepted proposals and tracked items beyond `v2.4.0`:
-
-- Tamper-resistant gate attestations with Sigstore bundles and DSSE: [ADR-0021](docs/adr/0021-tamper-resistant-gate-attestations-with-sigstore-and-dsse.md) and [#561](https://github.com/cutver/cutver/issues/561)
-- Pluggable `doctor` and preflight checks (`check.v1`): [ADR-0015](docs/adr/0015-check-v1-capability-for-pluggable-doctor-and-preflight-guards.md)
-- Typed registry publishers (`publish.v1`): [ADR-0016](docs/adr/0016-publish-v1-capability-for-typed-registry-publishers.md)
-- Transactional `doctor --fix` remediation: [ADR-0018](docs/adr/0018-transactional-doctor-fix-remediation.md)
-- Move root CLI crate into `crates/cutver-cli`: [#555](https://github.com/cutver/cutver/issues/555)
 
 ## Documentation
 
@@ -160,11 +141,11 @@ Accepted proposals and tracked items beyond `v2.4.0`:
 | Release safety and CI | [Gates](docs/guides/gates.md) · [GitHub Actions](docs/integrations/github-actions.md) · [Release PR Workflow](docs/integrations/release-pr-workflow.md) · [Production Workflow](docs/integrations/production-release-workflow.md) · [Containers](docs/integrations/containers.md) |
 | MCP and agents | [MCP Server](docs/integrations/mcp.md) · [MCP Tools](docs/reference/mcp-tools.md) · [AI Coding Skills](docs/integrations/agent-skills.md) |
 | Monorepos and plugins | [Monorepos](docs/guides/monorepos.md) · [Plugin Overview](docs/guides/plugin-overview.md) · [Capabilities](docs/guides/plugin-capabilities.md) · [Authoring](docs/guides/plugin-authoring.md) · [Process Runtime](docs/guides/plugin-process-runtime.md) |
-| Internals and policy | [Architecture](docs/internals/design.md) · [Pipeline and Atomicity](docs/internals/pipeline.md) · [Release Resume](docs/internals/release-resume.md) · [Versioning Policy](docs/reference/versioning-policy.md) |
+| Internals and roadmap | [Architecture](docs/internals/design.md) · [Pipeline and Atomicity](docs/internals/pipeline.md) · [Release Resume](docs/internals/release-resume.md) · [Versioning Policy](docs/reference/versioning-policy.md) · [ADRs](https://github.com/cutver/cutver/tree/main/docs/adr) · [Issues](https://github.com/cutver/cutver/issues) |
 | Contributing | [Contributing](CONTRIBUTING.md) · [Governance](https://github.com/cutver/.github/blob/main/GOVERNANCE.md) · [Local Gate](docs/internals/local-gate.md) · [Insignia](docs/reference/insignia.md) · [Accessibility](docs/accessibility.md) |
 
 ## Security and license
 
-Cutver sends no telemetry; network traffic occurs only during git pushes, plugin installs or searches, or configured hooks and publish commands. Configured `[hooks]` and `[publish]` commands execute in your shell. Native `runtime = "process"` plugins start from `env_clear()` with only a minimal system baseline and keys declared in `permissions.env`. Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
+Cutver sends no telemetry; network traffic occurs only during Git pushes, plugin installs or searches, or configured hooks and publish commands. Configured `[hooks]` and `[publish]` commands execute in your shell. Native process plugins start with a cleared environment containing only a minimal system baseline and keys declared in `permissions.env`. Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
 MIT © [Cutver Authors](https://github.com/cutver/cutver) & [Row0902](https://github.com/Row0902)

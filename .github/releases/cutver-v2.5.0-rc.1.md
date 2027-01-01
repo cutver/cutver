@@ -1,7 +1,7 @@
 # cutver 2.5.0-rc.1 | Hexagonal Engine, Codegen Contract, MCP Parity, and Larimar CLI
 2026-12-31 | cutver-core 0.10.0 | cutver-pdk 0.4.0 | cutver-macros 0.1.0 | schemaVersion: 1
 
-Cutver 2.5.0-rc.1 is the release candidate introducing the centralized `CutverEngine` facade, hexagonal I/O ports, `PlanDigest` authorization type-state, generated TypeScript wire contracts, `check.v1` and `publish.v1` plugin contracts, full workspace plan rendering, and the Larimar mineral CLI theme. The CLI crate now lives at `crates/cutver-cli` while keeping the `cutver` binary name and `schemaVersion: 1` contract intact. Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` are published in topological order ahead of this prerelease.
+Cutver 2.5.0-rc.1 is the release candidate introducing the centralized `CutverEngine` facade, hexagonal I/O ports, `PlanDigest` authorization type-state, generated TypeScript wire contracts, `check.v1` and `publish.v1` plugin contracts, DSSE Ed25519 signed gate attestations, full workspace plan rendering, and the Larimar mineral CLI theme. The CLI crate now lives at `crates/cutver-cli` while keeping the `cutver` binary name and `schemaVersion: 1` contract intact. Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` are published to crates.io ahead of this prerelease.
 
 ## At a glance
 
@@ -11,6 +11,7 @@ Cutver 2.5.0-rc.1 is the release candidate introducing the centralized `CutverEn
 | Workspace layout | Moved root CLI crate into `crates/cutver-cli`; added `crates/cutver-macros` and `crates/xtask` codegen | No | [#567](https://github.com/cutver/cutver/pull/567), [#568](https://github.com/cutver/cutver/pull/568), [#569](https://github.com/cutver/cutver/pull/569) |
 | Plugin contracts | Added `check.v1` (ADR-0015) and `publish.v1` (ADR-0016) guest contracts, golden fixtures, and schemas | No | [#569](https://github.com/cutver/cutver/pull/569) |
 | CLI and MCP parity | Full workspace `cutver release plan` human tree, Larimar `Theme`, Wave 4 nouns, and 44-tool `cutver-mcp` parity | No | [#568](https://github.com/cutver/cutver/pull/568), [#569](https://github.com/cutver/cutver/pull/569) |
+| Signed gate attestations | DSSE Ed25519 signing and fail-closed verification for `smoke` and `smoke-plugins` gates via `[gates.trust]` and `attest-verify` | No | [#571](https://github.com/cutver/cutver/pull/571) |
 | Supply chain and CI | SLSA provenance, native ARM64 builds, `ADR-0021` to `ADR-0025`, and `CONTRACT.md` updates | No | [#562](https://github.com/cutver/cutver/pull/562), [#565](https://github.com/cutver/cutver/pull/565), [#566](https://github.com/cutver/cutver/pull/566) |
 
 > [!NOTE]
@@ -39,9 +40,25 @@ Maintaining separate hand-written TypeScript definitions for `OperationId`, `Fai
 
 `crates/xtask` now generates `contracts/generated/cutver-contract.ts` directly from `cutver_core::contract`. In `cutver-cli`, `cutver release plan` renders the full workspace tree when `--package` is omitted, and output styling uses the Larimar mineral `Theme` across `None`, `Ansi16`, and `TrueColor` levels. `cutver-mcp` reaches 44-tool parity against the engine operation catalog.
 
+## Cryptographically signed gate attestations
+
+[#571](https://github.com/cutver/cutver/pull/571) | ADR-0021
+*Action required*: no.
+
+Gate attestations written during previous releases recorded plain JSON verdicts with no cryptographic signature, so `cutver release publish` trusted the file contents on disk rather than a verifiable key. The release binary also compiled without the `attest-verify` feature.
+
+Release builds now compile with `--features plugins,attest-verify`, and `cutver.toml` declares `[gates.trust]` with `require_signed = true` and the repository Ed25519 public key. The `attest` job fails closed when `CUTVER_GATE_SIGNING_KEY` is absent, signs both `smoke` and `smoke-plugins` as in-toto Statement v1 payloads inside DSSE v1.0.2 Ed25519 envelopes via `cutver gate attest --sign-key`, and verifies both verdicts with `cutver gate verify --commit` before `publish` runs.
+
+```bash
+cutver gate trust --json
+cutver gate verify --commit <40-hex-sha> --json
+```
+
 ## Changed subsystems and plugin contracts
 
 *Action required*: no.
+
+- Added post-bump `api-signatures.txt` refresh via `[hooks.post_bump]` (`API_SNAPSHOT=update` and explicit `stage_paths`), fixed `release-smoke` fixture paths after `#567`, pinned `sigstore/cosign-installer@v4.1.4`, and pinned `cutver/setup` to `v1.6.0` (`98009526ec9b2da228a47f7e3da4e019fe746dd4`) ([#571](https://github.com/cutver/cutver/pull/571), [#572](https://github.com/cutver/cutver/pull/572)).
 
 - Added `check.v1` diagnostic plugin contract (ADR-0015) and `publish.v1` publishing plugin contract (ADR-0016) across `cutver-pdk 0.4.0`, `cutver-core 0.10.0`, and `cutver-cli` ([#569](https://github.com/cutver/cutver/pull/569)).
 - Added `crates/cutver-macros` with `cutver_op` and `cutver_capability` procedural macros for operation metadata and contract consistency ([#568](https://github.com/cutver/cutver/pull/568), [#569](https://github.com/cutver/cutver/pull/569)).
@@ -59,8 +76,8 @@ Maintaining separate hand-written TypeScript definitions for `OperationId`, `Fai
 <summary>Verification boundary</summary>
 
 - Verified via PR `#569` CI (11/11 required checks passed across Linux, macOS, and Windows default and `plugins` matrices, `Publish dry-run`, container build, and contract checks) at merge commit `792eac9`.
-- Verified `cutver release plan minor --package cutver --channel rc --json` against the prepared `cutver-v2.5.0-rc.1` notes path before opening the release preparation pull request.
-- Companion crates `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` must be published to crates.io in topological order before `release.yml` runs for `cutver-v2.5.0-rc.1`.
+- Verified `cutver-macros 0.1.0`, `cutver-pdk 0.4.0`, and `cutver-core 0.10.0` published on crates.io (`yanked: false`) ahead of `cutver-v2.5.0-rc.1`.
+- Verified Ed25519 signed gate attestations and release workflow pins via `attest_security_contract` (4/4), `release_pipeline_contract` (59/59), `api_signatures` (17/17), and release run `53089405940` (`Check & Version`, 8/8 `Build plugins`, 8/8 `Smoke plugins`, and `Attest the release gates` passed).
 - Not yet verified in production: post-RC stable promotion and package-manager manifest updates (run on stable `v2.5.0` only).
 
 </details>

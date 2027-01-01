@@ -157,7 +157,7 @@ jobs:
           key: release-cli
 
       - name: Build the CLI from this commit
-        run: cargo build --locked --release -p cutver --features plugins
+        run: cargo build --locked --release -p cutver --features plugins,attest-verify
 
       # Every `cutver` step below resolves the binary through PATH, so the build above is the one
       # that runs. The plugin-enabled variant is required: a lean build fails closed on the
@@ -360,7 +360,7 @@ jobs:
 
       - name: Build
         run: |
-          cargo build --locked --release -p cutver --features plugins --target ${{ matrix.target }}
+          cargo build --locked --release -p cutver --features plugins,attest-verify --target ${{ matrix.target }}
           cargo build --locked --release -p cutver-mcp --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.target == 'aarch64-unknown-linux-musl' && 'musl-gcc' || '' }}
@@ -518,16 +518,27 @@ jobs:
       - name: Record the smoke verdicts
         run: |
           set -euo pipefail
+          if [ -z "$CUTVER_GATE_SIGNING_KEY" ]; then
+            echo "::error::CUTVER_GATE_SIGNING_KEY secret is missing; refusing to record unsigned gate attestations."
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/gate_signing_key"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$CUTVER_GATE_SIGNING_KEY" > "$key_path"
+          chmod 600 "$key_path"
           mkdir -p "$RUNNER_TEMP/unpacked"
           tar -xzf "$RUNNER_TEMP"/asset/*.tar.gz -C "$RUNNER_TEMP/unpacked"
           bin="$(ls "$RUNNER_TEMP"/unpacked/cutver-plugins-*/cutver)"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           for gate in smoke smoke-plugins; do
-            "$bin" gate attest "$gate" --commit "$COMMIT" --conclusion success --run "$run_url"
+            "$bin" gate attest "$gate" --commit "$COMMIT" --conclusion success --run "$run_url" --sign-key "$key_path"
           done
+          "$bin" gate verify --commit "$COMMIT"
           ls -l .cutver/attestations
         env:
           COMMIT: ${{ needs.version.outputs.commit }}
+          CUTVER_GATE_SIGNING_KEY: ${{ secrets.CUTVER_GATE_SIGNING_KEY }}
 
       - name: Upload the attestations
         uses: actions/upload-artifact@v7
@@ -626,7 +637,7 @@ jobs:
           key: release-cli
 
       - name: Build the CLI from the release commit
-        run: cargo build --locked --release -p cutver --features plugins
+        run: cargo build --locked --release -p cutver --features plugins,attest-verify
 
       - name: Put the built CLI first on PATH
         run: echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"

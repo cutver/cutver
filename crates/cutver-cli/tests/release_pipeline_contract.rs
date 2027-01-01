@@ -2830,3 +2830,20 @@ fn release_smoke_scripts_point_to_existing_fixture_dir() {
         );
     }
 }
+
+#[test]
+fn cosign_installer_pins_exact_semver_tag() {
+    let workflow = repo_text(".github/workflows/release.yml");
+    let publish = code(job(&workflow, "publish"));
+    let step = step_containing(&publish, "uses: sigstore/cosign-installer@");
+    let reference = step
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("uses: sigstore/cosign-installer@"))
+        .expect("publish job must install cosign via sigstore/cosign-installer")
+        .trim();
+    let version = reference.strip_prefix('v').unwrap_or("");
+    assert!(
+        semver::Version::parse(version).is_ok(),
+        "`sigstore/cosign-installer` publishes exact semver tags (no floating `@v4`), got `@{reference}`"
+    );
+}
